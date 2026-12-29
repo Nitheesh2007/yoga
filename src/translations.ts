@@ -449,6 +449,7 @@ export const COPY = {
       loginBtn: 'Admin Login',
       noAdminRole:
         'This account is signed in but does not have the admin role. Ask the database owner to grant the admin role in the profiles table.',
+      backToSite: 'Back to Public Website',
       signOut: 'Sign out',
       tabs: {
         overview: 'Overview',
@@ -535,11 +536,11 @@ export const COPY = {
     loading: 'நிகழ்வு இணையதளம் ஏற்றப்படுகிறது…',
     brandSub: 'நம்ம உழவர்கள் · அதிகாரப்பூர்வ நிகழ்வு இணையதளம்',
     nav: {
-      about: 'பற்றி',
-      schedule: 'நிகழ்ச்சி நிரல்',
-      details: 'விவரங்கள்',
-      guidelines: 'வழிகாட்டுதல்கள்',
-      sponsors: 'ஆதரவாளர்கள்',
+      about: 'நிகழ்வு',
+      schedule: 'அட்டவணை',
+      details: 'விவரம்',
+      guidelines: 'விதிகள்',
+      sponsors: 'ஆதரவு',
       faq: 'கேள்விகள்',
       register: 'பதிவு செய்க',
       admin: 'நிர்வாகம்',
@@ -897,6 +898,7 @@ export const COPY = {
       loginBtn: 'நிர்வாகி உள்நுழைவு',
       noAdminRole:
         'இந்தக் கணக்கு உள்நுழைந்துள்ளது, ஆனால் நிர்வாகி (admin) அனுமதி இல்லை. profiles அட்டவணையில் admin role வழங்க தரவுத்தள உரிமையாளரைக் கேட்கவும்.',
+      backToSite: 'பொது இணையதளத்திற்குத் திரும்பு',
       signOut: 'வெளியேறு',
       tabs: {
         overview: 'கண்ணோட்டம்',

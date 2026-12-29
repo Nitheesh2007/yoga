@@ -273,7 +273,19 @@ textarea {
 .headerControls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mobileOnlyNavItem {
+  display: none;
 }
 
 nav.mainNav {
@@ -292,7 +304,7 @@ nav.mainNav {
 
 nav.mainNav a:not(.navbtn) {
   position: relative;
-  padding: 7px 11px;
+  padding: 6px 10px;
   border-radius: 999px;
   transition: color 0.2s ease, background-color 0.2s ease;
 }
@@ -391,9 +403,17 @@ nav.mainNav a:not(.navbtn):hover {
 }
 
 .navbtn {
-  padding: 8px 16px;
+  padding: 8px 15px;
   font-size: 12.5px;
-  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.adminHeaderBtn {
+  padding: 7px 13px !important;
+  font-size: 12px !important;
+  color: var(--gold) !important;
+  border-color: var(--gold-ring) !important;
+  white-space: nowrap;
 }
 
 .goldbtn::after {
@@ -630,10 +650,11 @@ nav.mainNav a:not(.navbtn):hover {
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px 22px;
+  max-width: 980px;
   color: var(--text-soft);
   margin: 24px 0 28px;
   padding: 12px 22px;
-  border-radius: 999px;
+  border-radius: 20px;
   border: 1px solid var(--line);
   background: var(--bg-glass);
   backdrop-filter: blur(10px);
@@ -706,7 +727,7 @@ nav.mainNav a:not(.navbtn):hover {
 
 .countdownGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(68px, 84px));
+  grid-template-columns: repeat(4, minmax(76px, 94px));
   gap: 10px;
 }
 
@@ -771,7 +792,7 @@ nav.mainNav a:not(.navbtn):hover {
 
 .heroStatCard strong {
   display: block;
-  font: 800 22px 'Plus Jakarta Sans', sans-serif;
+  font: 800 clamp(17px, 1.6vw, 22px)/1.25 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
   margin-top: 6px;
@@ -1044,7 +1065,7 @@ nav.mainNav a:not(.navbtn):hover {
 .timelineItem {
   position: relative;
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: minmax(200px, 245px) 1fr;
   gap: 24px;
   align-items: center;
   border: 1px solid var(--line);
@@ -1120,7 +1141,7 @@ nav.mainNav a:not(.navbtn):hover {
 
 .details dl {
   display: grid;
-  grid-template-columns: 190px 1fr;
+  grid-template-columns: minmax(185px, 235px) 1fr;
   gap: 0;
   margin: 28px 0 0;
   font-size: 14px;
@@ -1129,6 +1150,19 @@ nav.mainNav a:not(.navbtn):hover {
   background: var(--bg-elevated);
   overflow: hidden;
   box-shadow: var(--shadow-soft);
+}
+
+.details > div,
+.registerSection > div,
+.registerSection > form,
+.faqLayout > div,
+.leadershipGrid > div,
+.sponsorAdmin > div,
+.footerGrid > div,
+.breathInfo,
+.timelineBody,
+.heroStatCard {
+  min-width: 0;
 }
 
 .details dt,
@@ -1964,10 +1998,52 @@ footer {
 
 /* Admin */
 .adminArea {
-  padding: 76px max(5vw, 20px);
+  padding: 56px max(5vw, 20px) 84px;
   max-width: 1400px;
+  min-height: calc(100vh - 76px);
   margin: auto;
-  border-top: 1px solid var(--line);
+}
+
+/* Tamil script optical alignment & spacing fixes for PC & Mobile */
+html[lang='ta'] .brand,
+html[lang='ta'] .eyebrow,
+html[lang='ta'] .hero h1,
+html[lang='ta'] .section h2,
+html[lang='ta'] .details h2,
+html[lang='ta'] .registerSection h2,
+html[lang='ta'] .adminArea h2,
+html[lang='ta'] .bandInner h2,
+html[lang='ta'] .heroNote,
+html[lang='ta'] .leaderCard h3,
+html[lang='ta'] .feeCard strong.priceTag,
+html[lang='ta'] .stepCard span.stepNum,
+html[lang='ta'] .countdownTitle small,
+html[lang='ta'] .countdownBox span,
+html[lang='ta'] .heroStatCard small,
+html[lang='ta'] .leaderRole,
+html[lang='ta'] .formSectionTitle,
+html[lang='ta'] th {
+  letter-spacing: 0 !important;
+}
+
+html[lang='ta'] .hero h1 {
+  font-size: clamp(32px, 5vw, 62px);
+  line-height: 1.24;
+  padding-bottom: 0.08em;
+}
+
+html[lang='ta'] .section h2,
+html[lang='ta'] .details h2,
+html[lang='ta'] .registerSection h2,
+html[lang='ta'] .adminArea h2,
+html[lang='ta'] .bandInner h2 {
+  line-height: 1.26;
+}
+
+html[lang='ta'] .featuregrid h3,
+html[lang='ta'] .timelineBody h3,
+html[lang='ta'] .leaderCard h3 {
+  line-height: 1.35;
 }
 
 .adminHead {
@@ -2248,9 +2324,12 @@ td {
   display: none;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1240px) {
   .menuBtn {
     display: inline-flex;
+  }
+  .mobileOnlyNavItem {
+    display: flex;
   }
   nav.mainNav {
     display: none;
@@ -2273,17 +2352,24 @@ td {
     display: flex;
     animation: fadeSlideUp 0.2s ease both;
   }
-  nav.mainNav a {
+  nav.mainNav a,
+  nav.mainNav button {
     min-height: 44px;
     display: flex;
     align-items: center;
     padding: 10px 14px;
     font-size: 14px;
+    width: 100%;
+    justify-content: flex-start;
   }
   nav.mainNav a.navbtn {
     justify-content: center;
     margin-left: 0;
     margin-top: 6px;
+  }
+  .headerActions .navbtn,
+  .headerActions .adminHeaderBtn {
+    display: none;
   }
   .heroStats {
     grid-template-columns: repeat(2, 1fr);

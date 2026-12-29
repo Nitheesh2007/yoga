@@ -214,6 +214,9 @@ function getInitialTheme(): ThemeMode {
 function App() {
   const [lang, setLang] = useState<Lang>(getInitialLang);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [showAdmin, setShowAdmin] = useState(
+    () => window.location.hash === '#admin' || window.location.search.includes('admin')
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const [showBackTop, setShowBackTop] = useState(false);
@@ -329,7 +332,15 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (loading) return;
+    const onHash = () => {
+      if (window.location.hash === '#admin') setShowAdmin(true);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
+    if (loading || showAdmin) return;
     const nodes = Array.from(document.querySelectorAll('.reveal'));
     if (!('IntersectionObserver' in window)) {
       nodes.forEach((n) => n.classList.add('in'));
@@ -348,7 +359,7 @@ function App() {
     );
     nodes.forEach((n) => io.observe(n));
     return () => io.disconnect();
-  }, [loading]);
+  }, [loading, showAdmin]);
 
   async function load() {
     if (!ready) {
@@ -832,16 +843,28 @@ function App() {
 
   if (loading) return <main className="center">{t.loading}</main>;
 
-  const navLinks: Array<[string, string, string?]> = [
+  const navLinks: Array<[string, string]> = [
     ['#about', t.nav.about],
     ['#schedule', t.nav.schedule],
     ['#details', t.nav.details],
     ['#guidelines', t.nav.guidelines],
     ['#sponsors', t.nav.sponsors],
     ['#faq', t.nav.faq],
-    ['#register', t.nav.register, 'navbtn'],
-    ['#admin', t.nav.admin, 'adminlink'],
   ];
+
+  function openAdminPortal() {
+    setMenuOpen(false);
+    setShowAdmin(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function closeAdminPortal() {
+    setShowAdmin(false);
+    if (window.location.hash === '#admin') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   const breathLabels: Record<BreathPhase, string> = {
     inhale: t.about.breathPhases.inhale,
@@ -854,7 +877,13 @@ function App() {
       <div className="scrollProgress" style={{ width: `${scrollPct}%` }} aria-hidden="true" />
 
       <header className="top">
-        <a className="brand" href="#home">
+        <a
+          className="brand"
+          href="#home"
+          onClick={() => {
+            if (showAdmin) closeAdminPortal();
+          }}
+        >
           <img
             className="logoimg"
             src={logoSrc}
@@ -877,58 +906,95 @@ function App() {
         </a>
 
         <div className="headerControls">
-          <nav className={`mainNav ${menuOpen ? 'open' : ''}`}>
-            {navLinks.map(([href, label, cls]) => (
+          {!showAdmin && (
+            <nav className={`mainNav ${menuOpen ? 'open' : ''}`}>
+              {navLinks.map(([href, label]) => (
+                <a key={href} href={href} onClick={() => setMenuOpen(false)}>
+                  {label}
+                </a>
+              ))}
               <a
-                key={href}
-                href={href}
-                className={cls}
+                href="#register"
+                className="navbtn mobileOnlyNavItem"
                 onClick={() => setMenuOpen(false)}
               >
-                {label}
+                {t.nav.register}
               </a>
-            ))}
-          </nav>
+              <button
+                type="button"
+                className="outline mobileOnlyNavItem"
+                onClick={openAdminPortal}
+              >
+                {t.nav.admin}
+              </button>
+            </nav>
+          )}
 
-          <div className="langSwitch" role="group" aria-label="Language switcher">
+          <div className="headerActions">
+            {showAdmin ? (
+              <button type="button" className="outline" onClick={closeAdminPortal}>
+                {t.admin.backToSite}
+              </button>
+            ) : (
+              <>
+                <a href="#register" className="navbtn">
+                  {t.nav.register}
+                </a>
+                <button
+                  type="button"
+                  className="outline adminHeaderBtn"
+                  onClick={openAdminPortal}
+                >
+                  {t.nav.admin}
+                </button>
+              </>
+            )}
+
+            <div className="langSwitch" role="group" aria-label="Language switcher">
+              <button
+                type="button"
+                className={`langBtn ${lang === 'en' ? 'active' : ''}`}
+                onClick={() => setLang('en')}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className={`langBtn ${lang === 'ta' ? 'active' : ''}`}
+                onClick={() => setLang('ta')}
+              >
+                தமிழ்
+              </button>
+            </div>
+
             <button
               type="button"
-              className={`langBtn ${lang === 'en' ? 'active' : ''}`}
-              onClick={() => setLang('en')}
+              className="themeToggle"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              aria-label={theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}
+              title={theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}
             >
-              EN
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              <span>{theme === 'dark' ? t.theme.toLight : t.theme.toDark}</span>
             </button>
-            <button
-              type="button"
-              className={`langBtn ${lang === 'ta' ? 'active' : ''}`}
-              onClick={() => setLang('ta')}
-            >
-              தமிழ்
-            </button>
+
+            {!showAdmin && (
+              <button
+                type="button"
+                className="menuBtn"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-label="Toggle navigation menu"
+                aria-expanded={menuOpen}
+              >
+                {menuOpen ? <X size={18} /> : <Menu size={18} />}
+              </button>
+            )}
           </div>
-
-          <button
-            type="button"
-            className="themeToggle"
-            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            aria-label={theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}
-            title={theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}
-          >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{theme === 'dark' ? t.theme.toLight : t.theme.toDark}</span>
-          </button>
-
-          <button
-            type="button"
-            className="menuBtn"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label="Toggle navigation menu"
-            aria-expanded={menuOpen}
-          >
-            {menuOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
         </div>
       </header>
+
+      {!showAdmin ? (
+        <>
 
       <section className="hero" id="home">
         <div className="heroOrbitBg">
@@ -1838,8 +1904,9 @@ function App() {
           {t.hero.ctaRegister} · ₹450
         </a>
       </div>
-
-      <section className="adminArea" id="admin">
+        </>
+      ) : (
+        <section className="adminArea" id="admin">
         <div className="adminHead">
           <div>
             <div className="eyebrow">{t.admin.eyebrow}</div>
@@ -2563,6 +2630,7 @@ function App() {
         )}
         {notice && <p className="notice">{notice}</p>}
       </section>
+      )}
 
       {lightbox && (
         <div
