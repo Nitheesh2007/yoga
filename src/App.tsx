@@ -281,6 +281,10 @@ function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('lang', lang);
+    document.title =
+      lang === 'ta'
+        ? 'மாபெரும் யோகா நிகழ்வு 2027 | நம்ம உழவர்கள் அறக்கட்டளை'
+        : 'Mass Yoga Event 2027 | Namma Uzhavargal Foundation';
     try {
       localStorage.setItem('yoga_lang', lang);
     } catch {
@@ -436,9 +440,14 @@ function App() {
   const t = COPY[lang];
 
   function siteText(key: keyof typeof DEFAULT_SITE_TA): string {
-    const val = site[key];
+    const val = String(site[key] || '').trim();
     if (lang === 'en') return val;
-    if (!val || val === defaults[key] || LEGACY_EN_TEXT[key]?.includes(val)) {
+    if (
+      !val ||
+      val === defaults[key] ||
+      LEGACY_EN_TEXT[key]?.includes(val) ||
+      !/[\u0B80-\u0BFF]/.test(val)
+    ) {
       return DEFAULT_SITE_TA[key];
     }
     return val;
@@ -491,7 +500,7 @@ function App() {
       password: loginPass,
     });
     if (error) setNotice(error.message);
-    else setNotice('Signed in.');
+    else setNotice(t.admin.notices.signedIn);
   }
 
   async function saveSite() {
@@ -500,7 +509,7 @@ function App() {
     const { error } = await supabase
       .from('site_settings')
       .upsert({ id: 1, data: payload, updated_at: new Date().toISOString() });
-    setNotice(error ? error.message : 'Website content updated successfully.');
+    setNotice(error ? error.message : t.admin.notices.siteUpdated);
   }
 
   function handleSponsorLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -578,11 +587,7 @@ function App() {
     setSponsor(blankSponsor);
     setEditing(null);
     await load();
-    setNotice(
-      editing
-        ? 'Sponsor details updated.'
-        : 'Sponsor saved. Click "View" in the Sponsor records table to display it on the public site.'
-    );
+    setNotice(editing ? t.admin.notices.sponsorUpdated : t.admin.notices.sponsorSaved);
   }
 
   async function toggleSponsorView(s: Sponsor) {
@@ -641,7 +646,7 @@ function App() {
       setSponsor(blankSponsor);
       setEditing(null);
     }
-    setNotice('Sponsor deleted.');
+    setNotice(t.admin.notices.sponsorDeleted);
     await load();
   }
 
@@ -700,7 +705,7 @@ function App() {
       setNotice('Update failed: admin permission required or registration record not found.');
       return;
     }
-    setNotice(`Participant ${registration_code || ''} updated successfully.`);
+    setNotice(`${registration_code || ''} ${t.admin.notices.regUpdated}`.trim());
     setEditingReg(null);
     await load();
   }
@@ -722,7 +727,7 @@ function App() {
     }
     setConfirmDeleteRegId(null);
     if (editingReg?.id === r.id) setEditingReg(null);
-    setNotice(`Registration ${r.registration_code || r.name} deleted.`);
+    setNotice(`${r.registration_code || r.name} ${t.admin.notices.regDeleted}`.trim());
     await load();
   }
 
@@ -737,9 +742,9 @@ function App() {
       .eq('id', r.id)
       .select();
     const labels = {
-      upi_paid: 'Payment',
-      t_shirt_distributed: 'T-shirt distribution',
-      certificate_issued: 'Certificate',
+      upi_paid: t.admin.cols.payment,
+      t_shirt_distributed: t.admin.cols.tshirtIssued,
+      certificate_issued: t.admin.cols.cert,
     };
     if (error) {
       setNotice(error.message);
@@ -749,7 +754,7 @@ function App() {
       setNotice('Update failed: admin permission required or registration not found.');
       return;
     }
-    setNotice(`${labels[field]} status updated.`);
+    setNotice(`${labels[field]} ${t.admin.notices.flagUpdated}`);
     await load();
   }
 
@@ -2174,7 +2179,7 @@ function App() {
                         't_shirt_size',
                       ].map((k) => (
                         <label key={k}>
-                          {k === 'course' ? t.admin.cols.course : k.replaceAll('_', ' ')}
+                          {t.admin.regFields[k] || k.replaceAll('_', ' ')}
                           {k === 'course' ? (
                             <input
                               list="course-options"
@@ -2291,16 +2296,18 @@ function App() {
                 <div className="editCard">
                   <h3>{editing ? t.admin.sponsorForm.editTitle : t.admin.sponsorForm.addTitle}</h3>
                   <div className="formgrid">
-                    {[
-                      ['name', 'Company / Sponsor name'],
-                      ['category', 'Sponsorship category'],
-                      ['amount', 'Amount (₹)'],
-                      ['contact_name', 'Contact person'],
-                      ['phone', 'Phone'],
-                      ['email', 'Email'],
-                      ['status', 'Status'],
-                      ['notes', 'Notes'],
-                    ].map(([k, l]) => (
+                    {(
+                      [
+                        ['name', t.admin.sponsorForm.fields.name],
+                        ['category', t.admin.sponsorForm.fields.category],
+                        ['amount', t.admin.sponsorForm.fields.amount],
+                        ['contact_name', t.admin.sponsorForm.fields.contact_name],
+                        ['phone', t.admin.sponsorForm.fields.phone],
+                        ['email', t.admin.sponsorForm.fields.email],
+                        ['status', t.admin.sponsorForm.fields.status],
+                        ['notes', t.admin.sponsorForm.fields.notes],
+                      ] as const
+                    ).map(([k, l]) => (
                       <label key={k}>
                         {l}
                         {k === 'status' ? (
@@ -2308,9 +2315,15 @@ function App() {
                             value={sponsor.status}
                             onChange={(e) => setSponsor({ ...sponsor, status: e.target.value })}
                           >
-                            <option value="Prospective">Prospective</option>
-                            <option value="Confirmed">Confirmed</option>
-                            <option value="Inactive">Inactive</option>
+                            <option value="Prospective">
+                              {t.admin.sponsorForm.statuses.Prospective}
+                            </option>
+                            <option value="Confirmed">
+                              {t.admin.sponsorForm.statuses.Confirmed}
+                            </option>
+                            <option value="Inactive">
+                              {t.admin.sponsorForm.statuses.Inactive}
+                            </option>
                           </select>
                         ) : (
                           <input
@@ -2531,7 +2544,7 @@ function App() {
                           </td>
                           <td>{s.category}</td>
                           <td>{money(s.amount)}</td>
-                          <td>{s.status}</td>
+                          <td>{t.admin.sponsorForm.statuses[s.status] || s.status}</td>
                           <td>
                             <div className="rowActions">
                               <button
@@ -2597,11 +2610,7 @@ function App() {
                 <div className="formgrid">
                   {Object.entries(site).map(([k, v]) => (
                     <label key={k}>
-                      {k === 'fee'
-                        ? 'fee (fixed ₹450)'
-                        : k === 'tshirt_deadline'
-                          ? 'registration deadline'
-                          : k.replaceAll('_', ' ')}
+                      {t.admin.siteFields[k] || k.replaceAll('_', ' ')}
                       {k === 'about' || k === 'eligibility' || k === 'inclusions' ? (
                         <textarea
                           rows={3}
