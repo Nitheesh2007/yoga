@@ -35,18 +35,20 @@ import {
   X,
 } from 'lucide-react';
 import {
-  BRING_ITEMS,
   CLASS_OPTIONS,
   COLLEGE_DEPARTMENTS,
   DISTRICT_OPTIONS,
-  FAQ_ITEMS,
-  KIT_ITEMS,
-  REGISTRATION_STEPS,
-  SAFETY_RULES,
-  SCHEDULE_ITEMS,
-  SIZE_GUIDE,
   TSHIRT_SIZES,
 } from './eventContent';
+import {
+  CLASS_LABELS_TA,
+  COPY,
+  DEFAULT_SITE_TA,
+  DEPARTMENT_LABELS_TA,
+  DISTRICT_LABELS_TA,
+  GENDER_LABELS,
+  type Lang,
+} from './translations';
 
 type ThemeMode = 'dark' | 'light';
 type BreathPhase = 'inhale' | 'hold' | 'exhale';
@@ -170,6 +172,25 @@ function getCountdownParts() {
   return { days, hours, minutes, seconds };
 }
 
+const LEGACY_EN_TEXT: Partial<Record<keyof typeof DEFAULT_SITE_TA, string[]>> = {
+  about: [
+    'Join students from Classes 4 to 12 for a meaningful morning dedicated to yoga, health and positive habits.',
+  ],
+  eligibility: [
+    'Open exclusively to students studying in Classes 4 to 12. Parent/guardian consent is required.',
+  ],
+};
+
+function getInitialLang(): Lang {
+  try {
+    const saved = localStorage.getItem('yoga_lang');
+    if (saved === 'ta' || saved === 'en') return saved;
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'en';
+}
+
 function getInitialTheme(): ThemeMode {
   try {
     const saved = localStorage.getItem('yoga_theme');
@@ -181,6 +202,7 @@ function getInitialTheme(): ThemeMode {
 }
 
 function App() {
+  const [lang, setLang] = useState<Lang>(getInitialLang);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
@@ -243,6 +265,15 @@ function App() {
       // Ignore storage access errors
     }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('lang', lang);
+    try {
+      localStorage.setItem('yoga_lang', lang);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [lang]);
 
   useEffect(() => {
     const id = setInterval(() => setCountdown(getCountdownParts()), 1000);
@@ -381,12 +412,27 @@ function App() {
     );
   }, [regs, regSearch]);
 
+  const t = COPY[lang];
+
+  function siteText(key: keyof typeof DEFAULT_SITE_TA): string {
+    const val = site[key];
+    if (lang === 'en') return val;
+    if (!val || val === defaults[key] || LEGACY_EN_TEXT[key]?.includes(val)) {
+      return DEFAULT_SITE_TA[key];
+    }
+    return val;
+  }
+
   const formattedDeadline = useMemo(() => {
     const d = new Date(`${site.tshirt_deadline || '2027-01-20'}T00:00:00`);
     return Number.isNaN(d.getTime())
       ? site.tshirt_deadline
-      : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-  }, [site.tshirt_deadline]);
+      : d.toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+  }, [site.tshirt_deadline, lang]);
 
   const logoSrc = site.logo_url || '/logo.jpg';
   const upiId = site.upi_id || 'nitheeshyuvaraj0@okhdfcbank';
@@ -677,7 +723,7 @@ function App() {
     setNotice('');
     setSuccessCode('');
     if (!ready) {
-      setNotice('Website database is not configured yet.');
+      setNotice(t.register.notConfiguredErr);
       return;
     }
     const resolvedCourse =
@@ -706,9 +752,7 @@ function App() {
       return;
     }
     setSuccessCode(String(data || ''));
-    setNotice(
-      'Registration submitted successfully. Save your registration ID for T-shirt collection and certificate tracking.'
-    );
+    setNotice(t.register.successMsg);
     setForm({
       name: '',
       dob: '',
@@ -762,23 +806,23 @@ function App() {
     URL.revokeObjectURL(a.href);
   }
 
-  if (loading) return <main className="center">Loading event website…</main>;
+  if (loading) return <main className="center">{t.loading}</main>;
 
   const navLinks: Array<[string, string, string?]> = [
-    ['#about', 'About'],
-    ['#schedule', 'Schedule'],
-    ['#details', 'Details'],
-    ['#guidelines', 'Guidelines'],
-    ['#sponsors', 'Sponsors'],
-    ['#faq', 'FAQ'],
-    ['#register', 'Register', 'navbtn'],
-    ['#admin', 'Admin', 'adminlink'],
+    ['#about', t.nav.about],
+    ['#schedule', t.nav.schedule],
+    ['#details', t.nav.details],
+    ['#guidelines', t.nav.guidelines],
+    ['#sponsors', t.nav.sponsors],
+    ['#faq', t.nav.faq],
+    ['#register', t.nav.register, 'navbtn'],
+    ['#admin', t.nav.admin, 'adminlink'],
   ];
 
   const breathLabels: Record<BreathPhase, string> = {
-    inhale: 'Inhale · 4s',
-    hold: 'Hold · 2s',
-    exhale: 'Exhale · 4s',
+    inhale: t.about.breathPhases.inhale,
+    hold: t.about.breathPhases.hold,
+    exhale: t.about.breathPhases.exhale,
   };
 
   return (
@@ -790,21 +834,21 @@ function App() {
           <img
             className="logoimg"
             src={logoSrc}
-            alt={`${site.organiser} official emblem`}
-            title="Click to view logo in large size"
+            alt={`${siteText('organiser')} emblem`}
+            title={t.hero.zoomHint}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               setLightbox({
                 src: logoSrc,
-                title: site.organiser,
-                subtitle: 'ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!',
+                title: siteText('organiser'),
+                subtitle: t.hero.motto,
               });
             }}
           />
           <span>
-            {site.organiser}
-            <small>நம்ம உழவர்கள் · OFFICIAL EVENT WEBSITE</small>
+            {siteText('organiser')}
+            <small>{t.brandSub}</small>
           </span>
         </a>
 
@@ -822,15 +866,32 @@ function App() {
             ))}
           </nav>
 
+          <div className="langSwitch" role="group" aria-label="Language switcher">
+            <button
+              type="button"
+              className={`langBtn ${lang === 'en' ? 'active' : ''}`}
+              onClick={() => setLang('en')}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              className={`langBtn ${lang === 'ta' ? 'active' : ''}`}
+              onClick={() => setLang('ta')}
+            >
+              தமிழ்
+            </button>
+          </div>
+
           <button
             type="button"
             className="themeToggle"
             onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            aria-label={`Switch to ${theme === 'dark' ? 'white' : 'dark'} theme`}
-            title={`Switch to ${theme === 'dark' ? 'white' : 'dark'} theme`}
+            aria-label={theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}
+            title={theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}
           >
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{theme === 'dark' ? 'White' : 'Dark'}</span>
+            <span>{theme === 'dark' ? t.theme.toLight : t.theme.toDark}</span>
           </button>
 
           <button
@@ -876,79 +937,81 @@ function App() {
             onClick={() =>
               setLightbox({
                 src: logoSrc,
-                title: site.organiser,
-                subtitle: 'ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!',
+                title: siteText('organiser'),
+                subtitle: t.hero.motto,
               })
             }
-            aria-label="View Namma Uzhavargal Foundation emblem in large size"
-            title="Click to view large logo"
+            aria-label={t.hero.zoomHint}
+            title={t.hero.zoomHint}
           >
             <img
               className="heroEmblem"
               src={logoSrc}
-              alt="Namma Uzhavargal Foundation Emblem"
+              alt={`${siteText('organiser')} Emblem`}
             />
           </button>
         </div>
 
-        <span className="zoomHint">Click logo to view full size</span>
+        <span className="zoomHint">{t.hero.zoomHint}</span>
 
-        <div className="heroMotto">ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!</div>
+        <div className="heroMotto">{t.hero.motto}</div>
 
         <div className="heroPills">
           <span className={`statusBadge ${registrationsOpen ? '' : 'closed'}`}>
             <CheckCircle2 size={14} />
-            {registrationsOpen
-              ? 'Registrations Open · School & College Students'
-              : 'Registrations Currently Closed'}
+            {registrationsOpen ? t.hero.openBadge : t.hero.closedBadge}
           </span>
           <span className="deadlineBadge">
-            <Calendar size={14} /> Registration deadline: {formattedDeadline}
+            <Calendar size={14} /> {t.hero.deadlineLabel} {formattedDeadline}
           </span>
         </div>
 
-        <div className="eyebrow">{site.organiser.toUpperCase()} PRESENTS</div>
-        <h1>{site.title}</h1>
-        <p className="tagline">{site.tagline}</p>
+        <div className="eyebrow">
+          {siteText('organiser').toUpperCase()} {t.hero.presents}
+        </div>
+        <h1>{siteText('title')}</h1>
+        <p className="tagline">{siteText('tagline')}</p>
 
         <div className="heroFacts">
           <span>
-            <Calendar size={15} /> {site.date}
+            <Calendar size={15} /> {siteText('date')}
           </span>
           <span>
-            <Clock size={15} /> {site.time} (Reporting 6:15 AM)
+            <Clock size={15} /> {siteText('time')} {t.hero.reporting}
           </span>
           <span>
-            <MapPin size={15} /> {site.venue}, {site.district}
+            <MapPin size={15} /> {siteText('venue')}, {siteText('district')}
           </span>
         </div>
 
         <div className="heroActions">
           <a className="goldbtn" href="#register">
-            Register Now <ArrowUpRight size={17} />
+            {t.hero.ctaRegister} <ArrowUpRight size={17} />
           </a>
           <a className="outline" href="#schedule">
-            View Morning Schedule
+            {t.hero.ctaSchedule}
           </a>
           <a className="outline" href="#guidelines">
-            Student Guidelines
+            {t.hero.ctaGuidelines}
           </a>
         </div>
 
         <div className="heroDock">
           <div className="countdownBar">
             <div className="countdownTitle">
-              <small>Countdown to Event Morning</small>
-              <strong>{site.date} · {site.time}</strong>
+              <small>{t.hero.countdownLabel}</small>
+              <strong>
+                {siteText('date')} · {siteText('time')}
+              </strong>
             </div>
             <div className="countdownGrid">
               {[
-                ['Days', countdown.days],
-                ['Hours', countdown.hours],
-                ['Min', countdown.minutes],
-                ['Sec', countdown.seconds],
+                [t.hero.units[0], countdown.days],
+                [t.hero.units[1], countdown.hours],
+                [t.hero.units[2], countdown.minutes],
+                [t.hero.units[3], countdown.seconds],
               ].map(([label, value]) => (
-                <div className="countdownBox" key={label}>
+                <div className="countdownBox" key={String(label)}>
                   <strong>{String(value).padStart(2, '0')}</strong>
                   <span>{label}</span>
                 </div>
@@ -958,53 +1021,53 @@ function App() {
 
           <div className="heroStats">
             <div className="heroStatCard">
-              <small>Student Target</small>
-              <strong>{site.target}+</strong>
-              <span>Participants across schools</span>
+              <small>{t.hero.stats[0].label}</small>
+              <strong>
+                {site.target}
+                {t.hero.stats[0].suffix}
+              </strong>
+              <span>{t.hero.stats[0].sub}</span>
             </div>
             <div className="heroStatCard">
-              <small>Eligibility</small>
-              <strong>School & College</strong>
-              <span>Classes 4–12 & College students</span>
+              <small>{t.hero.stats[1].label}</small>
+              <strong>{t.hero.stats[1].val}</strong>
+              <span>{t.hero.stats[1].sub}</span>
             </div>
             <div className="heroStatCard">
-              <small>Fixed Fee</small>
+              <small>{t.hero.stats[2].label}</small>
               <strong>{money(FIXED_FEE_NUM)}</strong>
-              <span>T-shirt, snacks & certificate</span>
+              <span>{t.hero.stats[2].sub}</span>
             </div>
             <div className="heroStatCard">
-              <small>Guided Session</small>
-              <strong>2.5 Hours</strong>
-              <span>Pranayama, Surya Namaskar & Asanas</span>
+              <small>{t.hero.stats[3].label}</small>
+              <strong>{t.hero.stats[3].val}</strong>
+              <span>{t.hero.stats[3].sub}</span>
             </div>
           </div>
         </div>
 
-        <div className="heroNote">STUDENT PARTICIPATION • WELLNESS • DISCIPLINE • UNITY</div>
+        <div className="heroNote">{t.hero.note}</div>
       </section>
 
       <main>
         <section className="section reveal" id="about">
-          <div className="eyebrow">THE EVENT</div>
-          <h2>A morning dedicated to mindful movement and student wellbeing.</h2>
-          <p className="lead">{site.about}</p>
+          <div className="eyebrow">{t.about.eyebrow}</div>
+          <h2>{t.about.heading}</h2>
+          <p className="lead">{siteText('about')}</p>
 
           <div className="breathCard">
             <div className={`breathOrbWrap ${breathRunning ? breathPhase : ''}`}>
               <div className="breathOrbRing" />
               <div className="breathOrbCore">
-                {breathRunning ? breathLabels[breathPhase] : 'Paused'}
+                {breathRunning ? breathLabels[breathPhase] : t.about.breathPhases.paused}
               </div>
             </div>
             <div className="breathInfo">
               <h3>
                 <Wind size={16} style={{ verticalAlign: '-2px', marginRight: 8, color: 'var(--gold)' }} />
-                Pranayama Mindful Breathing Preview
+                {t.about.breathTitle}
               </h3>
-              <p>
-                Follow the calm 4–2–4 rhythm (Inhale 4s, Hold 2s, Exhale 4s) — a preview of the
-                guided breathing awareness students practice before Surya Namaskar.
-              </p>
+              <p>{t.about.breathDesc}</p>
             </div>
             <button
               type="button"
@@ -1012,7 +1075,7 @@ function App() {
               onClick={() => setBreathRunning((prev) => !prev)}
             >
               {breathRunning ? <Pause size={15} /> : <Play size={15} />}
-              {breathRunning ? 'Pause Guide' : 'Resume Guide'}
+              {breathRunning ? t.about.pauseBtn : t.about.resumeBtn}
             </button>
           </div>
 
@@ -1021,69 +1084,59 @@ function App() {
               <div className="featureIconWrap">
                 <Activity size={22} />
               </div>
-              <h3>Guided Mass Yoga Session</h3>
-              <p>
-                Structured Pranayama breathing, joint warm-ups, Surya Namaskar, and foundational
-                postures paced comfortably for school students.
-              </p>
+              <h3>{t.about.cards[0].title}</h3>
+              <p>{t.about.cards[0].body}</p>
             </article>
             <article>
               <div className="featureIconWrap">
                 <Users size={22} />
               </div>
-              <h3>School & College Community</h3>
-              <p>{site.eligibility}</p>
+              <h3>{t.about.cards[1].title}</h3>
+              <p>{siteText('eligibility')}</p>
             </article>
             <article>
               <div className="featureIconWrap">
                 <Shirt size={22} />
               </div>
-              <h3>Complete Participant Kit</h3>
-              <p>{site.inclusions} — prepared for every verified participant.</p>
+              <h3>{t.about.cards[2].title}</h3>
+              <p>
+                {siteText('inclusions')}
+                {t.about.cards[2].suffix}
+              </p>
             </article>
             <article>
               <div className="featureIconWrap">
                 <HeartPulse size={22} />
               </div>
-              <h3>Safety & On-Site Supervision</h3>
-              <p>
-                Dedicated drinking water refill points, volunteer marshals, teacher coordinators,
-                and an active first-aid desk on the ground.
-              </p>
+              <h3>{t.about.cards[3].title}</h3>
+              <p>{t.about.cards[3].body}</p>
             </article>
             <article>
               <div className="featureIconWrap">
                 <Sparkles size={22} />
               </div>
-              <h3>Focus, Posture & Positive Habits</h3>
-              <p>
-                Encourages daily physical activity, spinal alignment, exam stress relief, and
-                healthy screen-life discipline among youth.
-              </p>
+              <h3>{t.about.cards[4].title}</h3>
+              <p>{t.about.cards[4].body}</p>
             </article>
             <article>
               <div className="featureIconWrap">
                 <ShieldCheck size={22} />
               </div>
-              <h3>Verified Digital Tracking</h3>
-              <p>
-                Every submitted registration receives a unique MY27-xxxxxx ID to track UPI payment
-                verification, T-shirt distribution, and certificates.
-              </p>
+              <h3>{t.about.cards[5].title}</h3>
+              <p>{t.about.cards[5].body}</p>
             </article>
           </div>
         </section>
 
         <section className="band reveal" id="schedule">
           <div className="bandInner">
-            <div className="eyebrow">MORNING PROGRAM TIMETABLE</div>
-            <h2>Event Schedule ({site.time})</h2>
-            <p className="lead">
-              Students should report by 6:15 AM for smooth check-in, class-zone placement, and
-              morning alignment ahead of the 7:00 AM opening session.
-            </p>
+            <div className="eyebrow">{t.schedule.eyebrow}</div>
+            <h2>
+              {t.schedule.heading} ({siteText('time')})
+            </h2>
+            <p className="lead">{t.schedule.lead}</p>
             <div className="timeline">
-              {SCHEDULE_ITEMS.map((item) => (
+              {t.schedule.items.map((item) => (
                 <div className="timelineItem" key={item.time}>
                   <div className="timelineTime">
                     <Clock size={15} /> {item.time}
@@ -1100,45 +1153,51 @@ function App() {
 
         <section className="details reveal" id="details">
           <div>
-            <div className="eyebrow">PLAN YOUR MORNING</div>
-            <h2>Complete Event Details</h2>
-            <p className="lead">
-              Review the official venue, reporting time, eligibility criteria, and T-shirt sizing
-              schedule before submitting your registration.
-            </p>
+            <div className="eyebrow">{t.details.eyebrow}</div>
+            <h2>{t.details.heading}</h2>
+            <p className="lead">{t.details.lead}</p>
             <dl>
-              <dt>Organiser</dt>
-              <dd>{site.organiser}</dd>
-              <dt>Event date</dt>
-              <dd>{site.date}</dd>
-              <dt>Session timing</dt>
-              <dd>{site.time} (Gates open at 6:15 AM)</dd>
-              <dt>Venue</dt>
+              <dt>{t.details.labels.organiser}</dt>
+              <dd>{siteText('organiser')}</dd>
+              <dt>{t.details.labels.date}</dt>
+              <dd>{siteText('date')}</dd>
+              <dt>{t.details.labels.time}</dt>
               <dd>
-                {site.venue}, {site.district}
+                {siteText('time')}
+                {t.details.labels.timeValSuffix}
               </dd>
-              <dt>Eligibility</dt>
-              <dd>School students (Classes 4 to 12) & College students across all departments</dd>
-              <dt>Registration fee</dt>
-              <dd>{money(FIXED_FEE_NUM)} fixed per student</dd>
-              <dt>Registration deadline</dt>
+              <dt>{t.details.labels.venue}</dt>
+              <dd>
+                {siteText('venue')}, {siteText('district')}
+              </dd>
+              <dt>{t.details.labels.eligibility}</dt>
+              <dd>{t.details.labels.eligibilityVal}</dd>
+              <dt>{t.details.labels.fee}</dt>
+              <dd>
+                {money(FIXED_FEE_NUM)}
+                {t.details.labels.feeValSuffix}
+              </dd>
+              <dt>{t.details.labels.deadline}</dt>
               <dd>{formattedDeadline}</dd>
-              <dt>Target participants</dt>
-              <dd>{site.target} students</dd>
-              <dt>Registration status</dt>
-              <dd>{registrationsOpen ? 'Open for submissions' : 'Closed'}</dd>
+              <dt>{t.details.labels.target}</dt>
+              <dd>
+                {site.target}
+                {t.details.labels.targetSuffix}
+              </dd>
+              <dt>{t.details.labels.status}</dt>
+              <dd>{registrationsOpen ? t.details.labels.open : t.details.labels.closed}</dd>
               {(site.contact_email || site.contact_phone) && (
                 <>
-                  <dt>Event helpdesk</dt>
+                  <dt>{t.details.labels.helpdesk}</dt>
                   <dd>{[site.contact_phone, site.contact_email].filter(Boolean).join(' · ')}</dd>
                 </>
               )}
             </dl>
 
             <div className="sizeGuideBox">
-              <h3>T-Shirt Size Reference</h3>
+              <h3>{t.details.sizeGuideTitle}</h3>
               <div className="sizeGuideGrid">
-                {SIZE_GUIDE.map((item) => (
+                {t.details.sizeGuide.map((item) => (
                   <div className="sizeGuideItem" key={item.size}>
                     <b>{item.size}</b>
                     <small>{item.note}</small>
@@ -1149,11 +1208,11 @@ function App() {
           </div>
 
           <div className="feeCard">
-            <span className="eyebrowLabel">FIXED PARTICIPANT FEE</span>
+            <span className="eyebrowLabel">{t.details.feeEyebrow}</span>
             <strong className="priceTag">{money(FIXED_FEE_NUM)}</strong>
-            <p>{site.inclusions}</p>
+            <p>{siteText('inclusions')}</p>
             <ul className="kitList">
-              {KIT_ITEMS.map((item) => (
+              {t.details.kitItems.map((item) => (
                 <li key={item}>
                   <Check size={16} />
                   <span>{item}</span>
@@ -1161,27 +1220,24 @@ function App() {
               ))}
             </ul>
             <a className="goldbtn" href="#register">
-              Secure Your Place <ArrowUpRight size={16} />
+              {t.details.feeCta} <ArrowUpRight size={16} />
             </a>
           </div>
         </section>
 
         <section className="band reveal" id="guidelines">
           <div className="bandInner">
-            <div className="eyebrow">PREPARATION & SAFETY</div>
-            <h2>Student Guidelines & Checklist</h2>
-            <p className="lead">
-              Follow these simple guidelines so every student has a safe, comfortable, and enriching
-              experience on the yoga ground.
-            </p>
+            <div className="eyebrow">{t.guidelines.eyebrow}</div>
+            <h2>{t.guidelines.heading}</h2>
+            <p className="lead">{t.guidelines.lead}</p>
             <div className="guidelinesGrid">
               <div className="guidelineCard">
                 <div className="guidelineHead">
                   <CheckCircle2 size={22} />
-                  <h3>What to Bring & Wear</h3>
+                  <h3>{t.guidelines.bringTitle}</h3>
                 </div>
                 <ul className="checkList">
-                  {BRING_ITEMS.map((item) => (
+                  {t.guidelines.bringItems.map((item) => (
                     <li key={item}>
                       <Check size={16} />
                       <span>{item}</span>
@@ -1192,10 +1248,10 @@ function App() {
               <div className="guidelineCard">
                 <div className="guidelineHead">
                   <ShieldCheck size={22} />
-                  <h3>Safety, Reporting & Consent Rules</h3>
+                  <h3>{t.guidelines.safetyTitle}</h3>
                 </div>
                 <ul className="checkList">
-                  {SAFETY_RULES.map((item) => (
+                  {t.guidelines.safetyItems.map((item) => (
                     <li key={item}>
                       <Check size={16} />
                       <span>{item}</span>
@@ -1208,11 +1264,9 @@ function App() {
         </section>
 
         <section className="section sponsorSection reveal" id="sponsors">
-          <div className="eyebrow">PARTNERS & SUPPORTERS</div>
-          <h2>Our Sponsors</h2>
-          <p className="lead">
-            We gratefully acknowledge the companies and organisations supporting student wellness.
-          </p>
+          <div className="eyebrow">{t.sponsors.eyebrow}</div>
+          <h2>{t.sponsors.heading}</h2>
+          <p className="lead">{t.sponsors.lead}</p>
           <div className="sponsorTiles">
             {visibleSponsors.length ? (
               visibleSponsors.map((s) => (
@@ -1225,11 +1279,11 @@ function App() {
                         setLightbox({
                           src: s.logo_url,
                           title: s.name,
-                          subtitle: 'Official Event Sponsor',
+                          subtitle: t.sponsors.lightboxSub,
                         })
                       }
-                      aria-label={`View ${s.name} logo in large size`}
-                      title="Click to enlarge logo"
+                      aria-label={s.name}
+                      title={t.hero.zoomHint}
                     >
                       <img
                         className="sponsorTileLogo"
@@ -1244,7 +1298,7 @@ function App() {
                 </div>
               ))
             ) : (
-              <p className="muted">Sponsor logos will be displayed here once published.</p>
+              <p className="muted">{t.sponsors.empty}</p>
             )}
           </div>
         </section>
@@ -1253,15 +1307,12 @@ function App() {
           <div className="bandInner">
             <div className="faqLayout">
               <div className="faqIntro">
-                <div className="eyebrow">HELPFUL ANSWERS</div>
-                <h2>Frequently Asked Questions</h2>
-                <p className="lead">
-                  Common questions from parents, students, and school or college coordinators
-                  regarding eligibility, UPI verification, T-shirt sizing, and event day reporting.
-                </p>
+                <div className="eyebrow">{t.faq.eyebrow}</div>
+                <h2>{t.faq.heading}</h2>
+                <p className="lead">{t.faq.lead}</p>
               </div>
               <div className="faqList">
-                {FAQ_ITEMS.map((item, idx) => {
+                {t.faq.items.map((item, idx) => {
                   const isOpen = openFaq === idx;
                   return (
                     <div className={`faqItem ${isOpen ? 'open' : ''}`} key={item.q}>
@@ -1286,9 +1337,11 @@ function App() {
         <section className="registerWrap reveal" id="register">
           <div className="registerInner">
             <div className="stepsGrid">
-              {REGISTRATION_STEPS.map((item) => (
+              {t.register.steps.map((item) => (
                 <div className="stepCard" key={item.step}>
-                  <span className="stepNum">STEP {item.step}</span>
+                  <span className="stepNum">
+                    {t.register.stepLabel} {item.step}
+                  </span>
                   <h3>{item.title}</h3>
                   <p>{item.description}</p>
                 </div>
@@ -1297,37 +1350,36 @@ function App() {
 
             <div className="registerSection">
               <div>
-                <div className="eyebrow">JOIN THE EVENT</div>
-                <h2>Student Registration</h2>
+                <div className="eyebrow">{t.register.eyebrow}</div>
+                <h2>{t.register.heading}</h2>
                 <p>
-                  Open to school students (Classes 4–12) and college students. Select your
-                  institution type, enter your class or college department, choose a T-shirt size
-                  (S–XXL), and enter your UPI transaction reference. Fixed registration fee:{' '}
-                  <strong>{money(FIXED_FEE_NUM)}</strong>. Registration deadline:{' '}
-                  <strong>{formattedDeadline}</strong>.
+                  {t.register.introPrefix} <strong>{money(FIXED_FEE_NUM)}</strong>.{' '}
+                  {t.register.introDeadline} <strong>{formattedDeadline}</strong>.
                 </p>
 
                 <div className="paymentBox">
-                  <b>UPI Payment</b>
-                  <p>Fixed registration fee: {money(FIXED_FEE_NUM)}</p>
+                  <b>{t.register.upiTitle}</b>
+                  <p>
+                    {t.register.upiFee} {money(FIXED_FEE_NUM)}
+                  </p>
                   <img
                     className="qr zoomableImg"
                     src={site.qr_url || '/upi-qr.png'}
                     alt="Nitheesh Yuvaraj UPI payment QR code"
-                    title="Click to view QR in large size"
+                    title={t.hero.zoomHint}
                     onClick={() =>
                       setLightbox({
                         src: site.qr_url || '/upi-qr.png',
-                        title: 'UPI Payment QR Code',
-                        subtitle: `${upiId} · Fixed Amount ₹450`,
+                        title: t.register.upiTitle,
+                        subtitle: `${upiId} · ₹450`,
                       })
                     }
                   />
                   <p>
-                    UPI ID: <strong>{upiId}</strong>
+                    {t.register.upiIdLabel} <strong>{upiId}</strong>
                   </p>
                   <p className="payAmount">
-                    Pay fixed amount <strong>{money(FIXED_FEE_NUM)}</strong>
+                    {t.register.upiAmountLabel} <strong>{money(FIXED_FEE_NUM)}</strong>
                   </p>
                   <div className="paymentActions">
                     <a
@@ -1342,7 +1394,7 @@ function App() {
                         '&cu=INR'
                       }
                     >
-                      Open UPI app
+                      {t.register.openUpi}
                     </a>
                     <button
                       type="button"
@@ -1350,32 +1402,27 @@ function App() {
                       onClick={() => copyText(upiId, 'upi')}
                     >
                       <Copy size={14} />
-                      {copiedKey === 'upi' ? 'Copied UPI ID!' : 'Copy UPI ID'}
+                      {copiedKey === 'upi' ? t.register.copiedUpi : t.register.copyUpi}
                     </button>
                   </div>
-                  <small>
-                    Scan this QR code using any UPI app, pay the registration fee, and enter the UPI
-                    transaction reference (UTR) in the form. Keep your payment confirmation. The
-                    event team manually verifies each payment; registration submission alone does
-                    not confirm payment.
-                  </small>
+                  <small>{t.register.upiNote}</small>
                 </div>
               </div>
 
               <form className="regForm" onSubmit={register}>
-                <div className="formSectionTitle">1. Participant Details</div>
+                <div className="formSectionTitle">{t.register.sec1}</div>
                 <div className="formgrid">
                   <label>
-                    Student full name *
+                    {t.register.fields.name}
                     <input
                       required
-                      placeholder="e.g., Aarav Karthik"
+                      placeholder={t.register.fields.namePh}
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
                     />
                   </label>
                   <label>
-                    Date of birth *
+                    {t.register.fields.dob}
                     <input
                       required
                       type="date"
@@ -1384,55 +1431,59 @@ function App() {
                     />
                   </label>
                   <label>
-                    Gender *
+                    {t.register.fields.gender}
                     <select
                       required
                       value={form.gender}
                       onChange={(e) => setForm({ ...form, gender: e.target.value })}
                     >
-                      <option value="">Select gender</option>
-                      <option value="Female">Female</option>
-                      <option value="Male">Male</option>
-                      <option value="Prefer not to say">Prefer not to say</option>
+                      <option value="">{t.register.fields.genderSelect}</option>
+                      {GENDER_LABELS[lang].map((g) => (
+                        <option key={g.value} value={g.value}>
+                          {g.label}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label>
-                    Student / Parent mobile number *
+                    {t.register.fields.phone}
                     <input
                       required
-                      placeholder="10-digit mobile number"
+                      placeholder={t.register.fields.phonePh}
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     />
                   </label>
                   <label>
-                    Email address
+                    {t.register.fields.email}
                     <input
                       type="email"
-                      placeholder="optional@example.com"
+                      placeholder={t.register.fields.emailPh}
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
                     />
                   </label>
                   <label>
-                    T-shirt size *
+                    {t.register.fields.tshirt}
                     <select
                       required
                       value={form.t_shirt_size}
                       onChange={(e) => setForm({ ...form, t_shirt_size: e.target.value })}
                     >
-                      <option value="">Select T-shirt size</option>
+                      <option value="">{t.register.fields.tshirtSelect}</option>
                       {TSHIRT_SIZES.map((v) => (
-                        <option key={v}>{v}</option>
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
                       ))}
                     </select>
                   </label>
                 </div>
 
-                <div className="formSectionTitle">2. School / College & District</div>
+                <div className="formSectionTitle">{t.register.sec2}</div>
                 <div className="formgrid">
                   <label>
-                    Institution type *
+                    {t.register.fields.instType}
                     <select
                       required
                       value={form.institution_type}
@@ -1446,18 +1497,20 @@ function App() {
                         })
                       }
                     >
-                      <option value="School">School (Classes 4–12)</option>
-                      <option value="College">College</option>
+                      <option value="School">{t.register.fields.instSchoolOpt}</option>
+                      <option value="College">{t.register.fields.instCollegeOpt}</option>
                     </select>
                   </label>
                   <label>
-                    {form.institution_type === 'College' ? 'College name *' : 'School name *'}
+                    {form.institution_type === 'College'
+                      ? t.register.fields.collegeName
+                      : t.register.fields.schoolName}
                     <input
                       required
                       placeholder={
                         form.institution_type === 'College'
-                          ? 'Full name of your college'
-                          : 'Full name of your school'
+                          ? t.register.fields.collegePh
+                          : t.register.fields.schoolPh
                       }
                       value={form.institution}
                       onChange={(e) => setForm({ ...form, institution: e.target.value })}
@@ -1466,7 +1519,7 @@ function App() {
                   {form.institution_type === 'College' ? (
                     <>
                       <label>
-                        Department *
+                        {t.register.fields.dept}
                         <select
                           required
                           value={form.course}
@@ -1474,20 +1527,20 @@ function App() {
                             setForm({ ...form, course: e.target.value, custom_department: '' })
                           }
                         >
-                          <option value="">Select your department</option>
+                          <option value="">{t.register.fields.deptSelect}</option>
                           {COLLEGE_DEPARTMENTS.map((v) => (
                             <option key={v} value={v}>
-                              {v}
+                              {lang === 'ta' ? DEPARTMENT_LABELS_TA[v] || v : v}
                             </option>
                           ))}
                         </select>
                       </label>
                       {form.course === 'Other' && (
                         <label>
-                          Specify department *
+                          {t.register.fields.customDept}
                           <input
                             required
-                            placeholder="e.g., B.Sc. Biotechnology"
+                            placeholder={t.register.fields.customDeptPh}
                             value={form.custom_department}
                             onChange={(e) =>
                               setForm({ ...form, custom_department: e.target.value })
@@ -1498,23 +1551,23 @@ function App() {
                     </>
                   ) : (
                     <label>
-                      Class / Standard (4–12) *
+                      {t.register.fields.classLabel}
                       <select
                         required
                         value={form.course}
                         onChange={(e) => setForm({ ...form, course: e.target.value })}
                       >
-                        <option value="">Select your class</option>
+                        <option value="">{t.register.fields.classSelect}</option>
                         {CLASS_OPTIONS.map((v) => (
                           <option key={v} value={v}>
-                            {v}
+                            {lang === 'ta' ? CLASS_LABELS_TA[v] || v : v}
                           </option>
                         ))}
                       </select>
                     </label>
                   )}
                   <label>
-                    District *
+                    {t.register.fields.district}
                     <select
                       required
                       value={form.district}
@@ -1522,20 +1575,20 @@ function App() {
                         setForm({ ...form, district: e.target.value, custom_district: '' })
                       }
                     >
-                      <option value="">Select district</option>
+                      <option value="">{t.register.fields.districtSelect}</option>
                       {DISTRICT_OPTIONS.map((v) => (
                         <option key={v} value={v}>
-                          {v}
+                          {lang === 'ta' ? DISTRICT_LABELS_TA[v] || v : v}
                         </option>
                       ))}
                     </select>
                   </label>
                   {form.district === 'Other' && (
                     <label>
-                      Specify district *
+                      {t.register.fields.customDistrict}
                       <input
                         required
-                        placeholder="Enter your district"
+                        placeholder={t.register.fields.customDistrictPh}
                         value={form.custom_district}
                         onChange={(e) => setForm({ ...form, custom_district: e.target.value })}
                       />
@@ -1543,31 +1596,31 @@ function App() {
                   )}
                 </div>
 
-                <div className="formSectionTitle">3. Guardian & UPI Payment Reference</div>
+                <div className="formSectionTitle">{t.register.sec3}</div>
                 <div className="formgrid">
                   <label>
-                    Parent / Guardian name *
+                    {t.register.fields.guardian}
                     <input
                       required
-                      placeholder="Parent or guardian full name"
+                      placeholder={t.register.fields.guardianPh}
                       value={form.guardian}
                       onChange={(e) => setForm({ ...form, guardian: e.target.value })}
                     />
                   </label>
                   <label>
-                    Emergency contact number *
+                    {t.register.fields.emergency}
                     <input
                       required
-                      placeholder="Reachable on event morning"
+                      placeholder={t.register.fields.emergencyPh}
                       value={form.emergency}
                       onChange={(e) => setForm({ ...form, emergency: e.target.value })}
                     />
                   </label>
                   <label style={{ gridColumn: '1 / -1' }}>
-                    UPI transaction reference / UTR *
+                    {t.register.fields.utr}
                     <input
                       required
-                      placeholder="e.g., 12-digit UTR number from your ₹450 UPI receipt"
+                      placeholder={t.register.fields.utrPh}
                       value={form.payment_ref}
                       onChange={(e) => setForm({ ...form, payment_ref: e.target.value })}
                     />
@@ -1581,22 +1634,18 @@ function App() {
                     onChange={(e) => setForm({ ...form, consent: e.target.checked })}
                     required
                   />
-                  <span>
-                    I confirm that I am an eligible student (School Classes 4–12 or College), the
-                    information is correct, and parent/guardian consent has been approved where
-                    applicable.
-                  </span>
+                  <span>{t.register.consent}</span>
                 </label>
 
                 <button className="goldbtn" disabled={!registrationsOpen}>
-                  {registrationsOpen ? 'Submit Registration' : 'Registrations Closed'}
+                  {registrationsOpen ? t.register.submitOpen : t.register.submitClosed}
                 </button>
 
                 {successCode && (
                   <div className="successCode">
                     <div className="successCodeHead">
                       <div>
-                        <b>Your Registration ID</b>
+                        <b>{t.register.successTitle}</b>
                         <br />
                         <strong>{successCode}</strong>
                       </div>
@@ -1606,20 +1655,14 @@ function App() {
                         onClick={() => copyText(successCode, 'code')}
                       >
                         <Copy size={14} />
-                        {copiedKey === 'code' ? 'Copied ID!' : 'Copy ID'}
+                        {copiedKey === 'code' ? t.register.copiedId : t.register.copyId}
                       </button>
                     </div>
-                    <span>
-                      Save this ID. You will need it when collecting your T-shirt and Participation
-                      Certificate.
-                    </span>
+                    <span>{t.register.successNote}</span>
                   </div>
                 )}
 
-                <p className="muted tiny">
-                  Do not submit sensitive identity documents. Payment status is verified separately
-                  by the admin team. Your registration ID is required for participant record lookup.
-                </p>
+                <p className="muted tiny">{t.register.privacyNote}</p>
               </form>
             </div>
           </div>
@@ -1633,69 +1676,84 @@ function App() {
               <img
                 className="footerBrandLogo"
                 src={logoSrc}
-                alt={`${site.organiser} emblem`}
-                title="Click to view logo in large size"
+                alt={`${siteText('organiser')} emblem`}
+                title={t.hero.zoomHint}
                 onClick={() =>
                   setLightbox({
                     src: logoSrc,
-                    title: site.organiser,
-                    subtitle: 'ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!',
+                    title: siteText('organiser'),
+                    subtitle: t.hero.motto,
                   })
                 }
               />
               <div>
-                <h4 style={{ marginBottom: 2 }}>{site.organiser}</h4>
+                <h4 style={{ marginBottom: 2 }}>{siteText('organiser')}</h4>
                 <small style={{ color: 'var(--emerald)', fontWeight: 700 }}>
-                  விவசாயம் காப்போம்! விவசாயிகளை உயர்த்துவோம்!
+                  {t.footer.motto}
                 </small>
               </div>
             </div>
             <p>
-              <strong>{site.title}</strong> — {site.tagline}
+              <strong>{siteText('title')}</strong> — {siteText('tagline')}
             </p>
             <p>
-              {site.date} · {site.time}
+              {siteText('date')} · {siteText('time')}
             </p>
             <p>
-              {site.venue}, {site.district}
+              {siteText('venue')}, {siteText('district')}
             </p>
           </div>
           <div>
-            <h4>Quick Links</h4>
+            <h4>{t.footer.quickLinks}</h4>
             <div className="footerLinks">
-              <a href="#about">About the Event</a>
-              <a href="#schedule">Morning Schedule</a>
-              <a href="#details">Event Details & Size Guide</a>
-              <a href="#guidelines">Student Guidelines</a>
-              <a href="#faq">Frequently Asked Questions</a>
-              <a href="#register">Student Registration</a>
+              <a href="#about">{t.footer.links.about}</a>
+              <a href="#schedule">{t.footer.links.schedule}</a>
+              <a href="#details">{t.footer.links.details}</a>
+              <a href="#guidelines">{t.footer.links.guidelines}</a>
+              <a href="#faq">{t.footer.links.faq}</a>
+              <a href="#register">{t.footer.links.register}</a>
             </div>
           </div>
           <div>
-            <h4>Contact & Notice</h4>
+            <h4>{t.footer.contactTitle}</h4>
             <p>
               {site.contact_email || site.contact_phone
                 ? [site.contact_phone, site.contact_email].filter(Boolean).join(' · ')
-                : 'Contact details are updated in the Admin website settings.'}
+                : t.footer.contactEmpty}
             </p>
-            <p>
-              Open to School (Classes 4–12) & College students with parent/guardian consent for
-              minors. Never share your UPI PIN or OTP with anyone.
-            </p>
+            <p>{t.footer.notice}</p>
           </div>
         </div>
         <div className="footerBottom">
           <span>
-            {site.organiser} · {site.title}
+            {siteText('organiser')} · {siteText('title')}
           </span>
-          <button
-            type="button"
-            className="themeToggle"
-            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          >
-            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            <span>{theme === 'dark' ? 'Switch to White Theme' : 'Switch to Dark Theme'}</span>
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="langSwitch" role="group" aria-label="Language switcher">
+              <button
+                type="button"
+                className={`langBtn ${lang === 'en' ? 'active' : ''}`}
+                onClick={() => setLang('en')}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className={`langBtn ${lang === 'ta' ? 'active' : ''}`}
+                onClick={() => setLang('ta')}
+              >
+                தமிழ்
+              </button>
+            </div>
+            <button
+              type="button"
+              className="themeToggle"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+              <span>{theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}</span>
+            </button>
+          </div>
         </div>
       </footer>
 
@@ -1706,33 +1764,28 @@ function App() {
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Scroll back to top"
         >
-          <ArrowUp size={15} /> Top
+          <ArrowUp size={15} /> {t.footer.topBtn}
         </button>
       )}
 
       <section className="adminArea" id="admin">
         <div className="adminHead">
           <div>
-            <div className="eyebrow">RESTRICTED AREA</div>
-            <h2>Admin Dashboard</h2>
-            <p>Sign in with an authorised administrator account.</p>
+            <div className="eyebrow">{t.admin.eyebrow}</div>
+            <h2>{t.admin.heading}</h2>
+            <p>{t.admin.sub}</p>
           </div>
           <span className="secure">
-            <ShieldCheck size={16} /> Secure access
+            <ShieldCheck size={16} /> {t.admin.secure}
           </span>
         </div>
 
-        {!ready && (
-          <div className="warning">
-            Supabase is not configured. Follow SETUP.md, add your project URL and anon key to{' '}
-            <code>.env</code>, then restart the app.
-          </div>
-        )}
+        {!ready && <div className="warning">{t.admin.notConfigured}</div>}
 
         {!session ? (
           <form className="login" onSubmit={login}>
             <label>
-              Email
+              {t.admin.email}
               <input
                 type="email"
                 value={loginEmail}
@@ -1741,7 +1794,7 @@ function App() {
               />
             </label>
             <label>
-              Password
+              {t.admin.password}
               <input
                 type="password"
                 value={loginPass}
@@ -1750,17 +1803,14 @@ function App() {
               />
             </label>
             <button className="goldbtn" disabled={!ready}>
-              Admin Login
+              {t.admin.loginBtn}
             </button>
           </form>
         ) : !isAdmin ? (
           <div className="warning">
-            <span>
-              This account is signed in but does not have the admin role. Ask the database owner to
-              grant the admin role in the profiles table.
-            </span>
+            <span>{t.admin.noAdminRole}</span>
             <button className="outline" onClick={() => supabase.auth.signOut()}>
-              Sign out
+              {t.admin.signOut}
             </button>
           </div>
         ) : (
@@ -1768,10 +1818,10 @@ function App() {
             <div className="adminToolbar">
               <div className="tabs">
                 {[
-                  ['overview', 'Overview'],
-                  ['registrations', 'Registrations'],
-                  ['sponsors', 'Sponsors'],
-                  ['website', 'Edit Public Website'],
+                  ['overview', t.admin.tabs.overview],
+                  ['registrations', t.admin.tabs.registrations],
+                  ['sponsors', t.admin.tabs.sponsors],
+                  ['website', t.admin.tabs.website],
                 ].map(([v, l]) => (
                   <button
                     className={tab === v ? 'active' : ''}
@@ -1783,7 +1833,7 @@ function App() {
                 ))}
               </div>
               <button className="outline" onClick={() => supabase.auth.signOut()}>
-                <LogOut size={15} /> Sign out
+                <LogOut size={15} /> {t.admin.signOut}
               </button>
             </div>
             {notice && <p className="notice">{notice}</p>}
@@ -1792,24 +1842,24 @@ function App() {
               <div className="stats">
                 <div>
                   <Users />
-                  <small>Registrations</small>
+                  <small>{t.admin.stats.regs}</small>
                   <strong>{regs.length}</strong>
                 </div>
                 <div>
                   <Activity />
-                  <small>Payments verified / UTRs</small>
+                  <small>{t.admin.stats.payments}</small>
                   <strong>
                     {verifiedPaymentsCount} / {regs.filter((r) => r.payment_ref).length}
                   </strong>
                 </div>
                 <div>
                   <Handshake />
-                  <small>Confirmed sponsor value</small>
+                  <small>{t.admin.stats.sponsorVal}</small>
                   <strong>{money(confirmedSponsorValue)}</strong>
                 </div>
                 <div>
                   <Settings />
-                  <small>Target participants</small>
+                  <small>{t.admin.stats.target}</small>
                   <strong>{site.target}</strong>
                 </div>
               </div>
@@ -1818,7 +1868,7 @@ function App() {
             {tab === 'registrations' && (
               <>
                 <div className="sizeSummary">
-                  <b>T-shirt size count</b>
+                  <b>{t.admin.sizeSummaryTitle}</b>
                   {TSHIRT_SIZES.map((size) => (
                     <span key={size}>
                       {size}: <strong>{regs.filter((r) => r.t_shirt_size === size).length}</strong>
@@ -1828,39 +1878,39 @@ function App() {
                 <div className="tableWrap">
                   <div className="tableHead">
                     <h3>
-                      Participant registrations ({filteredRegs.length}
-                      {regSearch ? ` of ${regs.length}` : ''})
+                      {t.admin.regListTitle} ({filteredRegs.length}
+                      {regSearch ? ` ${t.admin.of} ${regs.length}` : ''})
                     </h3>
                     <div className="tableControls">
                       <div className="searchWrap">
                         <input
                           className="searchInput"
                           type="search"
-                          placeholder="Search ID, name, school, phone, UTR…"
+                          placeholder={t.admin.searchPh}
                           value={regSearch}
                           onChange={(e) => setRegSearch(e.target.value)}
                         />
                       </div>
                       <button className="outline" onClick={exportCsv}>
-                        <Download size={15} /> Export CSV / Sheets
+                        <Download size={15} /> {t.admin.exportCsv}
                       </button>
                     </div>
                   </div>
                   <table>
                     <thead>
                       <tr>
-                        <th>Registration ID</th>
-                        <th>Actions</th>
-                        <th>Name</th>
-                        <th>Institution</th>
-                        <th>Class / Department</th>
-                        <th>T-shirt</th>
-                        <th>Phone</th>
-                        <th>Payment ref / UTR</th>
-                        <th>Payment verification</th>
-                        <th>Declaration</th>
-                        <th>T-shirt issued</th>
-                        <th>Certificate</th>
+                        <th>{t.admin.cols.id}</th>
+                        <th>{t.admin.cols.actions}</th>
+                        <th>{t.admin.cols.name}</th>
+                        <th>{t.admin.cols.institution}</th>
+                        <th>{t.admin.cols.course}</th>
+                        <th>{t.admin.cols.tshirt}</th>
+                        <th>{t.admin.cols.phone}</th>
+                        <th>{t.admin.cols.utr}</th>
+                        <th>{t.admin.cols.payment}</th>
+                        <th>{t.admin.cols.consent}</th>
+                        <th>{t.admin.cols.tshirtIssued}</th>
+                        <th>{t.admin.cols.cert}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1879,7 +1929,7 @@ function App() {
                                   setEditingReg({ ...r });
                                 }}
                               >
-                                <Edit3 size={13} /> Edit
+                                <Edit3 size={13} /> {t.admin.btn.edit}
                               </button>
                               {confirmDeleteRegId === r.id ? (
                                 <>
@@ -1888,14 +1938,14 @@ function App() {
                                     className="dangerbtn"
                                     onClick={() => deleteRegistration(r)}
                                   >
-                                    Confirm
+                                    {t.admin.btn.confirm}
                                   </button>
                                   <button
                                     type="button"
                                     className="outline"
                                     onClick={() => setConfirmDeleteRegId(null)}
                                   >
-                                    Cancel
+                                    {t.admin.btn.cancel}
                                   </button>
                                 </>
                               ) : (
@@ -1904,7 +1954,7 @@ function App() {
                                   className="dangerbtn"
                                   onClick={() => setConfirmDeleteRegId(r.id)}
                                 >
-                                  <Trash2 size={13} /> Delete
+                                  <Trash2 size={13} /> {t.admin.btn.delete}
                                 </button>
                               )}
                             </div>
@@ -1921,17 +1971,19 @@ function App() {
                               className="outline"
                               onClick={() => updateRegistrationFlag(r, 'upi_paid')}
                             >
-                              {r.upi_paid ? 'Verified' : 'Mark verified'}
+                              {r.upi_paid ? t.admin.btn.verified : t.admin.btn.markVerified}
                             </button>
                           </td>
-                          <td>{r.parent_consent ? 'Received' : 'Missing'}</td>
+                          <td>{r.parent_consent ? t.admin.btn.received : t.admin.btn.missing}</td>
                           <td>
                             <button
                               type="button"
                               className="outline"
                               onClick={() => updateRegistrationFlag(r, 't_shirt_distributed')}
                             >
-                              {r.t_shirt_distributed ? 'Issued' : 'Mark issued'}
+                              {r.t_shirt_distributed
+                                ? t.admin.btn.issued
+                                : t.admin.btn.markIssued}
                             </button>
                           </td>
                           <td>
@@ -1940,7 +1992,7 @@ function App() {
                               className="outline"
                               onClick={() => updateRegistrationFlag(r, 'certificate_issued')}
                             >
-                              {r.certificate_issued ? 'Issued' : 'Mark issued'}
+                              {r.certificate_issued ? t.admin.btn.issued : t.admin.btn.markIssued}
                             </button>
                           </td>
                         </tr>
@@ -1951,7 +2003,9 @@ function App() {
 
                 {editingReg && (
                   <div className="editCard">
-                    <h3>Edit participant: {editingReg.registration_code}</h3>
+                    <h3>
+                      {t.admin.editParticipant} {editingReg.registration_code}
+                    </h3>
                     <datalist id="course-options">
                       {[...CLASS_OPTIONS, ...COLLEGE_DEPARTMENTS.filter((d) => d !== 'Other')].map(
                         (v) => (
@@ -1975,7 +2029,7 @@ function App() {
                         't_shirt_size',
                       ].map((k) => (
                         <label key={k}>
-                          {k === 'course' ? 'Class / Department' : k.replaceAll('_', ' ')}
+                          {k === 'course' ? t.admin.cols.course : k.replaceAll('_', ' ')}
                           {k === 'course' ? (
                             <input
                               list="course-options"
@@ -1991,10 +2045,12 @@ function App() {
                                 setEditingReg({ ...editingReg, [k]: e.target.value })
                               }
                             >
-                              <option value="">Select</option>
-                              <option>Female</option>
-                              <option>Male</option>
-                              <option>Prefer not to say</option>
+                              <option value="">{t.register.fields.genderSelect}</option>
+                              {GENDER_LABELS[lang].map((g) => (
+                                <option key={g.value} value={g.value}>
+                                  {g.label}
+                                </option>
+                              ))}
                             </select>
                           ) : k === 't_shirt_size' ? (
                             <select
@@ -2003,7 +2059,7 @@ function App() {
                                 setEditingReg({ ...editingReg, [k]: e.target.value })
                               }
                             >
-                              <option value="">Select size</option>
+                              <option value="">{t.register.fields.tshirtSelect}</option>
                               {TSHIRT_SIZES.map((v) => (
                                 <option key={v}>{v}</option>
                               ))}
@@ -2029,7 +2085,7 @@ function App() {
                             setEditingReg({ ...editingReg, parent_consent: e.target.checked })
                           }
                         />{' '}
-                        Parent/guardian consent recorded
+                        {t.admin.checks.consent}
                       </label>
                       <label className="check">
                         <input
@@ -2039,7 +2095,7 @@ function App() {
                             setEditingReg({ ...editingReg, upi_paid: e.target.checked })
                           }
                         />{' '}
-                        UPI payment verified
+                        {t.admin.checks.paid}
                       </label>
                       <label className="check">
                         <input
@@ -2052,7 +2108,7 @@ function App() {
                             })
                           }
                         />{' '}
-                        T-shirt issued
+                        {t.admin.checks.tshirt}
                       </label>
                       <label className="check">
                         <input
@@ -2065,19 +2121,19 @@ function App() {
                             })
                           }
                         />{' '}
-                        Certificate issued
+                        {t.admin.checks.cert}
                       </label>
                     </div>
                     <div className="actions">
                       <button type="button" className="goldbtn" onClick={saveRegistration}>
-                        <Save size={15} /> Save participant changes
+                        <Save size={15} /> {t.admin.btn.saveChanges}
                       </button>
                       <button
                         type="button"
                         className="outline"
                         onClick={() => setEditingReg(null)}
                       >
-                        Cancel
+                        {t.admin.btn.cancel}
                       </button>
                     </div>
                   </div>
@@ -2088,7 +2144,7 @@ function App() {
             {tab === 'sponsors' && (
               <div className="sponsorAdmin">
                 <div className="editCard">
-                  <h3>{editing ? 'Edit sponsor' : 'Add sponsor'}</h3>
+                  <h3>{editing ? t.admin.sponsorForm.editTitle : t.admin.sponsorForm.addTitle}</h3>
                   <div className="formgrid">
                     {[
                       ['name', 'Company / Sponsor name'],
@@ -2134,7 +2190,7 @@ function App() {
                         marginBottom: 8,
                       }}
                     >
-                      Sponsor Industry Logo (choose any one)
+                      {t.admin.sponsorForm.logoChoice}
                     </span>
                     <div className="tabs" style={{ marginBottom: 12 }}>
                       <button
@@ -2147,7 +2203,7 @@ function App() {
                           }
                         }}
                       >
-                        Upload Image
+                        {t.admin.sponsorForm.uploadTab}
                       </button>
                       <button
                         type="button"
@@ -2159,7 +2215,7 @@ function App() {
                           }
                         }}
                       >
-                        Image from Link
+                        {t.admin.sponsorForm.linkTab}
                       </button>
                     </div>
 
@@ -2170,11 +2226,11 @@ function App() {
                             className="sponsorLogoPreview"
                             src={sponsor.logo_url}
                             alt="Sponsor logo preview"
-                            title="Click to view large logo"
+                            title={t.hero.zoomHint}
                             onClick={() =>
                               setLightbox({
                                 src: sponsor.logo_url,
-                                title: sponsor.name || 'Sponsor Logo Preview',
+                                title: sponsor.name || 'Sponsor Logo',
                               })
                             }
                           />
@@ -2184,7 +2240,7 @@ function App() {
                         <div style={{ flex: 1, minWidth: 200, display: 'grid', gap: 8 }}>
                           <input
                             className="searchInput"
-                            placeholder="Paste image link (https://...)"
+                            placeholder={t.admin.sponsorForm.linkPh}
                             value={sponsor.logo_url}
                             onChange={(e) => setSponsor({ ...sponsor, logo_url: e.target.value })}
                           />
@@ -2195,7 +2251,7 @@ function App() {
                               style={{ justifySelf: 'start' }}
                               onClick={() => setSponsor({ ...sponsor, logo_url: '' })}
                             >
-                              Remove logo
+                              {t.admin.btn.removeLogo}
                             </button>
                           )}
                         </div>
@@ -2207,11 +2263,11 @@ function App() {
                             className="sponsorLogoPreview"
                             src={sponsor.logo_url}
                             alt="Sponsor logo preview"
-                            title="Click to view large logo"
+                            title={t.hero.zoomHint}
                             onClick={() =>
                               setLightbox({
                                 src: sponsor.logo_url,
-                                title: sponsor.name || 'Sponsor Logo Preview',
+                                title: sponsor.name || 'Sponsor Logo',
                               })
                             }
                           />
@@ -2227,7 +2283,7 @@ function App() {
                           }}
                         >
                           <label className="outline" style={{ cursor: 'pointer', margin: 0 }}>
-                            <Upload size={14} /> Upload Image
+                            <Upload size={14} /> {t.admin.btn.uploadImg}
                             <input
                               type="file"
                               accept="image/*"
@@ -2241,7 +2297,7 @@ function App() {
                               className="outline"
                               onClick={() => setSponsor({ ...sponsor, logo_url: '' })}
                             >
-                              Remove logo
+                              {t.admin.btn.removeLogo}
                             </button>
                           )}
                         </div>
@@ -2251,7 +2307,7 @@ function App() {
 
                   <div className="actions">
                     <button type="button" className="goldbtn" onClick={saveSponsor}>
-                      <Save size={15} /> Save sponsor
+                      <Save size={15} /> {t.admin.btn.saveSponsor}
                     </button>
                     <button
                       type="button"
@@ -2261,22 +2317,22 @@ function App() {
                         setEditing(null);
                       }}
                     >
-                      Clear
+                      {t.admin.btn.clear}
                     </button>
                   </div>
                 </div>
                 <div className="tableWrap">
-                  <h3>Sponsor records</h3>
+                  <h3>{t.admin.sponsorForm.recordsTitle}</h3>
                   <table>
                     <thead>
                       <tr>
-                        <th>Logo</th>
-                        <th>Company Name</th>
-                        <th>Public Site</th>
-                        <th>Category</th>
-                        <th>Amount</th>
-                        <th>Status</th>
-                        <th>Actions</th>
+                        <th>{t.admin.sponsorForm.thLogo}</th>
+                        <th>{t.admin.sponsorForm.thCompany}</th>
+                        <th>{t.admin.sponsorForm.thPublic}</th>
+                        <th>{t.admin.sponsorForm.thCat}</th>
+                        <th>{t.admin.sponsorForm.thAmt}</th>
+                        <th>{t.admin.sponsorForm.thStatus}</th>
+                        <th>{t.admin.sponsorForm.thAct}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2288,12 +2344,12 @@ function App() {
                                 className="sponsorThumb"
                                 src={s.logo_url}
                                 alt={`${s.name} logo`}
-                                title="Click to view large logo"
+                                title={t.hero.zoomHint}
                                 onClick={() =>
                                   setLightbox({
                                     src: s.logo_url,
                                     title: s.name,
-                                    subtitle: 'Sponsor Logo',
+                                    subtitle: t.sponsors.lightboxSub,
                                   })
                                 }
                               />
@@ -2318,11 +2374,11 @@ function App() {
                               >
                                 {s.show_on_site ? (
                                   <>
-                                    <EyeOff size={14} /> Hide
+                                    <EyeOff size={14} /> {t.admin.btn.hide}
                                   </>
                                 ) : (
                                   <>
-                                    <Eye size={14} /> View
+                                    <Eye size={14} /> {t.admin.btn.view}
                                   </>
                                 )}
                               </button>
@@ -2336,7 +2392,7 @@ function App() {
                               <button
                                 type="button"
                                 className="iconbtn"
-                                title="Edit sponsor"
+                                title={t.admin.btn.edit}
                                 onClick={() => {
                                   setConfirmDeleteSponsorId(null);
                                   setLogoSource(
@@ -2360,21 +2416,21 @@ function App() {
                                     className="dangerbtn"
                                     onClick={() => s.id && removeSponsor(s.id)}
                                   >
-                                    Confirm
+                                    {t.admin.btn.confirm}
                                   </button>
                                   <button
                                     type="button"
                                     className="outline"
                                     onClick={() => setConfirmDeleteSponsorId(null)}
                                   >
-                                    Cancel
+                                    {t.admin.btn.cancel}
                                   </button>
                                 </>
                               ) : (
                                 <button
                                   type="button"
                                   className="iconbtn"
-                                  title="Delete sponsor"
+                                  title={t.admin.btn.delete}
                                   onClick={() => setConfirmDeleteSponsorId(s.id || null)}
                                 >
                                   <Trash2 size={15} />
@@ -2392,7 +2448,7 @@ function App() {
 
             {tab === 'website' && (
               <div className="editCard">
-                <h3>Edit all public website content</h3>
+                <h3>{t.admin.websiteTitle}</h3>
                 <div className="formgrid">
                   {Object.entries(site).map(([k, v]) => (
                     <label key={k}>
@@ -2419,13 +2475,9 @@ function App() {
                     </label>
                   ))}
                 </div>
-                <p className="muted tiny">
-                  The Namma Uzhavargal logo is bundled at /logo.jpg and the UPI QR image is at
-                  /upi-qr.png. You may replace logo_url or qr_url with any publicly accessible
-                  image URL. Set registration_open to true or false.
-                </p>
+                <p className="muted tiny">{t.admin.websiteHelp}</p>
                 <button className="goldbtn" onClick={saveSite}>
-                  <Save size={15} /> Save public website changes
+                  <Save size={15} /> {t.admin.btn.saveSite}
                 </button>
               </div>
             )}
