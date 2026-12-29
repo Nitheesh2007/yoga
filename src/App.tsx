@@ -1780,6 +1780,18 @@ function App() {
         </button>
       )}
 
+      <div className="mobileQuickBar" role="navigation" aria-label="Quick actions">
+        <a className="outline" href="#schedule">
+          {t.nav.schedule}
+        </a>
+        <a className="outline" href="#details">
+          {t.nav.details}
+        </a>
+        <a className="goldbtn" href="#register">
+          {t.hero.ctaRegister} · ₹450
+        </a>
+      </div>
+
       <section className="adminArea" id="admin">
         <div className="adminHead">
           <div>

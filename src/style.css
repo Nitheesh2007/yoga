@@ -95,6 +95,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 92px;
   font-family: 'DM Sans', 'Noto Sans Tamil', sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -234,7 +235,13 @@ textarea {
   font-weight: 700;
   font-size: 14px;
   letter-spacing: -0.2px;
-  flex-shrink: 0;
+  min-width: 0;
+}
+
+.brand > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand small {
@@ -2075,6 +2082,7 @@ footer {
 
 .tableWrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--line);
   background: var(--bg-elevated);
   padding: 20px;
@@ -2161,7 +2169,11 @@ td {
   color: var(--gold);
 }
 
-@media (max-width: 1060px) {
+.mobileQuickBar {
+  display: none;
+}
+
+@media (max-width: 1180px) {
   .menuBtn {
     display: inline-flex;
   }
@@ -2176,15 +2188,27 @@ td {
     border-right: 0;
     background: var(--bg-elevated);
     border-bottom: 1px solid var(--line);
-    padding: 16px 20px;
+    padding: 16px 20px 20px;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    align-items: stretch;
+    gap: 6px;
     box-shadow: var(--shadow);
   }
   nav.mainNav.open {
     display: flex;
     animation: fadeSlideUp 0.2s ease both;
+  }
+  nav.mainNav a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+  nav.mainNav a.navbtn {
+    justify-content: center;
+    margin-left: 0;
+    margin-top: 6px;
   }
   .heroStats {
     grid-template-columns: repeat(2, 1fr);
@@ -2220,8 +2244,46 @@ td {
 }
 
 @media (max-width: 720px) {
+  html {
+    scroll-padding-top: 82px;
+  }
+  .top {
+    padding: 10px 14px;
+    gap: 10px;
+    min-height: 68px;
+  }
+  .logoimg {
+    width: 44px;
+    height: 44px;
+  }
+  .brand {
+    font-size: 13px;
+    gap: 9px;
+  }
+  .brand small {
+    font-size: 9px;
+  }
+  .headerControls {
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .themeToggle span {
+    display: none;
+  }
+  .themeToggle {
+    padding: 8px;
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
+  }
+  .section,
+  .bandInner,
+  .details,
+  .registerWrap {
+    padding: 60px 18px;
+  }
   .hero {
-    padding: 48px 18px 60px;
+    padding: 44px 18px 56px;
   }
   .heroOrbitBg {
     width: 170px;
@@ -2232,13 +2294,22 @@ td {
     height: 132px;
   }
   .hero h1 {
-    letter-spacing: -1.5px;
+    letter-spacing: -1.4px;
   }
   .heroFacts {
     border-radius: var(--radius-lg);
     justify-content: flex-start;
     text-align: left;
     padding: 14px 16px;
+    width: 100%;
+  }
+  .heroActions {
+    width: 100%;
+  }
+  .heroActions > a {
+    width: 100%;
+    justify-content: center;
+    min-height: 46px;
   }
   .heroStats,
   .featuregrid,
@@ -2249,9 +2320,19 @@ td {
   .sizeGuideGrid {
     grid-template-columns: repeat(2, 1fr);
   }
+  .countdownBar {
+    padding: 16px 14px;
+  }
   .countdownGrid {
     grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
     width: 100%;
+  }
+  .countdownBox {
+    padding: 9px 4px;
+  }
+  .countdownBox strong {
+    font-size: 20px;
   }
   .timeline {
     padding-left: 20px;
@@ -2269,8 +2350,42 @@ td {
   .timelineItem:hover::before {
     transform: scale(1.25);
   }
+  .paymentBox {
+    max-width: 100%;
+  }
+  .paymentBox .qr {
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .paymentActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .paymentActions > * {
+    justify-content: center;
+    min-height: 44px;
+  }
   .formgrid {
     grid-template-columns: 1fr;
+  }
+  .formgrid input,
+  .formgrid select,
+  .formgrid textarea,
+  .login input,
+  .searchInput {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  .regForm {
+    padding: 20px 16px;
+  }
+  .regForm .goldbtn {
+    width: 100%;
+    min-height: 48px;
+  }
+  .faqTrigger {
+    min-height: 52px;
+    padding: 16px;
   }
   .details dl {
     grid-template-columns: 1fr;
@@ -2279,12 +2394,45 @@ td {
     border-bottom: 0;
     padding-bottom: 4px;
   }
-  .regForm {
-    padding: 20px;
+  .tableControls,
+  .searchWrap {
+    width: 100%;
+    min-width: 0;
+  }
+  .adminArea {
+    padding-bottom: 92px;
   }
   .backTop {
     right: 14px;
-    bottom: 14px;
+    bottom: 76px;
+  }
+  .mobileQuickBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 48;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: var(--header-bg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--line-strong);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.25);
+  }
+  .mobileQuickBar .outline {
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  .mobileQuickBar .goldbtn {
+    min-height: 42px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+    width: 100%;
   }
 }
 
