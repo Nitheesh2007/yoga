@@ -69,7 +69,7 @@ create policy "admin read registrations" on public.registrations for select to a
 create policy "admin update registrations" on public.registrations for update to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy "admin delete registrations" on public.registrations for delete to authenticated using (public.is_admin());
 
-insert into public.site_settings(id,data) values (1, '{"logo_url":"","title":"MASS YOGA EVENT 2027","tagline":"A collective celebration of yoga, discipline and wellbeing.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Thamarai Matric Hr. Secondary School, Thamaraipalayam","district":"Erode District, Tamil Nadu","fee":"450","target":"1000","about":"Join students from Classes 4 to 12 for a meaningful morning dedicated to yoga, health and positive habits.","inclusions":"Event T-shirt • Refreshments • Participation Certificate","eligibility":"Open exclusively to students studying in Classes 4 to 12. Parent/guardian consent is required.","contact_email":"","contact_phone":"","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
+insert into public.site_settings(id,data) values (1, '{"logo_url":"/logo.jpg","title":"MASS YOGA EVENT 2027","tagline":"A collective celebration of yoga, discipline and wellbeing.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Thamarai Matric Hr. Secondary School, Thamaraipalayam","district":"Erode District, Tamil Nadu","fee":"450","target":"1000","about":"Join school students (Classes 4 to 12) and college students for a meaningful morning dedicated to yoga, health and positive habits.","inclusions":"Event T-shirt • Refreshments • Participation Certificate","eligibility":"Open to school students (Classes 4 to 12) and college students. Parent/guardian consent is required for minors.","contact_email":"","contact_phone":"","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
 
 -- Create an admin user first in Authentication > Users > Add user.
 -- Then copy that user's UUID and run:
@@ -152,11 +152,11 @@ begin
   if current_date > coalesce(deadline_date, date '2027-01-20') then
     raise exception 'The registration and T-shirt size deadline has passed.';
   end if;
-  if p_course not in ('4th Standard','5th Standard','6th Standard','7th Standard','8th Standard','9th Standard','10th Standard','11th Standard','12th Standard') then
-    raise exception 'Select a valid class (Classes 4 to 12).';
+  if coalesce(trim(p_course), '') = '' then
+    raise exception 'Select a valid class or enter your college department.';
   end if;
-  if p_t_shirt_size not in ('Kids 24','Kids 26','Kids 28','Kids 30','S','M','L','XL','XXL') then
-    raise exception 'Select a valid T-shirt size.';
+  if p_t_shirt_size not in ('S','M','L','XL','XXL') then
+    raise exception 'Select a valid T-shirt size (S, M, L, XL, XXL).';
   end if;
   if coalesce(trim(p_name),'') = '' or coalesce(trim(p_phone),'') = '' or coalesce(trim(p_institution),'') = '' or coalesce(trim(p_guardian),'') = '' or coalesce(trim(p_emergency),'') = '' or coalesce(trim(p_payment_ref),'') = '' then
     raise exception 'Please complete all required student, guardian and UPI payment reference details.';
