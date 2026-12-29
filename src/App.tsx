@@ -12,6 +12,8 @@ import {
   Copy,
   Download,
   Edit3,
+  Eye,
+  EyeOff,
   Handshake,
   HeartPulse,
   LogOut,
@@ -27,6 +29,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Upload,
   Users,
   Wind,
   X,
@@ -42,7 +45,6 @@ import {
   SAFETY_RULES,
   SCHEDULE_ITEMS,
   SIZE_GUIDE,
-  SPONSOR_AREAS,
   TSHIRT_SIZES,
 } from './eventContent';
 
@@ -81,7 +83,12 @@ type Sponsor = {
   email: string;
   status: string;
   notes: string;
+  logo_url: string;
+  show_on_site: boolean;
 };
+
+const FIXED_FEE = '450';
+const FIXED_FEE_NUM = 450;
 
 const defaults: Site = {
   logo_url: '/logo.jpg',
@@ -92,7 +99,7 @@ const defaults: Site = {
   time: '7:00 AM – 9:30 AM',
   venue: 'Thamarai Matric Hr. Secondary School, Thamaraipalayam',
   district: 'Erode District, Tamil Nadu',
-  fee: '450',
+  fee: FIXED_FEE,
   target: '1000',
   about:
     'Join school students (Classes 4 to 12) and college students for a meaningful morning dedicated to yoga, health and positive habits.',
@@ -116,6 +123,8 @@ const blankSponsor: Sponsor = {
   email: '',
   status: 'Prospective',
   notes: '',
+  logo_url: '',
+  show_on_site: false,
 };
 
 const money = (n: number) =>
@@ -167,11 +176,16 @@ function App() {
   const [notice, setNotice] = useState('');
   const [sponsor, setSponsor] = useState<Sponsor>(blankSponsor);
   const [editing, setEditing] = useState<string | null>(null);
+  const [confirmDeleteSponsorId, setConfirmDeleteSponsorId] = useState<string | null>(null);
   const [successCode, setSuccessCode] = useState('');
   const [editingReg, setEditingReg] = useState<any | null>(null);
+  const [confirmDeleteRegId, setConfirmDeleteRegId] = useState<string | null>(null);
   const [regSearch, setRegSearch] = useState('');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [copiedKey, setCopiedKey] = useState<'upi' | 'code' | null>(null);
+  const [lightbox, setLightbox] = useState<{ src: string; title: string; subtitle?: string } | null>(
+    null
+  );
   const [form, setForm] = useState({
     name: '',
     dob: '',
@@ -208,6 +222,15 @@ function App() {
     const id = setInterval(() => setCountdown(getCountdownParts()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
 
   useEffect(() => {
     if (!breathRunning) return;
@@ -271,7 +294,7 @@ function App() {
       supabase.from('registrations').select('*').order('created_at', { ascending: false }),
       supabase.auth.getUser(),
     ]);
-    if (settings?.data) setSite({ ...defaults, ...settings.data });
+    if (settings?.data) setSite({ ...defaults, ...settings.data, fee: FIXED_FEE });
     setSponsors(sp || []);
     setRegs(rr || []);
     if (user.user) {
@@ -301,6 +324,14 @@ function App() {
 
   const confirmedSponsors = useMemo(
     () => sponsors.filter((s) => s.status === 'Confirmed'),
+    [sponsors]
+  );
+
+  const visibleSponsors = useMemo(
+    () =>
+      sponsors.filter(
+        (s) => s.show_on_site === true || (s.show_on_site === undefined && s.status === 'Confirmed')
+      ),
     [sponsors]
   );
 
@@ -357,47 +388,206 @@ function App() {
   }
 
   async function saveSite() {
+    const payload = { ...site, fee: FIXED_FEE };
+    setSite(payload);
     const { error } = await supabase
       .from('site_settings')
-      .upsert({ id: 1, data: site, updated_at: new Date().toISOString() });
+      .upsert({ id: 1, data: payload, updated_at: new Date().toISOString() });
     setNotice(error ? error.message : 'Website content updated successfully.');
   }
 
+  function handleSponsorLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 360;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/png');
+          setSponsor((prev) => ({ ...prev, logo_url: dataUrl }));
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  }
+
   async function saveSponsor() {
-    const payload = { ...sponsor, amount: Number(sponsor.amount || 0) };
+    setNotice('');
+    if (!sponsor.name.trim()) {
+      setNotice('Please enter the company / sponsor name.');
+      return;
+    }
+    const payload = {
+      name: sponsor.name.trim(),
+      category: sponsor.category.trim() || 'Supporting Sponsor',
+      amount: Number(sponsor.amount || 0),
+      contact_name: sponsor.contact_name.trim(),
+      phone: sponsor.phone.trim(),
+      email: sponsor.email.trim(),
+      status: sponsor.status.trim() || 'Prospective',
+      notes: sponsor.notes.trim(),
+      logo_url: sponsor.logo_url.trim(),
+      show_on_site: editing ? Boolean(sponsor.show_on_site) : false,
+    };
     const result = editing
-      ? await supabase.from('sponsors').update(payload).eq('id', editing)
-      : await supabase.from('sponsors').insert(payload);
+      ? await supabase.from('sponsors').update(payload).eq('id', editing).select()
+      : await supabase.from('sponsors').insert(payload).select();
     if (result.error) {
       setNotice(result.error.message);
+      return;
+    }
+    if (!result.data || result.data.length === 0) {
+      setNotice('Sponsor save failed: admin permission required.');
       return;
     }
     setSponsor(blankSponsor);
     setEditing(null);
     await load();
-    setNotice('Sponsor details saved.');
+    setNotice(
+      editing
+        ? 'Sponsor details updated.'
+        : 'Sponsor saved. Click "View" in the Sponsor records table to display it on the public site.'
+    );
+  }
+
+  async function toggleSponsorView(s: Sponsor) {
+    if (!s.id) return;
+    setNotice('');
+    const nextShow = !s.show_on_site;
+    const { data, error } = await supabase
+      .from('sponsors')
+      .update({
+        show_on_site: nextShow,
+        status: nextShow ? 'Confirmed' : s.status,
+      })
+      .eq('id', s.id)
+      .select();
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setNotice('Update failed: admin permission required or sponsor not found.');
+      return;
+    }
+    await load();
+    setNotice(
+      nextShow
+        ? `"${s.name}" is now displayed on the public site.`
+        : `"${s.name}" is now hidden from the public site.`
+    );
   }
 
   async function removeSponsor(id: string) {
-    if (!confirm('Delete this sponsor record?')) return;
-    const { error } = await supabase.from('sponsors').delete().eq('id', id);
-    setNotice(error?.message || 'Sponsor deleted.');
+    setNotice('');
+    const { data, error } = await supabase.from('sponsors').delete().eq('id', id).select();
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setNotice('Delete failed: admin permission required or sponsor not found.');
+      return;
+    }
+    setConfirmDeleteSponsorId(null);
+    if (editing === id) {
+      setSponsor(blankSponsor);
+      setEditing(null);
+    }
+    setNotice('Sponsor deleted.');
     await load();
   }
 
   async function saveRegistration() {
     if (!editingReg) return;
-    const { id, registration_code, created_at, ...fields } = editingReg;
-    const { error } = await supabase.from('registrations').update(fields).eq('id', id);
-    setNotice(error ? error.message : 'Participant details updated.');
-    if (!error) setEditingReg(null);
+    setNotice('');
+    const {
+      id,
+      registration_code,
+      created_at,
+      name,
+      dob,
+      gender,
+      phone,
+      email,
+      institution,
+      course,
+      district,
+      guardian,
+      emergency,
+      payment_ref,
+      t_shirt_size,
+      parent_consent,
+      upi_paid,
+      t_shirt_distributed,
+      certificate_issued,
+    } = editingReg;
+    const updatePayload = {
+      name: String(name || '').trim(),
+      dob: dob ? String(dob) : null,
+      gender: String(gender || ''),
+      phone: String(phone || '').trim(),
+      email: String(email || '').trim(),
+      institution: String(institution || '').trim(),
+      course: String(course || '').trim(),
+      district: String(district || '').trim(),
+      guardian: String(guardian || '').trim(),
+      emergency: String(emergency || '').trim(),
+      payment_ref: String(payment_ref || '').trim(),
+      t_shirt_size: String(t_shirt_size || ''),
+      parent_consent: Boolean(parent_consent),
+      upi_paid: Boolean(upi_paid),
+      t_shirt_distributed: Boolean(t_shirt_distributed),
+      certificate_issued: Boolean(certificate_issued),
+    };
+    const { data, error } = await supabase
+      .from('registrations')
+      .update(updatePayload)
+      .eq('id', id)
+      .select();
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setNotice('Update failed: admin permission required or registration record not found.');
+      return;
+    }
+    setNotice(`Participant ${registration_code || ''} updated successfully.`);
+    setEditingReg(null);
     await load();
   }
 
   async function deleteRegistration(r: any) {
-    if (!confirm(`Permanently delete registration ${r.registration_code}?`)) return;
-    const { error } = await supabase.from('registrations').delete().eq('id', r.id);
-    setNotice(error?.message || 'Registration deleted.');
+    setNotice('');
+    const { data, error } = await supabase
+      .from('registrations')
+      .delete()
+      .eq('id', r.id)
+      .select();
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setNotice('Delete failed: admin permission required or registration already removed.');
+      return;
+    }
+    setConfirmDeleteRegId(null);
+    if (editingReg?.id === r.id) setEditingReg(null);
+    setNotice(`Registration ${r.registration_code || r.name} deleted.`);
     await load();
   }
 
@@ -405,16 +595,26 @@ function App() {
     r: any,
     field: 'upi_paid' | 't_shirt_distributed' | 'certificate_issued'
   ) {
-    const { error } = await supabase
+    setNotice('');
+    const { data, error } = await supabase
       .from('registrations')
       .update({ [field]: !r[field] })
-      .eq('id', r.id);
+      .eq('id', r.id)
+      .select();
     const labels = {
       upi_paid: 'Payment',
       t_shirt_distributed: 'T-shirt distribution',
       certificate_issued: 'Certificate',
     };
-    setNotice(error?.message || `${labels[field]} status updated.`);
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    if (!data || data.length === 0) {
+      setNotice('Update failed: admin permission required or registration not found.');
+      return;
+    }
+    setNotice(`${labels[field]} status updated.`);
     await load();
   }
 
@@ -533,7 +733,21 @@ function App() {
 
       <header className="top">
         <a className="brand" href="#home">
-          <img className="logoimg" src={logoSrc} alt={`${site.organiser} official emblem`} />
+          <img
+            className="logoimg"
+            src={logoSrc}
+            alt={`${site.organiser} official emblem`}
+            title="Click to view logo in large size"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setLightbox({
+                src: logoSrc,
+                title: site.organiser,
+                subtitle: 'ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!',
+              });
+            }}
+          />
           <span>
             {site.organiser}
             <small>நம்ம உழவர்கள் · OFFICIAL EVENT WEBSITE</small>
@@ -602,12 +816,28 @@ function App() {
               strokeDasharray="2 10"
             />
           </svg>
-          <img
-            className="heroEmblem"
-            src={logoSrc}
-            alt="Namma Uzhavargal Foundation Emblem"
-          />
+          <button
+            type="button"
+            className="heroEmblemBtn"
+            onClick={() =>
+              setLightbox({
+                src: logoSrc,
+                title: site.organiser,
+                subtitle: 'ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!',
+              })
+            }
+            aria-label="View Namma Uzhavargal Foundation emblem in large size"
+            title="Click to view large logo"
+          >
+            <img
+              className="heroEmblem"
+              src={logoSrc}
+              alt="Namma Uzhavargal Foundation Emblem"
+            />
+          </button>
         </div>
+
+        <span className="zoomHint">Click logo to view full size</span>
 
         <div className="heroMotto">ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!</div>
 
@@ -680,8 +910,8 @@ function App() {
             <span>Classes 4–12 & College students</span>
           </div>
           <div className="heroStatCard">
-            <small>Participant Fee</small>
-            <strong>{money(Number(site.fee))}</strong>
+            <small>Fixed Fee</small>
+            <strong>{money(FIXED_FEE_NUM)}</strong>
             <span>T-shirt, snacks & certificate</span>
           </div>
           <div className="heroStatCard">
@@ -831,7 +1061,7 @@ function App() {
               <dt>Eligibility</dt>
               <dd>School students (Classes 4 to 12) & College students across all departments</dd>
               <dt>Registration fee</dt>
-              <dd>{money(Number(site.fee))} per student</dd>
+              <dd>{money(FIXED_FEE_NUM)} fixed per student</dd>
               <dt>T-shirt deadline</dt>
               <dd>{formattedDeadline}</dd>
               <dt>Target participants</dt>
@@ -860,8 +1090,8 @@ function App() {
           </div>
 
           <div className="feeCard">
-            <span className="eyebrowLabel">ALL-INCLUSIVE PARTICIPANT FEE</span>
-            <strong className="priceTag">{money(Number(site.fee))}</strong>
+            <span className="eyebrowLabel">FIXED PARTICIPANT FEE</span>
+            <strong className="priceTag">{money(FIXED_FEE_NUM)}</strong>
             <p>{site.inclusions}</p>
             <ul className="kitList">
               {KIT_ITEMS.map((item) => (
@@ -922,38 +1152,42 @@ function App() {
           <div className="eyebrow">PARTNERS & SUPPORTERS</div>
           <h2>Our Sponsors</h2>
           <p className="lead">
-            We gratefully acknowledge the organisations and community leaders supporting student
-            wellness and healthy youth initiatives.
+            We gratefully acknowledge the companies and organisations supporting student wellness.
           </p>
           <div className="sponsorTiles">
-            {confirmedSponsors.length ? (
-              confirmedSponsors.map((s) => (
+            {visibleSponsors.length ? (
+              visibleSponsors.map((s) => (
                 <div className="sponsorTile" key={s.id}>
-                  <Handshake size={24} />
+                  {s.logo_url ? (
+                    <button
+                      type="button"
+                      className="sponsorLogoBtn"
+                      onClick={() =>
+                        setLightbox({
+                          src: s.logo_url,
+                          title: s.name,
+                          subtitle: 'Official Event Sponsor',
+                        })
+                      }
+                      aria-label={`View ${s.name} logo in large size`}
+                      title="Click to enlarge logo"
+                    >
+                      <img
+                        className="sponsorTileLogo"
+                        src={s.logo_url}
+                        alt={`${s.name} logo`}
+                      />
+                    </button>
+                  ) : (
+                    <Handshake size={32} />
+                  )}
                   <b>{s.name}</b>
-                  <small>{s.category}</small>
                 </div>
               ))
             ) : (
-              <p className="muted">Confirmed sponsor announcements will be displayed here.</p>
+              <p className="muted">Sponsor logos will be displayed here once published.</p>
             )}
           </div>
-
-          <div className="sponsorTiers">
-            {SPONSOR_AREAS.map((area) => (
-              <div className="sponsorTierCard" key={area.title}>
-                <Handshake size={20} />
-                <h3>{area.title}</h3>
-                <p>{area.detail}</p>
-              </div>
-            ))}
-          </div>
-          {(site.contact_email || site.contact_phone) && (
-            <p className="sponsorCtaNote">
-              Interested in sponsoring student kits or refreshments? Contact{' '}
-              {[site.contact_phone, site.contact_email].filter(Boolean).join(' / ')}.
-            </p>
-          )}
         </section>
 
         <section className="band reveal" id="faq">
@@ -1005,24 +1239,32 @@ function App() {
                 <p>
                   Open to school students (Classes 4–12) and college students. Select your
                   institution type, enter your class or college department, choose a T-shirt size
-                  (S–XXL), and enter your UPI transaction reference. Registration fee:{' '}
-                  <strong>{money(Number(site.fee))}</strong>. T-shirt size deadline:{' '}
+                  (S–XXL), and enter your UPI transaction reference. Fixed registration fee:{' '}
+                  <strong>{money(FIXED_FEE_NUM)}</strong>. T-shirt size deadline:{' '}
                   <strong>{formattedDeadline}</strong>.
                 </p>
 
                 <div className="paymentBox">
                   <b>UPI Payment</b>
-                  <p>Registration fee: {money(Number(site.fee))}</p>
+                  <p>Fixed registration fee: {money(FIXED_FEE_NUM)}</p>
                   <img
-                    className="qr"
+                    className="qr zoomableImg"
                     src={site.qr_url || '/upi-qr.png'}
                     alt="Nitheesh Yuvaraj UPI payment QR code"
+                    title="Click to view QR in large size"
+                    onClick={() =>
+                      setLightbox({
+                        src: site.qr_url || '/upi-qr.png',
+                        title: 'UPI Payment QR Code',
+                        subtitle: `${upiId} · Fixed Amount ₹450`,
+                      })
+                    }
                   />
                   <p>
                     UPI ID: <strong>{upiId}</strong>
                   </p>
                   <p className="payAmount">
-                    Pay exactly <strong>{money(Number(site.fee))}</strong>
+                    Pay fixed amount <strong>{money(FIXED_FEE_NUM)}</strong>
                   </p>
                   <div className="paymentActions">
                     <a
@@ -1033,7 +1275,7 @@ function App() {
                         '&pn=' +
                         encodeURIComponent('Nitheesh Yuvaraj') +
                         '&am=' +
-                        encodeURIComponent(site.fee) +
+                        encodeURIComponent(FIXED_FEE) +
                         '&cu=INR'
                       }
                     >
@@ -1316,7 +1558,19 @@ function App() {
         <div className="footerGrid">
           <div>
             <div className="footerBrandRow">
-              <img className="footerBrandLogo" src={logoSrc} alt={`${site.organiser} emblem`} />
+              <img
+                className="footerBrandLogo"
+                src={logoSrc}
+                alt={`${site.organiser} emblem`}
+                title="Click to view logo in large size"
+                onClick={() =>
+                  setLightbox({
+                    src: logoSrc,
+                    title: site.organiser,
+                    subtitle: 'ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!',
+                  })
+                }
+              />
               <div>
                 <h4 style={{ marginBottom: 2 }}>{site.organiser}</h4>
                 <small style={{ color: 'var(--emerald)', fontWeight: 700 }}>
@@ -1460,6 +1714,7 @@ function App() {
                 <LogOut size={15} /> Sign out
               </button>
             </div>
+            {notice && <p className="notice">{notice}</p>}
 
             {tab === 'overview' && (
               <div className="stats">
@@ -1523,6 +1778,7 @@ function App() {
                     <thead>
                       <tr>
                         <th>Registration ID</th>
+                        <th>Actions</th>
                         <th>Name</th>
                         <th>Institution</th>
                         <th>Class / Department</th>
@@ -1533,8 +1789,6 @@ function App() {
                         <th>Declaration</th>
                         <th>T-shirt issued</th>
                         <th>Certificate</th>
-                        <th>Edit</th>
-                        <th>Delete</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1542,6 +1796,46 @@ function App() {
                         <tr key={r.id}>
                           <td>
                             <b>{r.registration_code || '—'}</b>
+                          </td>
+                          <td>
+                            <div className="rowActions">
+                              <button
+                                type="button"
+                                className="outline"
+                                onClick={() => {
+                                  setConfirmDeleteRegId(null);
+                                  setEditingReg({ ...r });
+                                }}
+                              >
+                                <Edit3 size={13} /> Edit
+                              </button>
+                              {confirmDeleteRegId === r.id ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="dangerbtn"
+                                    onClick={() => deleteRegistration(r)}
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="outline"
+                                    onClick={() => setConfirmDeleteRegId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="dangerbtn"
+                                  onClick={() => setConfirmDeleteRegId(r.id)}
+                                >
+                                  <Trash2 size={13} /> Delete
+                                </button>
+                              )}
+                            </div>
                           </td>
                           <td>{r.name}</td>
                           <td>{r.institution}</td>
@@ -1551,6 +1845,7 @@ function App() {
                           <td>{r.payment_ref || '—'}</td>
                           <td>
                             <button
+                              type="button"
                               className="outline"
                               onClick={() => updateRegistrationFlag(r, 'upi_paid')}
                             >
@@ -1560,6 +1855,7 @@ function App() {
                           <td>{r.parent_consent ? 'Received' : 'Missing'}</td>
                           <td>
                             <button
+                              type="button"
                               className="outline"
                               onClick={() => updateRegistrationFlag(r, 't_shirt_distributed')}
                             >
@@ -1568,20 +1864,11 @@ function App() {
                           </td>
                           <td>
                             <button
+                              type="button"
                               className="outline"
                               onClick={() => updateRegistrationFlag(r, 'certificate_issued')}
                             >
                               {r.certificate_issued ? 'Issued' : 'Mark issued'}
-                            </button>
-                          </td>
-                          <td>
-                            <button className="outline" onClick={() => setEditingReg({ ...r })}>
-                              Edit
-                            </button>
-                          </td>
-                          <td>
-                            <button className="outline" onClick={() => deleteRegistration(r)}>
-                              Delete
                             </button>
                           </td>
                         </tr>
@@ -1644,6 +1931,7 @@ function App() {
                                 setEditingReg({ ...editingReg, [k]: e.target.value })
                               }
                             >
+                              <option value="">Select size</option>
                               {TSHIRT_SIZES.map((v) => (
                                 <option key={v}>{v}</option>
                               ))}
@@ -1660,21 +1948,63 @@ function App() {
                         </label>
                       ))}
                     </div>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(editingReg.parent_consent)}
-                        onChange={(e) =>
-                          setEditingReg({ ...editingReg, parent_consent: e.target.checked })
-                        }
-                      />{' '}
-                      Parent/guardian consent recorded
-                    </label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, marginTop: 14 }}>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingReg.parent_consent)}
+                          onChange={(e) =>
+                            setEditingReg({ ...editingReg, parent_consent: e.target.checked })
+                          }
+                        />{' '}
+                        Parent/guardian consent recorded
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingReg.upi_paid)}
+                          onChange={(e) =>
+                            setEditingReg({ ...editingReg, upi_paid: e.target.checked })
+                          }
+                        />{' '}
+                        UPI payment verified
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingReg.t_shirt_distributed)}
+                          onChange={(e) =>
+                            setEditingReg({
+                              ...editingReg,
+                              t_shirt_distributed: e.target.checked,
+                            })
+                          }
+                        />{' '}
+                        T-shirt issued
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingReg.certificate_issued)}
+                          onChange={(e) =>
+                            setEditingReg({
+                              ...editingReg,
+                              certificate_issued: e.target.checked,
+                            })
+                          }
+                        />{' '}
+                        Certificate issued
+                      </label>
+                    </div>
                     <div className="actions">
-                      <button className="goldbtn" onClick={saveRegistration}>
-                        Save participant changes
+                      <button type="button" className="goldbtn" onClick={saveRegistration}>
+                        <Save size={15} /> Save participant changes
                       </button>
-                      <button className="outline" onClick={() => setEditingReg(null)}>
+                      <button
+                        type="button"
+                        className="outline"
+                        onClick={() => setEditingReg(null)}
+                      >
                         Cancel
                       </button>
                     </div>
@@ -1700,21 +2030,81 @@ function App() {
                     ].map(([k, l]) => (
                       <label key={k}>
                         {l}
-                        <input
-                          value={(sponsor as any)[k]}
-                          type={k === 'amount' ? 'number' : 'text'}
-                          onChange={(e) =>
-                            setSponsor({ ...sponsor, [k]: e.target.value } as Sponsor)
-                          }
-                        />
+                        {k === 'status' ? (
+                          <select
+                            value={sponsor.status}
+                            onChange={(e) => setSponsor({ ...sponsor, status: e.target.value })}
+                          >
+                            <option value="Prospective">Prospective</option>
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Inactive">Inactive</option>
+                          </select>
+                        ) : (
+                          <input
+                            value={(sponsor as any)[k]}
+                            type={k === 'amount' ? 'number' : 'text'}
+                            onChange={(e) =>
+                              setSponsor({ ...sponsor, [k]: e.target.value } as Sponsor)
+                            }
+                          />
+                        )}
                       </label>
                     ))}
+                    <label style={{ gridColumn: '1 / -1' }}>
+                      Industry / Company Logo URL (or upload image below)
+                      <input
+                        placeholder="https://... or upload logo image below"
+                        value={sponsor.logo_url}
+                        onChange={(e) => setSponsor({ ...sponsor, logo_url: e.target.value })}
+                      />
+                    </label>
                   </div>
+
+                  <div className="sponsorLogoUpload">
+                    {sponsor.logo_url ? (
+                      <img
+                        className="sponsorLogoPreview"
+                        src={sponsor.logo_url}
+                        alt="Sponsor logo preview"
+                        title="Click to view large logo"
+                        onClick={() =>
+                          setLightbox({
+                            src: sponsor.logo_url,
+                            title: sponsor.name || 'Sponsor Logo Preview',
+                          })
+                        }
+                      />
+                    ) : (
+                      <Handshake size={28} style={{ color: 'var(--gold)' }} />
+                    )}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                      <label className="outline" style={{ cursor: 'pointer', margin: 0 }}>
+                        <Upload size={14} /> Upload Industry Logo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          hidden
+                          onChange={handleSponsorLogoUpload}
+                        />
+                      </label>
+                      {sponsor.logo_url && (
+                        <button
+                          type="button"
+                          className="outline"
+                          onClick={() => setSponsor({ ...sponsor, logo_url: '' })}
+                        >
+                          Remove logo
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="actions">
-                    <button className="goldbtn" onClick={saveSponsor}>
+                    <button type="button" className="goldbtn" onClick={saveSponsor}>
                       <Save size={15} /> Save sponsor
                     </button>
                     <button
+                      type="button"
                       className="outline"
                       onClick={() => {
                         setSponsor(blankSponsor);
@@ -1730,7 +2120,9 @@ function App() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Sponsor</th>
+                        <th>Logo</th>
+                        <th>Company Name</th>
+                        <th>Public Site</th>
                         <th>Category</th>
                         <th>Amount</th>
                         <th>Status</th>
@@ -1740,26 +2132,102 @@ function App() {
                     <tbody>
                       {sponsors.map((s) => (
                         <tr key={s.id}>
-                          <td>{s.name}</td>
+                          <td>
+                            {s.logo_url ? (
+                              <img
+                                className="sponsorThumb"
+                                src={s.logo_url}
+                                alt={`${s.name} logo`}
+                                title="Click to view large logo"
+                                onClick={() =>
+                                  setLightbox({
+                                    src: s.logo_url,
+                                    title: s.name,
+                                    subtitle: 'Sponsor Logo',
+                                  })
+                                }
+                              />
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td>
+                            <b>{s.name}</b>
+                          </td>
+                          <td>
+                            <div className="rowActions">
+                              <button
+                                type="button"
+                                className={s.show_on_site ? 'outline' : 'goldbtn'}
+                                style={
+                                  s.show_on_site
+                                    ? undefined
+                                    : { padding: '7px 12px', fontSize: 12 }
+                                }
+                                onClick={() => toggleSponsorView(s)}
+                              >
+                                {s.show_on_site ? (
+                                  <>
+                                    <EyeOff size={14} /> Hide
+                                  </>
+                                ) : (
+                                  <>
+                                    <Eye size={14} /> View
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </td>
                           <td>{s.category}</td>
                           <td>{money(s.amount)}</td>
                           <td>{s.status}</td>
                           <td>
-                            <button
-                              className="iconbtn"
-                              onClick={() => {
-                                setSponsor(s);
-                                setEditing(s.id || null);
-                              }}
-                            >
-                              <Edit3 size={15} />
-                            </button>
-                            <button
-                              className="iconbtn"
-                              onClick={() => s.id && removeSponsor(s.id)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                            <div className="rowActions">
+                              <button
+                                type="button"
+                                className="iconbtn"
+                                title="Edit sponsor"
+                                onClick={() => {
+                                  setConfirmDeleteSponsorId(null);
+                                  setSponsor({
+                                    ...blankSponsor,
+                                    ...s,
+                                    logo_url: s.logo_url || '',
+                                    show_on_site: Boolean(s.show_on_site),
+                                  });
+                                  setEditing(s.id || null);
+                                }}
+                              >
+                                <Edit3 size={15} />
+                              </button>
+                              {confirmDeleteSponsorId === s.id ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="dangerbtn"
+                                    onClick={() => s.id && removeSponsor(s.id)}
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="outline"
+                                    onClick={() => setConfirmDeleteSponsorId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="iconbtn"
+                                  title="Delete sponsor"
+                                  onClick={() => setConfirmDeleteSponsorId(s.id || null)}
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1775,13 +2243,15 @@ function App() {
                 <div className="formgrid">
                   {Object.entries(site).map(([k, v]) => (
                     <label key={k}>
-                      {k.replaceAll('_', ' ')}
+                      {k === 'fee' ? 'fee (fixed ₹450)' : k.replaceAll('_', ' ')}
                       {k === 'about' || k === 'eligibility' || k === 'inclusions' ? (
                         <textarea
                           rows={3}
                           value={v}
                           onChange={(e) => setSite({ ...site, [k]: e.target.value })}
                         />
+                      ) : k === 'fee' ? (
+                        <input type="text" value={FIXED_FEE} readOnly disabled />
                       ) : (
                         <input
                           type={k === 'tshirt_deadline' ? 'date' : 'text'}
@@ -1806,6 +2276,34 @@ function App() {
         )}
         {notice && <p className="notice">{notice}</p>}
       </section>
+
+      {lightbox && (
+        <div
+          className="lightboxOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.title}
+          onClick={() => setLightbox(null)}
+        >
+          <div className="lightboxCard" onClick={(e) => e.stopPropagation()}>
+            <div className="lightboxHead">
+              <div>
+                <strong>{lightbox.title}</strong>
+                {lightbox.subtitle && <small>{lightbox.subtitle}</small>}
+              </div>
+              <button
+                type="button"
+                className="lightboxClose"
+                onClick={() => setLightbox(null)}
+                aria-label="Close large image view"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <img className="lightboxImg" src={lightbox.src} alt={lightbox.title} />
+          </div>
+        </div>
+      )}
     </>
   );
 }

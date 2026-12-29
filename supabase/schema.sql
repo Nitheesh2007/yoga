@@ -20,6 +20,8 @@ create table if not exists public.sponsors (
   email text default '',
   status text not null default 'Prospective',
   notes text default '',
+  logo_url text not null default '',
+  show_on_site boolean not null default false,
   created_at timestamptz not null default now()
 );
 create table if not exists public.registrations (
@@ -63,7 +65,7 @@ drop policy if exists "admin delete registrations" on public.registrations;
 create policy "profile self read" on public.profiles for select to authenticated using (id = auth.uid() or public.is_admin());
 create policy "public read site settings" on public.site_settings for select to anon, authenticated using (true);
 create policy "admin manage site settings" on public.site_settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
-create policy "public read confirmed sponsors" on public.sponsors for select to anon, authenticated using (status = 'Confirmed' or public.is_admin());
+create policy "public read confirmed sponsors" on public.sponsors for select to anon, authenticated using (show_on_site = true or public.is_admin());
 create policy "admin manage sponsors" on public.sponsors for all to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy "admin read registrations" on public.registrations for select to authenticated using (public.is_admin());
 create policy "admin update registrations" on public.registrations for update to authenticated using (public.is_admin()) with check (public.is_admin());
@@ -185,3 +187,12 @@ set data = jsonb_set(
   '{qr_url}', to_jsonb('/upi-qr.png'::text), true
 )
 where id = 1 and (coalesce(data->>'upi_id','') = '' or coalesce(data->>'qr_url','') = '');
+
+-- Sponsor industry logo and public visibility additions (safe to run on an existing project).
+alter table public.sponsors add column if not exists logo_url text not null default '';
+alter table public.sponsors add column if not exists show_on_site boolean not null default false;
+
+drop policy if exists "public read confirmed sponsors" on public.sponsors;
+create policy "public read confirmed sponsors" on public.sponsors
+for select to anon, authenticated
+using (show_on_site = true or public.is_admin());
