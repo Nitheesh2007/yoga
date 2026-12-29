@@ -325,7 +325,7 @@ export const COPY = {
           step: '01',
           title: 'Pay Fee via UPI',
           description:
-            'Scan the official QR code or tap Open UPI app to pay the exact ₹450 registration fee and note your 12-digit UTR / transaction reference.',
+            'Scan the official QR code or copy the UPI ID to pay the exact ₹450 registration fee and note your 12-digit UTR / transaction reference.',
         },
         {
           step: '02',
@@ -409,6 +409,16 @@ export const COPY = {
         'Registration submitted successfully. Save your registration ID for T-shirt collection and certificate tracking.',
       notConfiguredErr: 'Website database is not configured yet.',
     },
+    leadership: {
+      eyebrow: 'FOUNDATION LEADERSHIP',
+      heading: 'Founder & Lead Coordinator',
+      lead: 'Reach out to the leadership team of Namma Uzhavargal Foundation for event inquiries, school/college coordination, or support.',
+      founderRole: 'Founder',
+      coordinatorRole: 'Lead Coordinator',
+      org: 'Namma Uzhavargal Foundation',
+      contactLabel: 'Contact',
+      notSet: 'Contact details can be updated in Admin settings.',
+    },
     footer: {
       motto: 'விவசாயம் காப்போம்! விவசாயிகளை உயர்த்துவோம்!',
       quickLinks: 'Quick Links',
@@ -419,6 +429,7 @@ export const COPY = {
         guidelines: 'Student Guidelines',
         faq: 'Frequently Asked Questions',
         register: 'Student Registration',
+        leadership: 'Founder & Lead Coordinator',
       },
       contactTitle: 'Contact & Notice',
       contactEmpty: 'Contact details are updated in the Admin website settings.',
@@ -762,7 +773,7 @@ export const COPY = {
           step: '01',
           title: 'UPI மூலம் ₹450 செலுத்தவும்',
           description:
-            'அதிகாரப்பூர்வ QR குறியீட்டை ஸ்கேன் செய்து அல்லது UPI செயலி மூலம் ₹450 செலுத்தி, 12 இலக்க UTR / பரிவர்த்தனை எண்ணைக் குறித்துக்கொள்ளவும்.',
+            'அதிகாரப்பூர்வ QR குறியீட்டை ஸ்கேன் செய்து அல்லது UPI ஐடியை நகலெடுத்து ₹450 செலுத்தி, 12 இலக்க UTR / பரிவர்த்தனை எண்ணைக் குறித்துக்கொள்ளவும்.',
         },
         {
           step: '02',
@@ -846,6 +857,16 @@ export const COPY = {
         'பதிவு வெற்றிகரமாகச் சமர்ப்பிக்கப்பட்டது. டி-ஷர்ட் மற்றும் சான்றிதழ் பெற உங்கள் பதிவு எண்ணைச் சேமிக்கவும்.',
       notConfiguredErr: 'இணையதள தரவுத்தளம் இன்னும் அமைக்கப்படவில்லை.',
     },
+    leadership: {
+      eyebrow: 'அறக்கட்டளை தலைமை',
+      heading: 'நிறுவனர் & தலைமை ஒருங்கிணைப்பாளர்',
+      lead: 'நிகழ்வு தொடர்பான தகவல்கள், பள்ளி/கல்லூரி ஒருங்கிணைப்பு மற்றும் ஆதரவிற்கு நம்ம உழவர்கள் அறக்கட்டளையின் தலைமைக் குழுவைத் தொடர்பு கொள்ளவும்.',
+      founderRole: 'நிறுவனர்',
+      coordinatorRole: 'தலைமை ஒருங்கிணைப்பாளர்',
+      org: 'நம்ம உழவர்கள் அறக்கட்டளை',
+      contactLabel: 'தொடர்புக்கு',
+      notSet: 'நிர்வாக அமைப்புகளில் தொடர்பு விவரம் புதுப்பிக்கப்படும்.',
+    },
     footer: {
       motto: 'விவசாயம் காப்போம்! விவசாயிகளை உயர்த்துவோம்!',
       quickLinks: 'விரைவு இணைப்புகள்',
@@ -856,6 +877,7 @@ export const COPY = {
         guidelines: 'மாணவர் வழிகாட்டுதல்கள்',
         faq: 'அடிக்கடி கேட்கப்படும் கேள்விகள்',
         register: 'மாணவர் பதிவு',
+        leadership: 'நிறுவனர் & தலைமை ஒருங்கிணைப்பாளர்',
       },
       contactTitle: 'தொடர்பு & அறிவிப்பு',
       contactEmpty: 'தொடர்பு விவரங்கள் நிர்வாக அமைப்புகளில் புதுப்பிக்கப்படும்.',

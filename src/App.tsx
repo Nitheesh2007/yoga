@@ -17,10 +17,12 @@ import {
   Handshake,
   HeartPulse,
   LogOut,
+  Mail,
   MapPin,
   Menu,
   Moon,
   Pause,
+  Phone,
   Play,
   Save,
   Settings,
@@ -69,6 +71,10 @@ type Site = {
   eligibility: string;
   contact_email: string;
   contact_phone: string;
+  founder_name: string;
+  founder_contact: string;
+  lead_coordinator_name: string;
+  lead_coordinator_contact: string;
   upi_id: string;
   qr_url: string;
   registration_open: string;
@@ -110,6 +116,10 @@ const defaults: Site = {
     'Open to school students (Classes 4 to 12) and college students. Parent/guardian consent is required for school minors.',
   contact_email: '',
   contact_phone: '',
+  founder_name: '',
+  founder_contact: '',
+  lead_coordinator_name: '',
+  lead_coordinator_contact: '',
   upi_id: 'nitheeshyuvaraj0@okhdfcbank',
   qr_url: '/upi-qr.png',
   registration_open: 'true',
@@ -1394,20 +1404,6 @@ function App() {
                     {t.register.upiAmountLabel} <strong>{money(FIXED_FEE_NUM)}</strong>
                   </p>
                   <div className="paymentActions">
-                    <a
-                      className="outline"
-                      href={
-                        'upi://pay?pa=' +
-                        encodeURIComponent(upiId) +
-                        '&pn=' +
-                        encodeURIComponent('Nitheesh Yuvaraj') +
-                        '&am=' +
-                        encodeURIComponent(FIXED_FEE) +
-                        '&cu=INR'
-                      }
-                    >
-                      {t.register.openUpi}
-                    </a>
                     <button
                       type="button"
                       className="outline"
@@ -1679,6 +1675,56 @@ function App() {
             </div>
           </div>
         </section>
+
+        <section className="band reveal" id="leadership">
+          <div className="bandInner">
+            <div className="eyebrow">{t.leadership.eyebrow}</div>
+            <h2>{t.leadership.heading}</h2>
+            <p className="lead">{t.leadership.lead}</p>
+            <div className="leadershipGrid">
+              {[
+                {
+                  role: t.leadership.founderRole,
+                  name: site.founder_name,
+                  contact: site.founder_contact,
+                },
+                {
+                  role: t.leadership.coordinatorRole,
+                  name: site.lead_coordinator_name,
+                  contact: site.lead_coordinator_contact,
+                },
+              ].map((person) => {
+                const contactVal = person.contact.trim();
+                const isEmail = contactVal.includes('@');
+                const href = contactVal
+                  ? isEmail
+                    ? `mailto:${contactVal}`
+                    : `tel:${contactVal.replaceAll(/\s+/g, '')}`
+                  : '';
+                return (
+                  <div className="leaderCard" key={person.role}>
+                    <span className="leaderRole">
+                      <Users size={13} /> {person.role}
+                    </span>
+                    <h3>{person.name.trim() || person.role}</h3>
+                    <p className="leaderOrg">{t.leadership.org}</p>
+                    {contactVal ? (
+                      <a className="leaderContact" href={href}>
+                        {isEmail ? <Mail size={15} /> : <Phone size={15} />}
+                        <span>{contactVal}</span>
+                      </a>
+                    ) : (
+                      <span className="leaderContact muted">
+                        <Phone size={15} />
+                        <span>{t.leadership.notSet}</span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer>
@@ -1724,6 +1770,7 @@ function App() {
               <a href="#guidelines">{t.footer.links.guidelines}</a>
               <a href="#faq">{t.footer.links.faq}</a>
               <a href="#register">{t.footer.links.register}</a>
+              <a href="#leadership">{t.footer.links.leadership}</a>
             </div>
           </div>
           <div>
