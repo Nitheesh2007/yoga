@@ -24,12 +24,15 @@ import {
   Pause,
   Phone,
   Play,
+  Printer,
   Save,
+  Search,
   Settings,
   ShieldCheck,
   Shirt,
   Sparkles,
   Sun,
+  Ticket,
   Trash2,
   Upload,
   Users,
@@ -42,6 +45,7 @@ import {
   DISTRICT_OPTIONS,
   TSHIRT_SIZES,
 } from './eventContent';
+import { downloadPassPng, type PassEventMeta, type RegPass } from './passGenerator';
 import {
   CLASS_LABELS_TA,
   COPY,
@@ -239,6 +243,14 @@ function App() {
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDeleteSponsorId, setConfirmDeleteSponsorId] = useState<string | null>(null);
   const [successCode, setSuccessCode] = useState('');
+  const [latestPass, setLatestPass] = useState<RegPass | null>(null);
+  const [lookupPhone, setLookupPhone] = useState('');
+  const [lookupDob, setLookupDob] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [lookupSubmitted, setLookupSubmitted] = useState(false);
+  const [foundPasses, setFoundPasses] = useState<RegPass[]>([]);
+  const [printPasses, setPrintPasses] = useState<RegPass[] | null>(null);
   const [editingReg, setEditingReg] = useState<any | null>(null);
   const [confirmDeleteRegId, setConfirmDeleteRegId] = useState<string | null>(null);
   const [regSearch, setRegSearch] = useState('');
@@ -333,6 +345,12 @@ function App() {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onAfterPrint = () => setPrintPasses(null);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => window.removeEventListener('afterprint', onAfterPrint);
   }, []);
 
   useEffect(() => {
@@ -758,10 +776,61 @@ function App() {
     await load();
   }
 
+  const passMeta: PassEventMeta = {
+    organiser: site.organiser || defaults.organiser,
+    title: site.title || defaults.title,
+    date: site.date || defaults.date,
+    time: site.time || defaults.time,
+    venue: site.venue || defaults.venue,
+    district: site.district || defaults.district,
+    logoUrl: logoSrc,
+  };
+
+  function triggerPrint(passes: RegPass[]) {
+    setPrintPasses(passes);
+    setTimeout(() => window.print(), 80);
+  }
+
+  async function downloadAllFoundPasses() {
+    for (const p of foundPasses) {
+      await downloadPassPng(p, passMeta);
+      await new Promise((r) => setTimeout(r, 260));
+    }
+  }
+
+  async function findPasses(e: React.FormEvent) {
+    e.preventDefault();
+    setLookupError('');
+    setLookupSubmitted(false);
+    if (!ready) {
+      setLookupError(t.register.notConfiguredErr);
+      return;
+    }
+    const cleanPhone = lookupPhone.trim();
+    if (!cleanPhone && !lookupDob) {
+      setLookupError(t.register.pass.needInput);
+      return;
+    }
+    setLookupLoading(true);
+    const { data, error } = await supabase.rpc('lookup_registration_passes', {
+      p_phone: cleanPhone,
+      p_dob: lookupDob || null,
+    });
+    setLookupLoading(false);
+    setLookupSubmitted(true);
+    if (error) {
+      setLookupError(error.message);
+      setFoundPasses([]);
+      return;
+    }
+    setFoundPasses(Array.isArray(data) ? (data as RegPass[]) : []);
+  }
+
   async function register(e: React.FormEvent) {
     e.preventDefault();
     setNotice('');
     setSuccessCode('');
+    setLatestPass(null);
     if (!ready) {
       setNotice(t.register.notConfiguredErr);
       return;
@@ -791,7 +860,23 @@ function App() {
       setNotice(error.message);
       return;
     }
-    setSuccessCode(String(data || ''));
+    const generatedCode = String(data || '');
+    setSuccessCode(generatedCode);
+    setLatestPass({
+      registration_code: generatedCode,
+      name: form.name.trim(),
+      dob: form.dob || null,
+      gender: form.gender,
+      phone: form.phone.trim(),
+      institution: form.institution.trim(),
+      course: resolvedCourse,
+      district: resolvedDistrict,
+      guardian: form.guardian.trim(),
+      t_shirt_size: form.t_shirt_size,
+      payment_ref: form.payment_ref.trim(),
+      upi_paid: false,
+      created_at: new Date().toISOString(),
+    });
     setNotice(t.register.successMsg);
     setForm({
       name: '',
@@ -876,6 +961,100 @@ function App() {
     hold: t.about.breathPhases.hold,
     exhale: t.about.breathPhases.exhale,
   };
+
+  function renderPassCard(p: RegPass, key?: string) {
+    return (
+      <div className="passCard" key={key || p.registration_code}>
+        <div className="passCardTop">
+          <div className="passBrand">
+            <img src={logoSrc} alt={siteText('organiser')} />
+            <div>
+              <small>{t.register.pass.passHeading}</small>
+              <strong>{siteText('title')}</strong>
+              <span className="muted tiny">
+                {siteText('date')} · {siteText('time')} ({t.register.pass.reporting})
+              </span>
+            </div>
+          </div>
+          <div className="passIdPill">
+            <small>{t.register.pass.passId}</small>
+            <strong>{p.registration_code}</strong>
+          </div>
+        </div>
+
+        <div className="passMetaGrid">
+          <div>
+            <small>{t.register.pass.labels.name}</small>
+            <b>{p.name}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.tshirt}</small>
+            <b>{p.t_shirt_size || '—'}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.institution}</small>
+            <b>{p.institution}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.course}</small>
+            <b>{p.course}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.phone}</small>
+            <b>{p.phone}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.dob}</small>
+            <b>{p.dob || '—'}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.district}</small>
+            <b>{p.district || '—'}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.guardian}</small>
+            <b>{p.guardian || '—'}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.utr}</small>
+            <b>{p.payment_ref || '—'}</b>
+          </div>
+          <div>
+            <small>{t.register.pass.labels.registeredAt}</small>
+            <b>{formatRegDateTime(p.created_at)}</b>
+          </div>
+        </div>
+
+        <div className="passFooterRow">
+          <span className={`statusBadge ${p.upi_paid ? '' : 'pending'}`}>
+            <CheckCircle2 size={13} />
+            {p.upi_paid ? t.register.pass.verified : t.register.pass.pending}
+          </span>
+          <div className="passActions">
+            <button
+              type="button"
+              className="goldbtn"
+              style={{ padding: '8px 14px', fontSize: 12 }}
+              onClick={() => downloadPassPng(p, passMeta)}
+            >
+              <Download size={14} /> {t.register.pass.downloadOne}
+            </button>
+            <button
+              type="button"
+              className="outline"
+              onClick={() => triggerPrint([p])}
+            >
+              <Printer size={14} /> {t.register.pass.printOne}
+            </button>
+          </div>
+        </div>
+
+        <p className="muted tiny" style={{ margin: 0 }}>
+          {siteText('venue')}, {siteText('district')} — {t.register.pass.note}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -1741,8 +1920,112 @@ function App() {
                   </div>
                 )}
 
+                {latestPass && renderPassCard(latestPass, 'latest-pass')}
+
                 <p className="muted tiny">{t.register.privacyNote}</p>
               </form>
+            </div>
+
+            <div className="passSection" id="pass">
+              <div className="passLookupCard">
+                <div className="eyebrow">
+                  <Ticket size={13} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+                  {t.register.pass.eyebrow}
+                </div>
+                <h3 style={{ font: "800 24px 'Plus Jakarta Sans', sans-serif", margin: '8px 0 8px' }}>
+                  {t.register.pass.title}
+                </h3>
+                <p className="lead" style={{ fontSize: 14 }}>
+                  {t.register.pass.sub}
+                </p>
+
+                <form className="passLookupForm" onSubmit={findPasses}>
+                  <label>
+                    {t.register.pass.phoneLabel}
+                    <input
+                      type="tel"
+                      placeholder={t.register.pass.phonePh}
+                      value={lookupPhone}
+                      onChange={(e) => setLookupPhone(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    {t.register.pass.dobLabel}
+                    <input
+                      type="date"
+                      value={lookupDob}
+                      onChange={(e) => setLookupDob(e.target.value)}
+                    />
+                  </label>
+                  <button type="submit" className="goldbtn" disabled={lookupLoading}>
+                    <Search size={15} />
+                    {lookupLoading ? t.register.pass.searching : t.register.pass.findBtn}
+                  </button>
+                  {(lookupPhone || lookupDob || lookupSubmitted) && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => {
+                        setLookupPhone('');
+                        setLookupDob('');
+                        setFoundPasses([]);
+                        setLookupError('');
+                        setLookupSubmitted(false);
+                      }}
+                    >
+                      {t.register.pass.clearBtn}
+                    </button>
+                  )}
+                </form>
+
+                {lookupError && <p className="notice">{lookupError}</p>}
+
+                {lookupSubmitted && !lookupError && (
+                  <>
+                    {foundPasses.length > 0 ? (
+                      <>
+                        <div className="passResultsBar">
+                          <strong>
+                            {foundPasses.length}{' '}
+                            {foundPasses.length === 1
+                              ? t.register.pass.foundSingle
+                              : t.register.pass.foundCount}
+                          </strong>
+                          <div className="passActions">
+                            {foundPasses.length > 1 && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="goldbtn"
+                                  style={{ padding: '9px 16px', fontSize: 12.5 }}
+                                  onClick={downloadAllFoundPasses}
+                                >
+                                  <Download size={15} /> {t.register.pass.downloadAll} (
+                                  {foundPasses.length})
+                                </button>
+                                <button
+                                  type="button"
+                                  className="outline"
+                                  onClick={() => triggerPrint(foundPasses)}
+                                >
+                                  <Printer size={15} /> {t.register.pass.printAll}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <div className="passGrid">
+                          {foundPasses.map((p) => renderPassCard(p, p.registration_code))}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="muted" style={{ marginTop: 18 }}>
+                        {t.register.pass.noMatches}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </section>
@@ -2639,6 +2922,12 @@ function App() {
         )}
         {notice && <p className="notice">{notice}</p>}
       </section>
+      )}
+
+      {printPasses && printPasses.length > 0 && (
+        <div className="printSheet" aria-hidden="true">
+          {printPasses.map((p) => renderPassCard(p, `print-${p.registration_code}`))}
+        </div>
       )}
 
       {lightbox && (

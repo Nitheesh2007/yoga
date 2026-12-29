@@ -223,3 +223,68 @@ drop policy if exists "public read confirmed sponsors" on public.sponsors;
 create policy "public read confirmed sponsors" on public.sponsors
 for select to anon, authenticated
 using (show_on_site = true or public.is_admin());
+
+-- Public pass lookup by mobile number and/or date of birth (returns matching pass rows only).
+create or replace function public.lookup_registration_passes(
+  p_phone text default '',
+  p_dob date default null
+)
+returns table (
+  registration_code text,
+  name text,
+  dob date,
+  gender text,
+  phone text,
+  institution text,
+  course text,
+  district text,
+  guardian text,
+  t_shirt_size text,
+  payment_ref text,
+  upi_paid boolean,
+  t_shirt_distributed boolean,
+  certificate_issued boolean,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  digits text;
+  phone_tail text;
+begin
+  digits := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
+  if digits <> '' and length(digits) < 10 then
+    raise exception 'Enter a valid 10-digit mobile number.';
+  end if;
+  if digits = '' and p_dob is null then
+    raise exception 'Enter your mobile number or date of birth.';
+  end if;
+  phone_tail := case when digits = '' then '' else right(digits, 10) end;
+
+  return query
+  select
+    r.registration_code,
+    r.name,
+    r.dob,
+    r.gender,
+    r.phone,
+    r.institution,
+    r.course,
+    r.district,
+    r.guardian,
+    r.t_shirt_size,
+    r.payment_ref,
+    r.upi_paid,
+    r.t_shirt_distributed,
+    r.certificate_issued,
+    r.created_at
+  from public.registrations r
+  where (phone_tail = '' or right(regexp_replace(r.phone, '[^0-9]', '', 'g'), 10) = phone_tail)
+    and (p_dob is null or r.dob = p_dob)
+  order by r.created_at desc;
+end;
+$$;
+revoke all on function public.lookup_registration_passes(text,date) from public;
+grant execute on function public.lookup_registration_passes(text,date) to anon, authenticated;

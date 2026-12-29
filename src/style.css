@@ -598,6 +598,12 @@ nav.mainNav a:not(.navbtn):hover {
   color: var(--badge-closed-text);
 }
 
+.statusBadge.pending {
+  border-color: var(--gold-ring);
+  background: var(--gold-tint);
+  color: var(--gold);
+}
+
 .deadlineBadge {
   display: inline-flex;
   align-items: center;
@@ -2596,6 +2602,239 @@ td {
     padding: 8px 14px;
     font-size: 12.5px;
     width: 100%;
+  }
+}
+
+/* Registration Pass Lookup & Printable Cards */
+.passSection {
+  margin-top: 56px;
+  padding-top: 48px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.passLookupCard {
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elevated);
+  background-image: var(--card-glow);
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.passLookupForm {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto;
+  gap: 14px;
+  align-items: end;
+  margin-top: 22px;
+}
+
+.passLookupForm label {
+  font-size: 12px;
+  color: var(--text-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.passLookupForm input {
+  width: 100%;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  padding: 11px 13px;
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.passLookupForm input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold-tint);
+}
+
+.passResultsBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 24px 0 16px;
+}
+
+.passGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.passCard {
+  border: 1.5px solid var(--gold-ring);
+  background: var(--bg);
+  background-image: var(--card-glow);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.passCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--line-strong);
+  flex-wrap: wrap;
+}
+
+.passBrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.passBrand img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--gold);
+  background: #fff;
+  flex-shrink: 0;
+}
+
+.passBrand small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--gold);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.passBrand strong {
+  display: block;
+  font: 700 14px 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
+  color: var(--text);
+}
+
+.passIdPill {
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--gold);
+  background: var(--gold-tint);
+  text-align: right;
+}
+
+.passIdPill small {
+  display: block;
+  font-size: 9.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.passIdPill strong {
+  font: 800 17px 'Plus Jakarta Sans', sans-serif;
+  color: var(--gold);
+  letter-spacing: 0.6px;
+}
+
+.passMetaGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+
+.passMetaGrid div small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.passMetaGrid div b {
+  display: block;
+  font-size: 13px;
+  color: var(--text);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.passFooterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.passActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.printSheet {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .passLookupForm {
+    grid-template-columns: 1fr;
+  }
+  .passLookupForm input {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  .passGrid {
+    grid-template-columns: 1fr;
+  }
+  .passMetaGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .scrollProgress,
+  header.top,
+  section.hero,
+  main,
+  footer,
+  .backTop,
+  .mobileQuickBar,
+  .adminArea,
+  .lightboxOverlay {
+    display: none !important;
+  }
+  .printSheet {
+    display: block !important;
+    padding: 16px;
+  }
+  .printSheet .passCard {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border: 2px solid #8c6517 !important;
+    box-shadow: none !important;
+    margin-bottom: 24px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .printSheet .passBrand strong,
+  .printSheet .passMetaGrid div b {
+    color: #111111 !important;
+  }
+  .printSheet .passActions {
+    display: none !important;
   }
 }
 
