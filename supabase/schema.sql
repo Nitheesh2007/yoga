@@ -100,16 +100,24 @@ where r.id = numbered.id;
 
 select setval(
   'public.registration_code_seq',
-  coalesce((select max(substring(registration_code from 5)::bigint) from public.registrations where registration_code like 'MY27-%'), 1),
-  exists(select 1 from public.registrations where registration_code like 'MY27-%')
+  greatest(coalesce((select max(substring(registration_code from 6)::bigint) from public.registrations where registration_code ~ '^MY27-[0-9]+$'), 0), 1),
+  exists(select 1 from public.registrations where registration_code ~ '^MY27-[0-9]+$')
 );
 
 create or replace function public.assign_registration_code()
-returns trigger language plpgsql set search_path = public
+returns trigger language plpgsql security definer set search_path = public
 as $$
+declare
+  next_num bigint;
 begin
   if new.registration_code is null or new.registration_code = '' then
-    new.registration_code := 'MY27-' || lpad(nextval('public.registration_code_seq')::text, 6, '0');
+    perform pg_advisory_xact_lock(20270207);
+    select coalesce(max(substring(registration_code from 6)::bigint), 0) + 1
+      into next_num
+      from public.registrations
+      where registration_code ~ '^MY27-[0-9]+$';
+    perform setval('public.registration_code_seq', next_num, true);
+    new.registration_code := 'MY27-' || lpad(next_num::text, 6, '0');
   end if;
   return new;
 end;
@@ -118,6 +126,25 @@ drop trigger if exists registrations_assign_code on public.registrations;
 create trigger registrations_assign_code
 before insert on public.registrations
 for each row execute function public.assign_registration_code();
+
+create or replace function public.sync_registration_code_seq_on_delete()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+declare
+  max_num bigint;
+begin
+  select coalesce(max(substring(registration_code from 6)::bigint), 0)
+    into max_num
+    from public.registrations
+    where registration_code ~ '^MY27-[0-9]+$';
+  perform setval('public.registration_code_seq', greatest(max_num, 1), max_num > 0);
+  return null;
+end;
+$$;
+drop trigger if exists registrations_sync_code_on_delete on public.registrations;
+create trigger registrations_sync_code_on_delete
+after delete on public.registrations
+for each statement execute function public.sync_registration_code_seq_on_delete();
 
 -- Public registration uses this validated function instead of direct table inserts.
 drop policy if exists "public submit registration" on public.registrations;

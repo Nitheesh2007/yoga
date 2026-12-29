@@ -459,6 +459,7 @@ export const COPY = {
       cols: {
         id: 'Registration ID',
         actions: 'Actions',
+        registeredAt: 'Registered Date & Time',
         name: 'Name',
         institution: 'Institution',
         course: 'Class / Department',
@@ -491,6 +492,7 @@ export const COPY = {
         saveSite: 'Save public website changes',
       },
       editParticipant: 'Edit participant:',
+      registeredOn: 'Registered on',
       checks: {
         consent: 'Parent/guardian consent recorded',
         paid: 'UPI payment verified',
@@ -894,6 +896,7 @@ export const COPY = {
       cols: {
         id: 'பதிவு எண்',
         actions: 'செயல்கள்',
+        registeredAt: 'பதிவு தேதி & நேரம்',
         name: 'பெயர்',
         institution: 'கல்வி நிறுவனம்',
         course: 'வகுப்பு / துறை',
@@ -926,6 +929,7 @@ export const COPY = {
         saveSite: 'பொது இணையதள மாற்றங்களைச் சேமி',
       },
       editParticipant: 'பங்கேற்பாளரைத் திருத்து:',
+      registeredOn: 'பதிவு செய்த நேரம்',
       checks: {
         consent: 'பெற்றோர்/பாதுகாவலர் சம்மதம் பதிவு செய்யப்பட்டது',
         paid: 'UPI கட்டணம் சரிபார்க்கப்பட்டது',

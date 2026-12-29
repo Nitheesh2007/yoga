@@ -423,6 +423,20 @@ function App() {
     return val;
   }
 
+  function formatRegDateTime(iso?: string) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+  }
+
   const formattedDeadline = useMemo(() => {
     const d = new Date(`${site.tshirt_deadline || '2027-01-20'}T00:00:00`);
     return Number.isNaN(d.getTime())
@@ -1899,6 +1913,7 @@ function App() {
                       <tr>
                         <th>{t.admin.cols.id}</th>
                         <th>{t.admin.cols.actions}</th>
+                        <th>{t.admin.cols.registeredAt}</th>
                         <th>{t.admin.cols.name}</th>
                         <th>{t.admin.cols.institution}</th>
                         <th>{t.admin.cols.course}</th>
@@ -1957,6 +1972,7 @@ function App() {
                               )}
                             </div>
                           </td>
+                          <td>{formatRegDateTime(r.created_at)}</td>
                           <td>{r.name}</td>
                           <td>{r.institution}</td>
                           <td>{r.course}</td>
@@ -2004,6 +2020,11 @@ function App() {
                     <h3>
                       {t.admin.editParticipant} {editingReg.registration_code}
                     </h3>
+                    {editingReg.created_at && (
+                      <p className="muted tiny" style={{ marginTop: -10, marginBottom: 16 }}>
+                        {t.admin.registeredOn}: {formatRegDateTime(editingReg.created_at)}
+                      </p>
+                    )}
                     <datalist id="course-options">
                       {[...CLASS_OPTIONS, ...COLLEGE_DEPARTMENTS.filter((d) => d !== 'Other')].map(
                         (v) => (
