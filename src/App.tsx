@@ -935,43 +935,48 @@ function App() {
           </a>
         </div>
 
-        <div className="countdownStrip">
-          <div className="countdownLabel">Countdown to Event Morning · {site.date}</div>
-          <div className="countdownGrid">
-            {[
-              ['Days', countdown.days],
-              ['Hours', countdown.hours],
-              ['Minutes', countdown.minutes],
-              ['Seconds', countdown.seconds],
-            ].map(([label, value]) => (
-              <div className="countdownBox" key={label}>
-                <strong>{String(value).padStart(2, '0')}</strong>
-                <span>{label}</span>
-              </div>
-            ))}
+        <div className="heroDock">
+          <div className="countdownBar">
+            <div className="countdownTitle">
+              <small>Countdown to Event Morning</small>
+              <strong>{site.date} · {site.time}</strong>
+            </div>
+            <div className="countdownGrid">
+              {[
+                ['Days', countdown.days],
+                ['Hours', countdown.hours],
+                ['Min', countdown.minutes],
+                ['Sec', countdown.seconds],
+              ].map(([label, value]) => (
+                <div className="countdownBox" key={label}>
+                  <strong>{String(value).padStart(2, '0')}</strong>
+                  <span>{label}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <div className="heroStats">
-          <div className="heroStatCard">
-            <small>Student Target</small>
-            <strong>{site.target}+</strong>
-            <span>Participants across schools</span>
-          </div>
-          <div className="heroStatCard">
-            <small>Eligibility</small>
-            <strong>School & College</strong>
-            <span>Classes 4–12 & College students</span>
-          </div>
-          <div className="heroStatCard">
-            <small>Fixed Fee</small>
-            <strong>{money(FIXED_FEE_NUM)}</strong>
-            <span>T-shirt, snacks & certificate</span>
-          </div>
-          <div className="heroStatCard">
-            <small>Guided Session</small>
-            <strong>2.5 Hours</strong>
-            <span>Pranayama, Surya Namaskar & Asanas</span>
+          <div className="heroStats">
+            <div className="heroStatCard">
+              <small>Student Target</small>
+              <strong>{site.target}+</strong>
+              <span>Participants across schools</span>
+            </div>
+            <div className="heroStatCard">
+              <small>Eligibility</small>
+              <strong>School & College</strong>
+              <span>Classes 4–12 & College students</span>
+            </div>
+            <div className="heroStatCard">
+              <small>Fixed Fee</small>
+              <strong>{money(FIXED_FEE_NUM)}</strong>
+              <span>T-shirt, snacks & certificate</span>
+            </div>
+            <div className="heroStatCard">
+              <small>Guided Session</small>
+              <strong>2.5 Hours</strong>
+              <span>Pranayama, Surya Namaskar & Asanas</span>
+            </div>
           </div>
         </div>
 
@@ -1246,30 +1251,34 @@ function App() {
 
         <section className="band reveal" id="faq">
           <div className="bandInner">
-            <div className="eyebrow">HELPFUL ANSWERS</div>
-            <h2>Frequently Asked Questions</h2>
-            <p className="lead">
-              Common questions from parents, students, and school coordinators regarding eligibility,
-              UPI verification, T-shirt sizing, and event day reporting.
-            </p>
-            <div className="faqList">
-              {FAQ_ITEMS.map((item, idx) => {
-                const isOpen = openFaq === idx;
-                return (
-                  <div className={`faqItem ${isOpen ? 'open' : ''}`} key={item.q}>
-                    <button
-                      type="button"
-                      className="faqTrigger"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    >
-                      <span>{item.q}</span>
-                      <ChevronDown size={18} />
-                    </button>
-                    {isOpen && <p className="faqAnswer">{item.a}</p>}
-                  </div>
-                );
-              })}
+            <div className="faqLayout">
+              <div className="faqIntro">
+                <div className="eyebrow">HELPFUL ANSWERS</div>
+                <h2>Frequently Asked Questions</h2>
+                <p className="lead">
+                  Common questions from parents, students, and school or college coordinators
+                  regarding eligibility, UPI verification, T-shirt sizing, and event day reporting.
+                </p>
+              </div>
+              <div className="faqList">
+                {FAQ_ITEMS.map((item, idx) => {
+                  const isOpen = openFaq === idx;
+                  return (
+                    <div className={`faqItem ${isOpen ? 'open' : ''}`} key={item.q}>
+                      <button
+                        type="button"
+                        className="faqTrigger"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      >
+                        <span>{item.q}</span>
+                        <ChevronDown size={18} />
+                      </button>
+                      {isOpen && <p className="faqAnswer">{item.a}</p>}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
@@ -1354,6 +1363,7 @@ function App() {
               </div>
 
               <form className="regForm" onSubmit={register}>
+                <div className="formSectionTitle">1. Participant Details</div>
                 <div className="formgrid">
                   <label>
                     Student full name *
@@ -1404,6 +1414,23 @@ function App() {
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
                     />
                   </label>
+                  <label>
+                    T-shirt size *
+                    <select
+                      required
+                      value={form.t_shirt_size}
+                      onChange={(e) => setForm({ ...form, t_shirt_size: e.target.value })}
+                    >
+                      <option value="">Select T-shirt size</option>
+                      {TSHIRT_SIZES.map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="formSectionTitle">2. School / College & District</div>
+                <div className="formgrid">
                   <label>
                     Institution type *
                     <select
@@ -1514,6 +1541,10 @@ function App() {
                       />
                     </label>
                   )}
+                </div>
+
+                <div className="formSectionTitle">3. Guardian & UPI Payment Reference</div>
+                <div className="formgrid">
                   <label>
                     Parent / Guardian name *
                     <input
@@ -1532,27 +1563,14 @@ function App() {
                       onChange={(e) => setForm({ ...form, emergency: e.target.value })}
                     />
                   </label>
-                  <label>
+                  <label style={{ gridColumn: '1 / -1' }}>
                     UPI transaction reference / UTR *
                     <input
                       required
-                      placeholder="e.g., 12-digit UTR number"
+                      placeholder="e.g., 12-digit UTR number from your ₹450 UPI receipt"
                       value={form.payment_ref}
                       onChange={(e) => setForm({ ...form, payment_ref: e.target.value })}
                     />
-                  </label>
-                  <label>
-                    T-shirt size *
-                    <select
-                      required
-                      value={form.t_shirt_size}
-                      onChange={(e) => setForm({ ...form, t_shirt_size: e.target.value })}
-                    >
-                      <option value="">Select T-shirt size</option>
-                      {TSHIRT_SIZES.map((v) => (
-                        <option key={v}>{v}</option>
-                      ))}
-                    </select>
                   </label>
                 </div>
 
