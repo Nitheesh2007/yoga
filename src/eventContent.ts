@@ -172,8 +172,8 @@ export const FAQ_ITEMS = [
     a: 'Your unique Registration ID is used by volunteers and administrators to verify your payment status, hand over the correct T-shirt size, and issue your Participation Certificate.',
   },
   {
-    q: 'What T-shirt sizes are available and when is the deadline?',
-    a: 'Available T-shirt sizes are S, M, L, XL, and XXL. Sizes must be submitted on or before the published T-shirt deadline so bulk orders can be finalised on time.',
+    q: 'What T-shirt sizes are available and when is the registration deadline?',
+    a: 'Available T-shirt sizes are S, M, L, XL, and XXL. Registrations must be submitted on or before the published registration deadline so event arrangements and T-shirt orders can be finalised on time.',
   },
   {
     q: 'Do students need to bring their own yoga mat?',

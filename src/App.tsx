@@ -903,7 +903,7 @@ function App() {
               : 'Registrations Currently Closed'}
           </span>
           <span className="deadlineBadge">
-            <Shirt size={14} /> T-shirt size deadline: {formattedDeadline}
+            <Calendar size={14} /> Registration deadline: {formattedDeadline}
           </span>
         </div>
 
@@ -1116,7 +1116,7 @@ function App() {
               <dd>School students (Classes 4 to 12) & College students across all departments</dd>
               <dt>Registration fee</dt>
               <dd>{money(FIXED_FEE_NUM)} fixed per student</dd>
-              <dt>T-shirt deadline</dt>
+              <dt>Registration deadline</dt>
               <dd>{formattedDeadline}</dd>
               <dt>Target participants</dt>
               <dd>{site.target} students</dd>
@@ -1131,7 +1131,7 @@ function App() {
             </dl>
 
             <div className="sizeGuideBox">
-              <h3>T-Shirt Size Reference (Submit by {formattedDeadline})</h3>
+              <h3>T-Shirt Size Reference</h3>
               <div className="sizeGuideGrid">
                 {SIZE_GUIDE.map((item) => (
                   <div className="sizeGuideItem" key={item.size}>
@@ -1294,7 +1294,7 @@ function App() {
                   Open to school students (Classes 4–12) and college students. Select your
                   institution type, enter your class or college department, choose a T-shirt size
                   (S–XXL), and enter your UPI transaction reference. Fixed registration fee:{' '}
-                  <strong>{money(FIXED_FEE_NUM)}</strong>. T-shirt size deadline:{' '}
+                  <strong>{money(FIXED_FEE_NUM)}</strong>. Registration deadline:{' '}
                   <strong>{formattedDeadline}</strong>.
                 </p>
 
@@ -1542,7 +1542,7 @@ function App() {
                     />
                   </label>
                   <label>
-                    T-shirt size * (Submit by {formattedDeadline})
+                    T-shirt size *
                     <select
                       required
                       value={form.t_shirt_size}
@@ -2378,7 +2378,11 @@ function App() {
                 <div className="formgrid">
                   {Object.entries(site).map(([k, v]) => (
                     <label key={k}>
-                      {k === 'fee' ? 'fee (fixed ₹450)' : k.replaceAll('_', ' ')}
+                      {k === 'fee'
+                        ? 'fee (fixed ₹450)'
+                        : k === 'tshirt_deadline'
+                          ? 'registration deadline'
+                          : k.replaceAll('_', ' ')}
                       {k === 'about' || k === 'eligibility' || k === 'inclusions' ? (
                         <textarea
                           rows={3}

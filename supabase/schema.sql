@@ -152,7 +152,7 @@ begin
     raise exception 'Registrations are currently closed.';
   end if;
   if current_date > coalesce(deadline_date, date '2027-01-20') then
-    raise exception 'The registration and T-shirt size deadline has passed.';
+    raise exception 'The registration deadline has passed.';
   end if;
   if coalesce(trim(p_course), '') = '' then
     raise exception 'Select a valid class or enter your college department.';
