@@ -127,6 +127,31 @@ const blankSponsor: Sponsor = {
   show_on_site: false,
 };
 
+const LOGO_MARKER = '\n__LOGO__:';
+
+function normalizeSponsorRow(row: any): Sponsor {
+  const rawNotes = String(row?.notes || '');
+  const markerIdx = rawNotes.indexOf(LOGO_MARKER);
+  const cleanNotes = markerIdx >= 0 ? rawNotes.slice(0, markerIdx) : rawNotes;
+  const embeddedLogo =
+    markerIdx >= 0 ? rawNotes.slice(markerIdx + LOGO_MARKER.length).trim() : '';
+  const logoUrl = String(row?.logo_url || embeddedLogo || '');
+  const showOnSite =
+    typeof row?.show_on_site === 'boolean' ? row.show_on_site : row?.status === 'Confirmed';
+  return {
+    ...blankSponsor,
+    ...row,
+    notes: cleanNotes,
+    logo_url: logoUrl,
+    show_on_site: showOnSite,
+  };
+}
+
+function isMissingSponsorColError(err: any) {
+  const msg = String(err?.message || '').toLowerCase();
+  return msg.includes('schema cache') || msg.includes('logo_url') || msg.includes('show_on_site');
+}
+
 const money = (n: number) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -175,6 +200,7 @@ function App() {
   const [loginPass, setLoginPass] = useState('');
   const [notice, setNotice] = useState('');
   const [sponsor, setSponsor] = useState<Sponsor>(blankSponsor);
+  const [logoSource, setLogoSource] = useState<'upload' | 'link'>('upload');
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDeleteSponsorId, setConfirmDeleteSponsorId] = useState<string | null>(null);
   const [successCode, setSuccessCode] = useState('');
@@ -295,7 +321,7 @@ function App() {
       supabase.auth.getUser(),
     ]);
     if (settings?.data) setSite({ ...defaults, ...settings.data, fee: FIXED_FEE });
-    setSponsors(sp || []);
+    setSponsors((sp || []).map(normalizeSponsorRow));
     setRegs(rr || []);
     if (user.user) {
       setSession(user.user);
@@ -403,7 +429,7 @@ function App() {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const maxSide = 360;
+        const maxSide = 280;
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
         const w = Math.max(1, Math.round(img.width * scale));
         const h = Math.max(1, Math.round(img.height * scale));
@@ -429,21 +455,37 @@ function App() {
       setNotice('Please enter the company / sponsor name.');
       return;
     }
-    const payload = {
+    const cleanNotes = sponsor.notes.split(LOGO_MARKER)[0].trim();
+    const cleanLogo = sponsor.logo_url.trim();
+    const basePayload = {
       name: sponsor.name.trim(),
       category: sponsor.category.trim() || 'Supporting Sponsor',
       amount: Number(sponsor.amount || 0),
       contact_name: sponsor.contact_name.trim(),
       phone: sponsor.phone.trim(),
       email: sponsor.email.trim(),
-      status: sponsor.status.trim() || 'Prospective',
-      notes: sponsor.notes.trim(),
-      logo_url: sponsor.logo_url.trim(),
+      status: editing ? sponsor.status.trim() || 'Prospective' : 'Prospective',
+      notes: cleanNotes,
+    };
+    const fullPayload = {
+      ...basePayload,
+      logo_url: cleanLogo,
       show_on_site: editing ? Boolean(sponsor.show_on_site) : false,
     };
-    const result = editing
-      ? await supabase.from('sponsors').update(payload).eq('id', editing).select()
-      : await supabase.from('sponsors').insert(payload).select();
+    let result = editing
+      ? await supabase.from('sponsors').update(fullPayload).eq('id', editing).select()
+      : await supabase.from('sponsors').insert(fullPayload).select();
+
+    if (result.error && isMissingSponsorColError(result.error)) {
+      const legacyPayload = {
+        ...basePayload,
+        notes: cleanLogo ? `${cleanNotes}${LOGO_MARKER}${cleanLogo}` : cleanNotes,
+      };
+      result = editing
+        ? await supabase.from('sponsors').update(legacyPayload).eq('id', editing).select()
+        : await supabase.from('sponsors').insert(legacyPayload).select();
+    }
+
     if (result.error) {
       setNotice(result.error.message);
       return;
@@ -466,14 +508,26 @@ function App() {
     if (!s.id) return;
     setNotice('');
     const nextShow = !s.show_on_site;
-    const { data, error } = await supabase
+    const nextStatus = nextShow ? 'Confirmed' : 'Prospective';
+    let { data, error } = await supabase
       .from('sponsors')
       .update({
         show_on_site: nextShow,
-        status: nextShow ? 'Confirmed' : s.status,
+        status: nextStatus,
       })
       .eq('id', s.id)
       .select();
+
+    if (error && isMissingSponsorColError(error)) {
+      const fallback = await supabase
+        .from('sponsors')
+        .update({ status: nextStatus })
+        .eq('id', s.id)
+        .select();
+      data = fallback.data;
+      error = fallback.error;
+    }
+
     if (error) {
       setNotice(error.message);
       return;
@@ -2050,53 +2104,131 @@ function App() {
                         )}
                       </label>
                     ))}
-                    <label style={{ gridColumn: '1 / -1' }}>
-                      Industry / Company Logo URL (or upload image below)
-                      <input
-                        placeholder="https://... or upload logo image below"
-                        value={sponsor.logo_url}
-                        onChange={(e) => setSponsor({ ...sponsor, logo_url: e.target.value })}
-                      />
-                    </label>
                   </div>
 
-                  <div className="sponsorLogoUpload">
-                    {sponsor.logo_url ? (
-                      <img
-                        className="sponsorLogoPreview"
-                        src={sponsor.logo_url}
-                        alt="Sponsor logo preview"
-                        title="Click to view large logo"
-                        onClick={() =>
-                          setLightbox({
-                            src: sponsor.logo_url,
-                            title: sponsor.name || 'Sponsor Logo Preview',
-                          })
-                        }
-                      />
-                    ) : (
-                      <Handshake size={28} style={{ color: 'var(--gold)' }} />
-                    )}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                      <label className="outline" style={{ cursor: 'pointer', margin: 0 }}>
-                        <Upload size={14} /> Upload Industry Logo
-                        <input
-                          type="file"
-                          accept="image/*"
-                          hidden
-                          onChange={handleSponsorLogoUpload}
-                        />
-                      </label>
-                      {sponsor.logo_url && (
-                        <button
-                          type="button"
-                          className="outline"
-                          onClick={() => setSponsor({ ...sponsor, logo_url: '' })}
-                        >
-                          Remove logo
-                        </button>
-                      )}
+                  <div style={{ marginTop: 18 }}>
+                    <span
+                      style={{
+                        display: 'block',
+                        fontSize: 12,
+                        color: 'var(--text-soft)',
+                        fontWeight: 500,
+                        marginBottom: 8,
+                      }}
+                    >
+                      Sponsor Industry Logo (choose any one)
+                    </span>
+                    <div className="tabs" style={{ marginBottom: 12 }}>
+                      <button
+                        type="button"
+                        className={logoSource === 'upload' ? 'active' : ''}
+                        onClick={() => {
+                          setLogoSource('upload');
+                          if (sponsor.logo_url.startsWith('http')) {
+                            setSponsor({ ...sponsor, logo_url: '' });
+                          }
+                        }}
+                      >
+                        Upload Image
+                      </button>
+                      <button
+                        type="button"
+                        className={logoSource === 'link' ? 'active' : ''}
+                        onClick={() => {
+                          setLogoSource('link');
+                          if (sponsor.logo_url.startsWith('data:')) {
+                            setSponsor({ ...sponsor, logo_url: '' });
+                          }
+                        }}
+                      >
+                        Image from Link
+                      </button>
                     </div>
+
+                    {logoSource === 'link' ? (
+                      <div className="sponsorLogoUpload" style={{ marginTop: 0 }}>
+                        {sponsor.logo_url ? (
+                          <img
+                            className="sponsorLogoPreview"
+                            src={sponsor.logo_url}
+                            alt="Sponsor logo preview"
+                            title="Click to view large logo"
+                            onClick={() =>
+                              setLightbox({
+                                src: sponsor.logo_url,
+                                title: sponsor.name || 'Sponsor Logo Preview',
+                              })
+                            }
+                          />
+                        ) : (
+                          <Handshake size={28} style={{ color: 'var(--gold)' }} />
+                        )}
+                        <div style={{ flex: 1, minWidth: 200, display: 'grid', gap: 8 }}>
+                          <input
+                            className="searchInput"
+                            placeholder="Paste image link (https://...)"
+                            value={sponsor.logo_url}
+                            onChange={(e) => setSponsor({ ...sponsor, logo_url: e.target.value })}
+                          />
+                          {sponsor.logo_url && (
+                            <button
+                              type="button"
+                              className="outline"
+                              style={{ justifySelf: 'start' }}
+                              onClick={() => setSponsor({ ...sponsor, logo_url: '' })}
+                            >
+                              Remove logo
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="sponsorLogoUpload" style={{ marginTop: 0 }}>
+                        {sponsor.logo_url ? (
+                          <img
+                            className="sponsorLogoPreview"
+                            src={sponsor.logo_url}
+                            alt="Sponsor logo preview"
+                            title="Click to view large logo"
+                            onClick={() =>
+                              setLightbox({
+                                src: sponsor.logo_url,
+                                title: sponsor.name || 'Sponsor Logo Preview',
+                              })
+                            }
+                          />
+                        ) : (
+                          <Handshake size={28} style={{ color: 'var(--gold)' }} />
+                        )}
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            gap: 8,
+                            alignItems: 'center',
+                          }}
+                        >
+                          <label className="outline" style={{ cursor: 'pointer', margin: 0 }}>
+                            <Upload size={14} /> Upload Image
+                            <input
+                              type="file"
+                              accept="image/*"
+                              hidden
+                              onChange={handleSponsorLogoUpload}
+                            />
+                          </label>
+                          {sponsor.logo_url && (
+                            <button
+                              type="button"
+                              className="outline"
+                              onClick={() => setSponsor({ ...sponsor, logo_url: '' })}
+                            >
+                              Remove logo
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="actions">
@@ -2189,6 +2321,9 @@ function App() {
                                 title="Edit sponsor"
                                 onClick={() => {
                                   setConfirmDeleteSponsorId(null);
+                                  setLogoSource(
+                                    (s.logo_url || '').startsWith('http') ? 'link' : 'upload'
+                                  );
                                   setSponsor({
                                     ...blankSponsor,
                                     ...s,
