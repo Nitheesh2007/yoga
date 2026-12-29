@@ -271,11 +271,16 @@ textarea {
 
 nav.mainNav {
   display: flex;
-  gap: 6px;
+  gap: 2px;
   align-items: center;
   color: var(--nav-color);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
 }
 
 nav.mainNav a:not(.navbtn) {
@@ -287,7 +292,7 @@ nav.mainNav a:not(.navbtn) {
 
 nav.mainNav a:not(.navbtn):hover {
   color: var(--gold);
-  background: var(--gold-tint);
+  background: var(--bg-elevated);
 }
 
 .menuBtn {
@@ -425,7 +430,7 @@ nav.mainNav a:not(.navbtn):hover {
 .hero {
   position: relative;
   overflow: hidden;
-  padding: 64px max(6vw, 24px) 76px;
+  padding: 68px max(6vw, 24px) 82px;
   text-align: center;
   background: var(--bg-hero);
   display: flex;
@@ -433,6 +438,23 @@ nav.mainNav a:not(.navbtn):hover {
   flex-direction: column;
   justify-content: center;
   border-bottom: 1px solid var(--line);
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(ellipse 72% 64% at 50% 35%, #000 20%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 64% at 50% 35%, #000 20%, transparent 80%);
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.hero > * {
+  position: relative;
+  z-index: 1;
 }
 
 .heroOrbitBg {
@@ -503,16 +525,6 @@ nav.mainNav a:not(.navbtn):hover {
 .heroEmblemBtn:hover .heroEmblem {
   transform: scale(1.05);
   box-shadow: 0 22px 48px var(--gold-ring);
-}
-
-.zoomHint {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: -6px;
-  margin-bottom: 14px;
 }
 
 .heroMotto {
@@ -590,6 +602,10 @@ nav.mainNav a:not(.navbtn):hover {
   max-width: 960px;
   margin: 14px 0 14px;
   letter-spacing: -2.4px;
+  background: linear-gradient(180deg, var(--text) 40%, var(--gold) 150%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
   animation: fadeSlideUp 0.8s ease 0.2s both;
 }
 
@@ -720,6 +736,8 @@ nav.mainNav a:not(.navbtn):hover {
 }
 
 .heroStatCard {
+  position: relative;
+  overflow: hidden;
   border: 1px solid var(--line);
   background: var(--bg-elevated);
   background-image: var(--card-glow);
@@ -910,6 +928,8 @@ nav.mainNav a:not(.navbtn):hover {
 .stats > div,
 .guidelineCard,
 .stepCard {
+  position: relative;
+  overflow: hidden;
   border: 1px solid var(--line);
   background: var(--bg-elevated);
   background-image: var(--card-glow);
@@ -918,6 +938,30 @@ nav.mainNav a:not(.navbtn):hover {
   box-shadow: var(--shadow);
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease,
     box-shadow 0.25s ease;
+}
+
+.featuregrid article::before,
+.guidelineCard::before,
+.stepCard::before,
+.sponsorTile::before,
+.heroStatCard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.featuregrid article:hover::before,
+.guidelineCard:hover::before,
+.stepCard:hover::before,
+.sponsorTile:hover::before,
+.heroStatCard:hover::before {
+  opacity: 1;
 }
 
 .band .guidelineCard,
@@ -1139,9 +1183,9 @@ nav.mainNav a:not(.navbtn):hover {
 
 .kitList {
   list-style: none;
-  padding: 16px 0 0;
+  padding: 18px 0 0;
   margin: 0 0 24px;
-  border-top: 1px solid var(--line);
+  border-top: 1px dashed var(--line-strong);
   display: grid;
   gap: 11px;
 }
@@ -2127,6 +2171,9 @@ td {
     top: 100%;
     left: 0;
     right: 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
     background: var(--bg-elevated);
     border-bottom: 1px solid var(--line);
     padding: 16px 20px;

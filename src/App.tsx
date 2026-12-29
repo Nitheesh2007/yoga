@@ -952,8 +952,6 @@ function App() {
           </button>
         </div>
 
-        <span className="zoomHint">{t.hero.zoomHint}</span>
-
         <div className="heroMotto">{t.hero.motto}</div>
 
         <div className="heroPills">
