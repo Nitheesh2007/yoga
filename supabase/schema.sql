@@ -1,0 +1,187 @@
+-- Run this entire file in Supabase Dashboard > SQL Editor > New query.
+create extension if not exists pgcrypto;
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'user' check (role in ('user','admin')),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.site_settings (
+  id integer primary key default 1 check (id = 1),
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.sponsors (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  category text not null default 'Supporting Sponsor',
+  amount numeric(12,2) not null default 0,
+  contact_name text default '',
+  phone text default '',
+  email text default '',
+  status text not null default 'Prospective',
+  notes text default '',
+  created_at timestamptz not null default now()
+);
+create table if not exists public.registrations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  dob date,
+  gender text default '',
+  phone text not null,
+  email text default '',
+  institution text not null,
+  course text not null,
+  district text not null,
+  guardian text default '',
+  emergency text default '',
+  payment_ref text default '',
+  upi_paid boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public
+as $$ select exists(select 1 from public.profiles where id = auth.uid() and role = 'admin'); $$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to anon, authenticated;
+
+alter table public.profiles enable row level security;
+alter table public.site_settings enable row level security;
+alter table public.sponsors enable row level security;
+alter table public.registrations enable row level security;
+
+drop policy if exists "profile self read" on public.profiles;
+drop policy if exists "public read site settings" on public.site_settings;
+drop policy if exists "admin manage site settings" on public.site_settings;
+drop policy if exists "public read confirmed sponsors" on public.sponsors;
+drop policy if exists "admin manage sponsors" on public.sponsors;
+drop policy if exists "public submit registration" on public.registrations;
+drop policy if exists "admin read registrations" on public.registrations;
+drop policy if exists "admin update registrations" on public.registrations;
+drop policy if exists "admin delete registrations" on public.registrations;
+
+create policy "profile self read" on public.profiles for select to authenticated using (id = auth.uid() or public.is_admin());
+create policy "public read site settings" on public.site_settings for select to anon, authenticated using (true);
+create policy "admin manage site settings" on public.site_settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "public read confirmed sponsors" on public.sponsors for select to anon, authenticated using (status = 'Confirmed' or public.is_admin());
+create policy "admin manage sponsors" on public.sponsors for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "admin read registrations" on public.registrations for select to authenticated using (public.is_admin());
+create policy "admin update registrations" on public.registrations for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "admin delete registrations" on public.registrations for delete to authenticated using (public.is_admin());
+
+insert into public.site_settings(id,data) values (1, '{"logo_url":"","title":"MASS YOGA EVENT 2027","tagline":"A collective celebration of yoga, discipline and wellbeing.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Thamarai Matric Hr. Secondary School, Thamaraipalayam","district":"Erode District, Tamil Nadu","fee":"450","target":"1000","about":"Join students from Classes 4 to 12 for a meaningful morning dedicated to yoga, health and positive habits.","inclusions":"Event T-shirt • Refreshments • Participation Certificate","eligibility":"Open exclusively to students studying in Classes 4 to 12. Parent/guardian consent is required.","contact_email":"","contact_phone":"","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
+
+-- Create an admin user first in Authentication > Users > Add user.
+-- Then copy that user's UUID and run:
+-- insert into public.profiles(id, role) values ('PASTE-AUTH-USER-UUID-HERE', 'admin')
+-- on conflict (id) do update set role = 'admin';
+
+-- Registration tracking additions (safe to run on an existing project).
+alter table public.registrations add column if not exists registration_code text unique;
+alter table public.registrations add column if not exists t_shirt_size text not null default '';
+alter table public.registrations add column if not exists parent_consent boolean not null default false;
+alter table public.registrations add column if not exists t_shirt_distributed boolean not null default false;
+alter table public.registrations add column if not exists certificate_issued boolean not null default false;
+
+create sequence if not exists public.registration_code_seq start 1;
+
+-- Assign codes to any records created before this upgrade.
+with numbered as (
+  select id, row_number() over (order by created_at, id) as rn
+  from public.registrations
+  where registration_code is null
+)
+update public.registrations r
+set registration_code = 'MY27-' || lpad(numbered.rn::text, 6, '0')
+from numbered
+where r.id = numbered.id;
+
+select setval(
+  'public.registration_code_seq',
+  coalesce((select max(substring(registration_code from 5)::bigint) from public.registrations where registration_code like 'MY27-%'), 1),
+  exists(select 1 from public.registrations where registration_code like 'MY27-%')
+);
+
+create or replace function public.assign_registration_code()
+returns trigger language plpgsql set search_path = public
+as $$
+begin
+  if new.registration_code is null or new.registration_code = '' then
+    new.registration_code := 'MY27-' || lpad(nextval('public.registration_code_seq')::text, 6, '0');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists registrations_assign_code on public.registrations;
+create trigger registrations_assign_code
+before insert on public.registrations
+for each row execute function public.assign_registration_code();
+
+-- Public registration uses this validated function instead of direct table inserts.
+drop policy if exists "public submit registration" on public.registrations;
+create or replace function public.submit_registration(
+  p_name text,
+  p_dob date,
+  p_gender text,
+  p_phone text,
+  p_email text,
+  p_institution text,
+  p_course text,
+  p_district text,
+  p_guardian text,
+  p_emergency text,
+  p_payment_ref text,
+  p_t_shirt_size text,
+  p_parent_consent boolean
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_code text;
+  is_open text;
+  deadline_date date;
+begin
+  select data->>'registration_open', coalesce((data->>'tshirt_deadline')::date, date '2027-01-20')
+    into is_open, deadline_date from public.site_settings where id = 1;
+  if coalesce(is_open, 'true') <> 'true' then
+    raise exception 'Registrations are currently closed.';
+  end if;
+  if current_date > coalesce(deadline_date, date '2027-01-20') then
+    raise exception 'The registration and T-shirt size deadline has passed.';
+  end if;
+  if p_course not in ('4th Standard','5th Standard','6th Standard','7th Standard','8th Standard','9th Standard','10th Standard','11th Standard','12th Standard') then
+    raise exception 'Select a valid class (Classes 4 to 12).';
+  end if;
+  if p_t_shirt_size not in ('Kids 24','Kids 26','Kids 28','Kids 30','S','M','L','XL','XXL') then
+    raise exception 'Select a valid T-shirt size.';
+  end if;
+  if coalesce(trim(p_name),'') = '' or coalesce(trim(p_phone),'') = '' or coalesce(trim(p_institution),'') = '' or coalesce(trim(p_guardian),'') = '' or coalesce(trim(p_emergency),'') = '' or coalesce(trim(p_payment_ref),'') = '' then
+    raise exception 'Please complete all required student, guardian and UPI payment reference details.';
+  end if;
+  if coalesce(p_parent_consent, false) is not true then
+    raise exception 'Parent/guardian consent is required to submit registration.';
+  end if;
+  insert into public.registrations(
+    name,dob,gender,phone,email,institution,course,district,guardian,emergency,
+    payment_ref,upi_paid,t_shirt_size,parent_consent,t_shirt_distributed,certificate_issued
+  ) values (
+    trim(p_name),p_dob,coalesce(p_gender,''),trim(p_phone),coalesce(p_email,''),trim(p_institution),
+    p_course,coalesce(p_district,''),trim(p_guardian),trim(p_emergency),coalesce(p_payment_ref,''),
+    false,p_t_shirt_size,true,false,false
+  ) returning registration_code into new_code;
+  return new_code;
+end;
+$$;
+revoke all on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean) from public;
+grant execute on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean) to anon, authenticated;
+
+-- UPI QR defaults and existing-project upgrade. Safe to run again.
+update public.site_settings
+set data = jsonb_set(
+  jsonb_set(coalesce(data, '{}'::jsonb), '{upi_id}', to_jsonb('nitheeshyuvaraj0@okhdfcbank'::text), true),
+  '{qr_url}', to_jsonb('/upi-qr.png'::text), true
+)
+where id = 1 and (coalesce(data->>'upi_id','') = '' or coalesce(data->>'qr_url','') = '');
