@@ -1294,9 +1294,35 @@ export default function App() {
           {/* 1. HERO SECTION */}
           <section className="hero">
             <div className="wrap">
-              <div className={`limitBanner ${isCapacityFull ? 'limitBanner--closed' : ''}`}>
-                <Sparkles size={15} />
-                <span>{isCapacityFull ? t.hero.fullBanner : t.hero.limitBanner}</span>
+              <div
+                className={`limitBanner ${isCapacityFull ? 'limitBanner--closed' : ''}`}
+                role="status"
+                aria-label={isCapacityFull ? t.hero.fullBanner : t.hero.limitBanner}
+              >
+                {isCapacityFull ? (
+                  <div className="limitClosedInner">
+                    <Sparkles size={16} />
+                    <span>{t.hero.fullBanner}</span>
+                  </div>
+                ) : (
+                  <div className="limitMarqueeTrack">
+                    {[0, 1].map((loopIdx) => (
+                      <div
+                        className="limitMarqueeGroup"
+                        key={loopIdx}
+                        aria-hidden={loopIdx === 1}
+                      >
+                        {[0, 1, 2, 3].map((itemIdx) => (
+                          <span className="limitMarqueeItem" key={itemIdx}>
+                            <Sparkles size={15} className="limitSparkle" />
+                            <span>{t.hero.limitBanner}</span>
+                            <span className={`limitDot limitDot--${itemIdx % 4}`} />
+                          </span>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="heroGrid">

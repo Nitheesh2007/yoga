@@ -377,30 +377,128 @@ button, input, select, textarea {
   border-bottom: 1px solid var(--border);
 }
 
+@keyframes limitGradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 300% 50%;
+  }
+}
+
+@keyframes limitMarqueeRtl {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
 .limitBanner {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 10px 0;
   border-radius: 999px;
-  background: var(--gold-soft);
-  border: 1px solid rgba(184, 137, 43, 0.45);
-  color: var(--gold-deep);
-  font-size: 0.8rem;
+  background: linear-gradient(
+    90deg,
+    #144a24 0%,
+    #0f766e 18%,
+    #b8892b 36%,
+    #c2410c 54%,
+    #9f1239 72%,
+    #1d4ed8 88%,
+    #144a24 100%
+  );
+  background-size: 300% 100%;
+  animation: limitGradientShift 8s linear infinite;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 8px 24px rgba(20, 74, 36, 0.24);
+  color: #ffffff;
+  font-size: 0.86rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
+}
+
+.limitBanner:hover .limitMarqueeTrack {
+  animation-play-state: paused;
+}
+
+.limitMarqueeTrack {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: limitMarqueeRtl 22s linear infinite;
+}
+
+.limitMarqueeGroup {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.limitMarqueeItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 26px;
+  white-space: nowrap;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.limitSparkle {
+  color: #fde047;
+  flex-shrink: 0;
+}
+
+.limitDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+}
+
+.limitDot--0 {
+  background: #fde047;
+}
+
+.limitDot--1 {
+  background: #6ee7b7;
+}
+
+.limitDot--2 {
+  background: #93c5fd;
+}
+
+.limitDot--3 {
+  background: #fda4af;
+}
+
+.limitClosedInner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 18px;
+  text-align: center;
 }
 
 [data-theme='dark'] .limitBanner {
-  color: var(--gold);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .limitBanner--closed {
-  background: var(--danger-bg);
-  border-color: rgba(180, 35, 24, 0.4);
-  color: var(--danger);
+  background: #b42318;
+  animation: none;
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
 }
 
 .heroGrid {
