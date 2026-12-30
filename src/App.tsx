@@ -568,6 +568,53 @@ export default function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  // Automatic background refresh on focus, tab visibility, interval, and Supabase Realtime
+  useEffect(() => {
+    if (!configured) return;
+
+    const refreshAll = () => {
+      loadPublicData();
+      if (session) {
+        loadAdminData(session);
+      }
+    };
+
+    const onFocus = () => refreshAll();
+    const onVisibility = () => {
+      if (!document.hidden) refreshAll();
+    };
+
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    const intervalId = window.setInterval(refreshAll, 15000);
+
+    const channel = supabase
+      .channel('yoga-live-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'registrations' },
+        () => refreshAll(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'sponsors' },
+        () => refreshAll(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'site_settings' },
+        () => refreshAll(),
+      )
+      .subscribe();
+
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(intervalId);
+      supabase.removeChannel(channel);
+    };
+  }, [session]);
+
   useEffect(() => {
     if (!submittedPass) {
       setSubmittedQr('');
@@ -742,7 +789,10 @@ export default function App() {
       payment_ref: '',
       parent_consent: false,
     });
-    await loadStats();
+    await Promise.all([
+      loadPublicData(),
+      session ? loadAdminData(session) : Promise.resolve(),
+    ]);
     showToast(`${t.register.successTitle}: ${regCode}`);
   };
 
@@ -879,9 +929,12 @@ export default function App() {
       showToast(error.message);
       return;
     }
-    await loadAdminData();
+    await Promise.all([loadAdminData(), loadPublicData()]);
     if (detailModalReg?.id === reg.id) {
       setDetailModalReg({ ...reg, payment_status: status, upi_paid: status === 'confirmed' });
+    }
+    if (verifyChecked && verifyCodeInput.trim().toUpperCase() === reg.registration_code) {
+      runVerificationLookup(reg.registration_code);
     }
     showToast(`${reg.registration_code} ${t.admin.notices.regUpdated}`);
   };
@@ -899,7 +952,7 @@ export default function App() {
     if (detailModalReg?.id === reg.id) {
       setDetailModalReg({ ...reg, t_shirt_distributed: nextVal });
     }
-    await loadAdminData();
+    await Promise.all([loadAdminData(), loadPublicData()]);
     showToast(`${reg.registration_code} ${t.admin.notices.flagUpdated}`);
   };
 
@@ -909,7 +962,7 @@ export default function App() {
       .from('registrations')
       .update({ certificate_issued: true })
       .eq('id', reg.id);
-    await loadAdminData();
+    await Promise.all([loadAdminData(), loadPublicData()]);
     showToast(`${t.admin.notices.certGenerated} ${reg.name}`);
   };
 
@@ -926,8 +979,25 @@ export default function App() {
       showToast(error.message);
       return;
     }
+    const nextRegs = adminRegs.filter((item) => item.id !== reg.id);
+    setAdminRegs(nextRegs);
+    const confirmed = nextRegs.filter((r) => normalizeStatus(r) === 'confirmed').length;
+    const pending = nextRegs.filter((r) => normalizeStatus(r) === 'pending').length;
+    setStats({
+      confirmed_count: confirmed,
+      reserved_count: pending,
+      max_capacity: 1000,
+      available_slots: Math.max(0, 1000 - confirmed - pending),
+    });
     if (detailModalReg?.id === reg.id) setDetailModalReg(null);
-    await loadAdminData();
+    if (submittedPass?.registration_code === reg.registration_code) setSubmittedPass(null);
+    if (adminVerifyResult?.registration_code === reg.registration_code) {
+      setAdminVerifyResult(null);
+    }
+    setLookupPasses((prev) =>
+      prev.filter((item) => item.registration_code !== reg.registration_code),
+    );
+    await Promise.all([loadAdminData(), loadPublicData()]);
     showToast(`${reg.registration_code} ${t.admin.notices.regDeleted}`);
   };
 
@@ -974,7 +1044,10 @@ export default function App() {
     }
     const code = editModalReg.registration_code;
     setEditModalReg(null);
-    await loadAdminData();
+    await Promise.all([loadAdminData(), loadPublicData()]);
+    if (verifyChecked && verifyCodeInput.trim().toUpperCase() === code) {
+      runVerificationLookup(code);
+    }
     showToast(`${code} ${t.admin.notices.regUpdated}`);
   };
 
@@ -1201,7 +1274,7 @@ export default function App() {
       showToast(error.message);
       return;
     }
-    await loadPublicData();
+    await Promise.all([loadAdminData(), loadPublicData()]);
     showToast(t.admin.notices.siteUpdated);
   };
 
@@ -1373,7 +1446,11 @@ export default function App() {
             <button
               type="button"
               className="btn btnSecondary btnSm"
-              onClick={() => setView((v) => (v === 'public' ? 'admin' : 'public'))}
+              onClick={() => {
+                const next = view === 'public' ? 'admin' : 'public';
+                setView(next);
+                if (next === 'public') loadPublicData();
+              }}
             >
               <Lock size={15} />
               {view === 'public' ? t.nav.admin : t.admin.backToSite}
@@ -2440,7 +2517,7 @@ export default function App() {
                   <div className="alertBox alertError" style={{ marginBottom: 18 }}>
                     Database update pending: Run <strong>supabase/schema.sql</strong> in{' '}
                     <strong>Supabase Dashboard → SQL Editor</strong> so public Verify ID, Pass
-                    Downloads (Find Passes), <code>payment_status</code>, <code>MY27-000001</code>{' '}
+                    Downloads (Find Passes), <code>payment_status</code>, <code>MY27-000000</code>{' '}
                     IDs, and live 1,000-slot counting work for all visitors.
                   </div>
                 )}

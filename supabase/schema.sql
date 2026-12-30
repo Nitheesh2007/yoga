@@ -125,10 +125,11 @@ where coalesce(trim(payment_ref), '') <> '' and payment_status <> 'failed';
 -- Drop any stale column default so assign_registration_code() always controls numbering cleanly.
 alter table public.registrations alter column registration_code drop default;
 
-create sequence if not exists public.registration_code_seq start 1;
+create sequence if not exists public.registration_code_seq minvalue 0 start 0;
+alter sequence public.registration_code_seq minvalue 0;
 
 with numbered as (
-  select id, row_number() over (order by created_at, id) as rn
+  select id, row_number() over (order by created_at, id) - 1 as rn
   from public.registrations
   where registration_code is null
 )
@@ -139,7 +140,7 @@ where r.id = numbered.id;
 
 select setval(
   'public.registration_code_seq',
-  greatest(coalesce((select max(substring(registration_code from 6)::bigint) from public.registrations where registration_code ~ '^MY27-[0-9]+$'), 0), 1),
+  coalesce((select max(substring(registration_code from 6)::bigint) from public.registrations where registration_code ~ '^MY27-[0-9]+$'), 0),
   exists(select 1 from public.registrations where registration_code ~ '^MY27-[0-9]+$')
 );
 
@@ -151,7 +152,7 @@ declare
 begin
   if new.registration_code is null or new.registration_code = '' then
     perform pg_advisory_xact_lock(20270207);
-    select coalesce(max(substring(registration_code from 6)::bigint), 0) + 1
+    select coalesce(max(substring(registration_code from 6)::bigint) + 1, 0)
       into next_num
       from public.registrations
       where registration_code ~ '^MY27-[0-9]+$';
@@ -170,13 +171,15 @@ create or replace function public.sync_registration_code_seq_on_delete()
 returns trigger language plpgsql security definer set search_path = public
 as $$
 declare
+  has_rows boolean;
   max_num bigint;
 begin
-  select coalesce(max(substring(registration_code from 6)::bigint), 0)
-    into max_num
+  select exists(select 1 from public.registrations where registration_code ~ '^MY27-[0-9]+$'),
+         coalesce(max(substring(registration_code from 6)::bigint), 0)
+    into has_rows, max_num
     from public.registrations
     where registration_code ~ '^MY27-[0-9]+$';
-  perform setval('public.registration_code_seq', greatest(max_num, 1), max_num > 0);
+  perform setval('public.registration_code_seq', case when has_rows then max_num else 0 end, has_rows);
   return null;
 end;
 $$;
