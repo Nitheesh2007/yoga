@@ -605,7 +605,7 @@ export default function App() {
     }
 
     setSubmitting(true);
-    const { data, error } = await supabase.rpc('submit_registration', {
+    const baseRpcPayload = {
       p_name: regForm.name.trim(),
       p_dob: regForm.dob,
       p_gender: regForm.gender,
@@ -619,12 +619,35 @@ export default function App() {
       p_payment_ref: utrClean,
       p_t_shirt_size: regForm.t_shirt_size,
       p_parent_consent: regForm.parent_consent,
+    };
+
+    let { data, error } = await supabase.rpc('submit_registration', {
+      ...baseRpcPayload,
       p_institution_type: regForm.institution_type,
     });
+
+    if (
+      error &&
+      (error.message?.toLowerCase().includes('could not find the function') ||
+        error.message?.toLowerCase().includes('schema cache'))
+    ) {
+      const legacyAttempt = await supabase.rpc('submit_registration', baseRpcPayload);
+      data = legacyAttempt.data;
+      error = legacyAttempt.error;
+    }
     setSubmitting(false);
 
     if (error) {
-      setRegError(error.message);
+      const msg = error.message || '';
+      const isSchemaOrTech =
+        msg.toLowerCase().includes('schema cache') ||
+        msg.toLowerCase().includes('could not find the function') ||
+        msg.toLowerCase().includes('pgrst');
+      setRegError(
+        isSchemaOrTech
+          ? 'Registration service is temporarily unavailable. Please try again shortly or contact +91 93448 28072.'
+          : msg,
+      );
       return;
     }
 
@@ -682,12 +705,19 @@ export default function App() {
     }
     setLookupLoading(true);
     const { data, error } = await supabase.rpc('lookup_registration_passes', {
-      p_phone: cleanPhone || null,
+      p_phone: cleanPhone || '',
       p_dob: lookupDob || null,
     });
     setLookupLoading(false);
     if (error) {
-      setLookupError(error.message);
+      const msg = (error.message || '').toLowerCase();
+      if (msg.includes('10-digit')) {
+        setLookupError(error.message);
+      } else if (msg.includes('mobile number or date of birth')) {
+        setLookupError(t.register.pass.needInput);
+      } else {
+        setLookupError(t.register.pass.noMatches);
+      }
       return;
     }
     const rows = (data ?? []) as RegPass[];
