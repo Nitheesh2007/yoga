@@ -122,6 +122,9 @@ create unique index if not exists registrations_unique_payment_ref_idx
 on public.registrations (lower(trim(payment_ref)))
 where coalesce(trim(payment_ref), '') <> '' and payment_status <> 'failed';
 
+-- Drop any stale column default so assign_registration_code() always controls numbering cleanly.
+alter table public.registrations alter column registration_code drop default;
+
 create sequence if not exists public.registration_code_seq start 1;
 
 with numbered as (
@@ -130,7 +133,7 @@ with numbered as (
   where registration_code is null
 )
 update public.registrations r
-set registration_code = 'MY27-' || lpad(numbered.rn::text, 7, '0')
+set registration_code = 'MY27-' || lpad(numbered.rn::text, 6, '0')
 from numbered
 where r.id = numbered.id;
 
@@ -153,7 +156,7 @@ begin
       from public.registrations
       where registration_code ~ '^MY27-[0-9]+$';
     perform setval('public.registration_code_seq', next_num, true);
-    new.registration_code := 'MY27-' || lpad(next_num::text, 7, '0');
+    new.registration_code := 'MY27-' || lpad(next_num::text, 6, '0');
   end if;
   return new;
 end;

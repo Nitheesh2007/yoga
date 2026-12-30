@@ -200,6 +200,16 @@ function normalizeStatus(row: {
   return 'pending';
 }
 
+function isSchemaError(err: { message?: string | null } | null | undefined): boolean {
+  const m = (err?.message || '').toLowerCase();
+  return (
+    m.includes('schema cache') ||
+    m.includes('could not find the function') ||
+    m.includes('could not find the') ||
+    m.includes('pgrst')
+  );
+}
+
 function createPaymentSessionRef(): string {
   const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
   const ts = Date.now().toString().slice(-4);
@@ -452,7 +462,18 @@ export default function App() {
         .order('created_at', { ascending: false }),
       supabase.from('sponsors').select('*').order('created_at', { ascending: false }),
     ]);
-    if (regs) setAdminRegs(regs as AdminRegistration[]);
+    if (regs) {
+      const typed = regs as AdminRegistration[];
+      setAdminRegs(typed);
+      const confirmed = typed.filter((r) => normalizeStatus(r) === 'confirmed').length;
+      const pending = typed.filter((r) => normalizeStatus(r) === 'pending').length;
+      setStats({
+        confirmed_count: confirmed,
+        reserved_count: pending,
+        max_capacity: 1000,
+        available_slots: Math.max(0, 1000 - confirmed - pending),
+      });
+    }
     if (spList) setAdminSponsors(spList as Sponsor[]);
     await loadStats();
   };
@@ -626,11 +647,7 @@ export default function App() {
       p_institution_type: regForm.institution_type,
     });
 
-    if (
-      error &&
-      (error.message?.toLowerCase().includes('could not find the function') ||
-        error.message?.toLowerCase().includes('schema cache'))
-    ) {
+    if (error && isSchemaError(error)) {
       const legacyAttempt = await supabase.rpc('submit_registration', baseRpcPayload);
       data = legacyAttempt.data;
       error = legacyAttempt.error;
@@ -638,15 +655,10 @@ export default function App() {
     setSubmitting(false);
 
     if (error) {
-      const msg = error.message || '';
-      const isSchemaOrTech =
-        msg.toLowerCase().includes('schema cache') ||
-        msg.toLowerCase().includes('could not find the function') ||
-        msg.toLowerCase().includes('pgrst');
       setRegError(
-        isSchemaOrTech
+        isSchemaError(error)
           ? 'Registration service is temporarily unavailable. Please try again shortly or contact +91 93448 28072.'
-          : msg,
+          : error.message,
       );
       return;
     }
@@ -775,13 +787,22 @@ export default function App() {
     reg: AdminRegistration,
     status: 'confirmed' | 'pending' | 'failed',
   ) => {
-    const { error } = await supabase
+    let { error } = await supabase
       .from('registrations')
       .update({
         payment_status: status,
         upi_paid: status === 'confirmed',
       })
       .eq('id', reg.id);
+
+    if (error && isSchemaError(error)) {
+      const retry = await supabase
+        .from('registrations')
+        .update({ upi_paid: status === 'confirmed' })
+        .eq('id', reg.id);
+      error = retry.error;
+    }
+
     if (error) {
       showToast(error.message);
       return;
@@ -842,26 +863,39 @@ export default function App() {
     e.preventDefault();
     if (!editModalReg) return;
     const status = normalizeStatus(editModalReg);
-    const { error } = await supabase
+    const corePayload = {
+      name: editModalReg.name,
+      dob: editModalReg.dob,
+      gender: editModalReg.gender,
+      phone: editModalReg.phone,
+      email: editModalReg.email || null,
+      institution: editModalReg.institution,
+      course: editModalReg.course,
+      district: editModalReg.district,
+      t_shirt_size: editModalReg.t_shirt_size,
+      guardian: editModalReg.guardian,
+      emergency: editModalReg.emergency || editModalReg.guardian,
+      payment_ref: editModalReg.payment_ref,
+      upi_paid: status === 'confirmed',
+    };
+
+    let { error } = await supabase
       .from('registrations')
       .update({
-        name: editModalReg.name,
-        dob: editModalReg.dob,
-        gender: editModalReg.gender,
-        phone: editModalReg.phone,
-        email: editModalReg.email || null,
+        ...corePayload,
         institution_type: editModalReg.institution_type || 'School',
-        institution: editModalReg.institution,
-        course: editModalReg.course,
-        district: editModalReg.district,
-        t_shirt_size: editModalReg.t_shirt_size,
-        guardian: editModalReg.guardian,
-        emergency: editModalReg.emergency || editModalReg.guardian,
-        payment_ref: editModalReg.payment_ref,
         payment_status: status,
-        upi_paid: status === 'confirmed',
       })
       .eq('id', editModalReg.id);
+
+    if (error && isSchemaError(error)) {
+      const retry = await supabase
+        .from('registrations')
+        .update(corePayload)
+        .eq('id', editModalReg.id);
+      error = retry.error;
+    }
+
     if (error) {
       showToast(error.message);
       return;
@@ -2372,10 +2406,36 @@ export default function App() {
                           type="button"
                           className="btn btnPrimary btnSm"
                           onClick={async () => {
-                            const { data } = await supabase.rpc('verify_registration_code', {
-                              p_code: adminVerifyInput.trim().toUpperCase(),
-                            });
-                            setAdminVerifyResult((data as VerifyResult) || { valid: false });
+                            const code = adminVerifyInput.trim().toUpperCase();
+                            if (!code) return;
+                            const { data, error } = await supabase.rpc(
+                              'verify_registration_code',
+                              { p_code: code },
+                            );
+                            if (!error && data) {
+                              setAdminVerifyResult(data as VerifyResult);
+                              return;
+                            }
+                            const found = adminRegs.find(
+                              (r) => r.registration_code?.toUpperCase() === code,
+                            );
+                            setAdminVerifyResult(
+                              found
+                                ? {
+                                    valid: true,
+                                    registration_code: found.registration_code,
+                                    name: found.name,
+                                    institution_type: found.institution_type,
+                                    institution: found.institution,
+                                    course: found.course,
+                                    district: found.district,
+                                    t_shirt_size: found.t_shirt_size,
+                                    upi_paid: found.upi_paid,
+                                    payment_status: normalizeStatus(found),
+                                    created_at: found.created_at,
+                                  }
+                                : { valid: false, registration_code: code },
+                            );
                           }}
                         >
                           <QrCode size={15} />

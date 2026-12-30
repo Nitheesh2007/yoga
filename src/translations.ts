@@ -294,8 +294,8 @@ export const COPY = {
     verify: {
       eyebrow: 'OFFICIAL VERIFICATION',
       heading: 'Verify Registration ID',
-      sub: 'Enter a Registration ID (e.g., MY27-0000001) or scan a participant QR code to verify official registration status.',
-      placeholder: 'Enter Registration ID (e.g. MY27-0000001)',
+      sub: 'Enter a Registration ID (e.g., MY27-000001) or scan a participant QR code to verify official registration status.',
+      placeholder: 'Enter Registration ID (e.g. MY27-000001)',
       btn: 'Verify ID',
       checking: 'Verifying…',
       validTitle: 'VALID REGISTRATION',
@@ -497,7 +497,7 @@ export const COPY = {
       exportExcel: 'Export Excel (.xls)',
       exportReport: 'Download Report',
       verifyTitle: 'Quick Verify Registration ID',
-      verifyPh: 'MY27-0000001',
+      verifyPh: 'MY27-000001',
       verifyBtn: 'Verify',
       cols: {
         id: 'Reg ID',
@@ -836,8 +836,8 @@ export const COPY = {
     verify: {
       eyebrow: 'அதிகாரப்பூர்வ சரிபார்ப்பு',
       heading: 'பதிவு எண்ணைச் சரிபார்க்கவும்',
-      sub: 'பதிவு நிலையைச் சரிபார்க்க பதிவு எண்ணை (MY27-0000001) உள்ளிடவும் அல்லது QR குறியீட்டை ஸ்கேன் செய்யவும்.',
-      placeholder: 'பதிவு எண் (எ.கா. MY27-0000001)',
+      sub: 'பதிவு நிலையைச் சரிபார்க்க பதிவு எண்ணை (MY27-000001) உள்ளிடவும் அல்லது QR குறியீட்டை ஸ்கேன் செய்யவும்.',
+      placeholder: 'பதிவு எண் (எ.கா. MY27-000001)',
       btn: 'சரிபார்',
       checking: 'சரிபார்க்கிறது…',
       validTitle: 'சரியான பதிவு (VALID)',
@@ -1033,7 +1033,7 @@ export const COPY = {
       exportExcel: 'Excel (.xls) ஏற்றுமதி',
       exportReport: 'அறிக்கை பதிவிறக்கு',
       verifyTitle: 'பதிவு எண் விரைவுச் சரிபார்ப்பு',
-      verifyPh: 'MY27-0000001',
+      verifyPh: 'MY27-000001',
       verifyBtn: 'சரிபார்',
       cols: {
         id: 'பதிவு எண்',
