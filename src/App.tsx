@@ -274,6 +274,8 @@ export default function App() {
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
   const [verifyChecked, setVerifyChecked] = useState(false);
+  const [verifyError, setVerifyError] = useState('');
+  const [schemaSyncPending, setSchemaSyncPending] = useState(false);
 
   // Admin State
   const [session, setSession] = useState<Session | null>(null);
@@ -359,7 +361,12 @@ export default function App() {
   const loadStats = async () => {
     if (!configured) return;
     const { data, error } = await supabase.rpc('get_registration_stats');
-    if (!error && data) {
+    if (error) {
+      if (isSchemaError(error)) setSchemaSyncPending(true);
+      return;
+    }
+    setSchemaSyncPending(false);
+    if (data) {
       const row = Array.isArray(data) ? data[0] : data;
       if (row) {
         setStats({
@@ -483,6 +490,7 @@ export default function App() {
     if (!clean) return;
     setVerifyLoading(true);
     setVerifyChecked(true);
+    setVerifyError('');
     if (!configured) {
       setVerifyResult({ valid: false });
       setVerifyLoading(false);
@@ -491,6 +499,42 @@ export default function App() {
     const { data, error } = await supabase.rpc('verify_registration_code', {
       p_code: clean,
     });
+    if (error && isSchemaError(error)) {
+      setSchemaSyncPending(true);
+      const { data: sessData } = await supabase.auth.getSession();
+      if (sessData.session) {
+        const { data: row } = await supabase
+          .from('registrations')
+          .select('*')
+          .ilike('registration_code', clean)
+          .maybeSingle();
+        if (row) {
+          const r = row as AdminRegistration;
+          setVerifyResult({
+            valid: true,
+            registration_code: r.registration_code,
+            name: r.name,
+            institution_type: r.institution_type,
+            institution: r.institution,
+            course: r.course,
+            district: r.district,
+            t_shirt_size: r.t_shirt_size,
+            upi_paid: r.upi_paid,
+            payment_status: normalizeStatus(r),
+            created_at: r.created_at,
+          });
+        } else {
+          setVerifyResult({ valid: false, registration_code: clean });
+        }
+      } else {
+        setVerifyResult(null);
+        setVerifyError(
+          'Public verification is waiting for database migration. Organiser: run supabase/schema.sql in Supabase SQL Editor.',
+        );
+      }
+      setVerifyLoading(false);
+      return;
+    }
     if (error || !data) {
       setVerifyResult({ valid: false });
     } else {
@@ -711,6 +755,10 @@ export default function App() {
       return;
     }
     const cleanPhone = lookupPhone.replace(/\D/g, '');
+    if (cleanPhone && cleanPhone.length < 10) {
+      setLookupError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
     if (!cleanPhone && !lookupDob) {
       setLookupError(t.register.pass.needInput);
       return;
@@ -720,6 +768,30 @@ export default function App() {
       p_phone: cleanPhone || '',
       p_dob: lookupDob || null,
     });
+    if (error && isSchemaError(error)) {
+      setSchemaSyncPending(true);
+      const { data: sessData } = await supabase.auth.getSession();
+      if (sessData.session) {
+        const { data: allRows } = await supabase
+          .from('registrations')
+          .select('*')
+          .order('created_at', { ascending: false });
+        const tail = cleanPhone.slice(-10);
+        const matched = ((allRows ?? []) as RegPass[]).filter((r) => {
+          const rTail = String(r.phone || '').replace(/\D/g, '').slice(-10);
+          const phoneOk = !tail || rTail === tail;
+          const dobOk = !lookupDob || r.dob === lookupDob;
+          return phoneOk && dobOk;
+        });
+        setLookupLoading(false);
+        if (matched.length === 0) {
+          setLookupError(t.register.pass.noMatches);
+        } else {
+          setLookupPasses(matched);
+        }
+        return;
+      }
+    }
     setLookupLoading(false);
     if (error) {
       const msg = (error.message || '').toLowerCase();
@@ -2051,6 +2123,12 @@ export default function App() {
                     </button>
                   </form>
 
+                  {verifyError && (
+                    <div className="alertBox alertError" style={{ marginBottom: 14 }}>
+                      {verifyError}
+                    </div>
+                  )}
+
                   {verifyChecked && verifyResult && (
                     <div
                       style={{
@@ -2357,6 +2435,15 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+
+                {schemaSyncPending && (
+                  <div className="alertBox alertError" style={{ marginBottom: 18 }}>
+                    Database update pending: Run <strong>supabase/schema.sql</strong> in{' '}
+                    <strong>Supabase Dashboard → SQL Editor</strong> so public Verify ID, Pass
+                    Downloads (Find Passes), <code>payment_status</code>, <code>MY27-000001</code>{' '}
+                    IDs, and live 1,000-slot counting work for all visitors.
+                  </div>
+                )}
 
                 {/* 5 Summary Stat Cards */}
                 <div className="adminStats5">
