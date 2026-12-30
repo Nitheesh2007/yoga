@@ -94,14 +94,14 @@ type Sponsor = {
   status?: string | null;
   notes?: string | null;
   logo_url: string | null;
-  visible: boolean;
+  show_on_site: boolean;
   created_at?: string;
 };
 
 type AdminRegistration = RegPass & {
   id: string;
   email?: string | null;
-  emergency_contact?: string | null;
+  emergency?: string | null;
   parent_consent?: boolean;
 };
 
@@ -161,11 +161,11 @@ const DEFAULT_SITE: SiteSettings = {
   eligibility:
     'Open to School (Classes 4–12) and College Students. Parent/guardian consent is required where applicable.',
   contact_email: 'contact@nammauzhavargalfoundation.org',
-  contact_phone: '+91 98427 00000',
+  contact_phone: '+91 93448 28072',
   founder_name: 'Founder – Namma Uzhavargal Foundation',
-  founder_contact: '+91 98427 00000',
+  founder_contact: '+91 93448 28072',
   lead_coordinator_name: 'Lead Coordinator – Grand Mass Yoga Event 2027',
-  lead_coordinator_contact: '+91 98427 00001',
+  lead_coordinator_contact: '+91 93448 28072',
   upi_id: 'nitheeshyuvaraj0@okhdfcbank',
   qr_url: '/upi-qr.png',
   registration_open: true,
@@ -365,32 +365,62 @@ export default function App() {
   const loadPublicData = async () => {
     if (!configured) return;
     const [{ data: siteRow }, { data: sponsorRows }] = await Promise.all([
-      supabase.from('site_settings').select('*').eq('id', 1).maybeSingle(),
+      supabase.from('site_settings').select('data').eq('id', 1).maybeSingle(),
       supabase
         .from('sponsors')
-        .select('id,name,logo_url,visible,created_at')
-        .eq('visible', true)
+        .select('id,name,logo_url,show_on_site,created_at')
+        .eq('show_on_site', true)
         .order('created_at', { ascending: false }),
     ]);
 
-    if (siteRow) {
-      const merged: SiteSettings = {
-        ...DEFAULT_SITE,
-        ...siteRow,
-        title:
-          siteRow.title && !String(siteRow.title).includes('MASS YOGA EVENT 2027')
-            ? siteRow.title
-            : DEFAULT_SITE.title,
-        tagline:
-          siteRow.tagline && String(siteRow.tagline).trim().length > 10
-            ? siteRow.tagline
-            : DEFAULT_SITE.tagline,
-        fee: 450,
-        target: 1000,
-      };
-      setSite(merged);
-      setSiteDraft(merged);
-    }
+    const raw = (siteRow?.data || {}) as Record<string, unknown>;
+    const pickText = (key: keyof SiteSettings, fallback: string) => {
+      const val = String(raw[key] ?? '').trim();
+      if (!val || val.includes('98427')) return fallback;
+      return val;
+    };
+
+    const rawTitle = String(raw.title ?? '').trim();
+    const rawTagline = String(raw.tagline ?? '').trim();
+    const merged: SiteSettings = {
+      ...DEFAULT_SITE,
+      logo_url: pickText('logo_url', DEFAULT_SITE.logo_url),
+      title:
+        rawTitle && !rawTitle.includes('MASS YOGA EVENT 2027')
+          ? rawTitle
+          : DEFAULT_SITE.title,
+      tagline: rawTagline.length > 10 ? rawTagline : DEFAULT_SITE.tagline,
+      organiser: pickText('organiser', DEFAULT_SITE.organiser),
+      date: pickText('date', DEFAULT_SITE.date),
+      time: pickText('time', DEFAULT_SITE.time),
+      venue: pickText('venue', DEFAULT_SITE.venue),
+      district: pickText('district', DEFAULT_SITE.district),
+      fee: 450,
+      target: 1000,
+      inclusions: pickText('inclusions', DEFAULT_SITE.inclusions),
+      about: pickText('about', DEFAULT_SITE.about),
+      eligibility: pickText('eligibility', DEFAULT_SITE.eligibility),
+      contact_email: pickText('contact_email', DEFAULT_SITE.contact_email),
+      contact_phone: pickText('contact_phone', DEFAULT_SITE.contact_phone),
+      founder_name: pickText('founder_name', DEFAULT_SITE.founder_name),
+      founder_contact: pickText('founder_contact', DEFAULT_SITE.founder_contact),
+      lead_coordinator_name: pickText(
+        'lead_coordinator_name',
+        DEFAULT_SITE.lead_coordinator_name,
+      ),
+      lead_coordinator_contact: pickText(
+        'lead_coordinator_contact',
+        DEFAULT_SITE.lead_coordinator_contact,
+      ),
+      upi_id: pickText('upi_id', DEFAULT_SITE.upi_id),
+      qr_url: pickText('qr_url', DEFAULT_SITE.qr_url),
+      registration_open:
+        raw.registration_open === undefined
+          ? true
+          : String(raw.registration_open) !== 'false',
+    };
+    setSite(merged);
+    setSiteDraft(merged);
 
     if (sponsorRows) {
       setSponsors(sponsorRows as Sponsor[]);
@@ -496,10 +526,16 @@ export default function App() {
     });
   }, [lookupPasses]);
 
-  const isCapacityFull = stats.available_slots <= 0 || !site.registration_open;
+  const isCapacityFull =
+    stats.available_slots <= 0 ||
+    stats.confirmed_count + stats.reserved_count >= 1000 ||
+    !site.registration_open;
   const fillPercent = Math.min(
     100,
-    Math.round((stats.confirmed_count / Math.max(1, stats.max_capacity)) * 100),
+    Math.round(
+      ((stats.confirmed_count + stats.reserved_count) / Math.max(1, stats.max_capacity)) *
+        100,
+    ),
   );
 
   const courseOptions: readonly string[] =
@@ -790,7 +826,7 @@ export default function App() {
         district: editModalReg.district,
         t_shirt_size: editModalReg.t_shirt_size,
         guardian: editModalReg.guardian,
-        emergency_contact: editModalReg.emergency_contact || editModalReg.guardian,
+        emergency: editModalReg.emergency || editModalReg.guardian,
         payment_ref: editModalReg.payment_ref,
         payment_status: status,
         upi_paid: status === 'confirmed',
@@ -851,7 +887,7 @@ export default function App() {
       confirmed,
       pending,
       failed,
-      available: Math.max(0, 1000 - confirmed),
+      available: Math.max(0, 1000 - confirmed - pending),
     };
   }, [adminRegs]);
 
@@ -889,7 +925,7 @@ export default function App() {
       r.district,
       r.t_shirt_size,
       r.guardian,
-      r.emergency_contact || '',
+      r.emergency || '',
       r.payment_ref,
       normalizeStatus(r),
       r.t_shirt_distributed ? 'Yes' : 'No',
@@ -991,7 +1027,7 @@ export default function App() {
       name: sponsorForm.name.trim(),
       category: sponsorForm.category.trim() || 'Partner',
       logo_url: sponsorForm.logo_url.trim() || null,
-      visible: true,
+      show_on_site: true,
     });
     if (error) {
       showToast(error.message);
@@ -1015,9 +1051,16 @@ export default function App() {
 
   const handleSaveSiteSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { error } = await supabase
-      .from('site_settings')
-      .upsert({ ...siteDraft, id: 1 });
+    const { error } = await supabase.from('site_settings').upsert({
+      id: 1,
+      data: {
+        ...siteDraft,
+        fee: '450',
+        target: '1000',
+        registration_open: String(siteDraft.registration_open),
+      },
+      updated_at: new Date().toISOString(),
+    });
     if (error) {
       showToast(error.message);
       return;
@@ -2555,13 +2598,13 @@ export default function App() {
                                 onClick={async () => {
                                   await supabase
                                     .from('sponsors')
-                                    .update({ visible: !sp.visible })
+                                    .update({ show_on_site: !sp.show_on_site })
                                     .eq('id', sp.id);
                                   await loadAdminData();
                                   await loadPublicData();
                                 }}
                               >
-                                {sp.visible ? t.admin.btn.hide : t.admin.btn.view}
+                                {sp.show_on_site ? t.admin.btn.hide : t.admin.btn.view}
                               </button>
                               <button
                                 type="button"
@@ -2834,7 +2877,7 @@ export default function App() {
               </div>
               <div className="passField">
                 <small>{t.admin.regFields.emergency}</small>
-                <strong>{detailModalReg.emergency_contact || '-'}</strong>
+                <strong>{detailModalReg.emergency || '-'}</strong>
               </div>
               <div className="passField">
                 <small>{t.admin.regFields.guardian}</small>

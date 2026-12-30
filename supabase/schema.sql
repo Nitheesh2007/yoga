@@ -78,7 +78,19 @@ create policy "admin read registrations" on public.registrations for select to a
 create policy "admin update registrations" on public.registrations for update to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy "admin delete registrations" on public.registrations for delete to authenticated using (public.is_admin());
 
-insert into public.site_settings(id,data) values (1, '{"logo_url":"/logo.jpg","title":"GRAND MASS YOGA EVENT – ERODE","tagline":"Together for a healthier, happier and stronger tomorrow.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Thamarai Matric Hr. Sec. School, Thamaraipalayam, Erode","district":"Erode District, Tamil Nadu","fee":"450","target":"1000","about":"Join 1,000 school and college students for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.","inclusions":"Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided","eligibility":"Open to School (Classes 4–12) and College Students. Parent/guardian consent is required where applicable.","contact_email":"","contact_phone":"","founder_name":"","founder_contact":"","lead_coordinator_name":"","lead_coordinator_contact":"","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
+insert into public.site_settings(id,data) values (1, '{"logo_url":"/logo.jpg","title":"GRAND MASS YOGA EVENT – ERODE","tagline":"Together for a healthier, happier and stronger tomorrow.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Thamarai Matric Hr. Sec. School, Thamaraipalayam, Erode","district":"Erode District, Tamil Nadu","fee":"450","target":"1000","about":"Join 1,000 school and college students for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.","inclusions":"Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided","eligibility":"Open to School (Classes 4–12) and College Students. Parent/guardian consent is required where applicable.","contact_email":"contact@nammauzhavargalfoundation.org","contact_phone":"+91 93448 28072","founder_name":"Founder – Namma Uzhavargal Foundation","founder_contact":"+91 93448 28072","lead_coordinator_name":"Lead Coordinator – Grand Mass Yoga Event 2027","lead_coordinator_contact":"+91 93448 28072","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
+
+-- Ensure official contact number & strict 1,000 target on existing site_settings row.
+update public.site_settings
+set data = data
+  || jsonb_build_object(
+    'target', '1000',
+    'fee', '450',
+    'contact_phone', '+91 93448 28072',
+    'founder_contact', '+91 93448 28072',
+    'lead_coordinator_contact', '+91 93448 28072'
+  )
+where id = 1;
 
 -- Safe upgrades for existing projects (preserves all existing records).
 alter table public.registrations add column if not exists registration_code text unique;
@@ -118,7 +130,7 @@ with numbered as (
   where registration_code is null
 )
 update public.registrations r
-set registration_code = 'MY27-' || lpad(numbered.rn::text, 6, '0')
+set registration_code = 'MY27-' || lpad(numbered.rn::text, 7, '0')
 from numbered
 where r.id = numbered.id;
 
@@ -141,7 +153,7 @@ begin
       from public.registrations
       where registration_code ~ '^MY27-[0-9]+$';
     perform setval('public.registration_code_seq', next_num, true);
-    new.registration_code := 'MY27-' || lpad(next_num::text, 6, '0');
+    new.registration_code := 'MY27-' || lpad(next_num::text, 7, '0');
   end if;
   return new;
 end;
@@ -195,8 +207,7 @@ begin
     count(*) filter (
       where payment_status = 'pending'
         and upi_paid = false
-        and reservation_expires_at is not null
-        and reservation_expires_at > now()
+        and (reservation_expires_at is null or reservation_expires_at > now())
     )
   into confirmed_cnt, reserved_cnt
   from public.registrations;
