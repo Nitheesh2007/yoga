@@ -1,9 +1,12 @@
+import QRCode from 'qrcode';
+
 export type RegPass = {
   registration_code: string;
   name: string;
   dob: string | null;
   gender: string;
   phone: string;
+  institution_type?: string;
   institution: string;
   course: string;
   district: string;
@@ -11,6 +14,7 @@ export type RegPass = {
   t_shirt_size: string;
   payment_ref: string;
   upi_paid: boolean;
+  payment_status?: 'pending' | 'confirmed' | 'failed' | string;
   t_shirt_distributed?: boolean;
   certificate_issued?: boolean;
   created_at?: string;
@@ -25,6 +29,22 @@ export type PassEventMeta = {
   district: string;
   logoUrl: string;
 };
+
+export function getVerificationUrl(registrationCode: string): string {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://mass-yoga-event.vercel.app';
+  return `${origin}/?verify=${encodeURIComponent(registrationCode)}`;
+}
+
+export async function generateQrDataUrl(text: string): Promise<string> {
+  return QRCode.toDataURL(text, {
+    width: 240,
+    margin: 1,
+    color: { dark: '#144a24', light: '#ffffff' },
+  });
+}
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -53,11 +73,7 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function truncateText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number
-): string {
+function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   const clean = String(text || '—');
   if (ctx.measureText(clean).width <= maxWidth) return clean;
   let out = clean;
@@ -68,38 +84,26 @@ function truncateText(
 }
 
 export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
-  const width = 1040;
-  const height = 640;
+  const width = 1080;
+  const height = 700;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // Card background
-  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
-  bgGrad.addColorStop(0, '#0c0f0c');
-  bgGrad.addColorStop(1, '#141812');
-  ctx.fillStyle = bgGrad;
+  // Cream/Ivory & Deep Forest Green official pass palette
+  ctx.fillStyle = '#fcfaf3';
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle top glow
-  const glow = ctx.createRadialGradient(width * 0.5, 0, 20, width * 0.5, 0, 540);
-  glow.addColorStop(0, 'rgba(216, 185, 115, 0.22)');
-  glow.addColorStop(1, 'rgba(216, 185, 115, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, width, height);
+  // Header band in Deep Forest Green
+  ctx.fillStyle = '#144a24';
+  ctx.fillRect(24, 24, width - 48, 146);
 
   // Outer gold border
-  ctx.strokeStyle = '#d8b973';
+  ctx.strokeStyle = '#b8892b';
   ctx.lineWidth = 3;
-  drawRoundedRect(ctx, 20, 20, width - 40, height - 40, 22);
-  ctx.stroke();
-
-  // Inner subtle border
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  ctx.lineWidth = 1;
-  drawRoundedRect(ctx, 32, 32, width - 64, height - 64, 16);
+  drawRoundedRect(ctx, 24, 24, width - 48, height - 48, 18);
   ctx.stroke();
 
   // Logo circle
@@ -107,82 +111,98 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   if (logoImg) {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(96, 98, 40, 0, Math.PI * 2);
+    ctx.arc(98, 97, 42, 0, Math.PI * 2);
     ctx.closePath();
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.clip();
-    ctx.drawImage(logoImg, 56, 58, 80, 80);
+    ctx.drawImage(logoImg, 56, 55, 84, 84);
     ctx.restore();
 
     ctx.strokeStyle = '#d8b973';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(96, 98, 40, 0, Math.PI * 2);
+    ctx.arc(98, 97, 42, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   // Header text
-  ctx.fillStyle = '#d8b973';
+  ctx.fillStyle = '#e5ca87';
   ctx.font = '700 13px sans-serif';
-  ctx.fillText(meta.organiser.toUpperCase(), 156, 76);
-
-  ctx.fillStyle = '#f5f3ec';
-  ctx.font = '800 28px sans-serif';
-  ctx.fillText(truncateText(ctx, meta.title, 520), 156, 110);
-
-  ctx.fillStyle = '#a8a499';
-  ctx.font = '500 14px sans-serif';
-  ctx.fillText(`${meta.date}  •  ${meta.time} (Reporting 6:15 AM)`, 156, 134);
-
-  // Registration ID pill on top-right
-  drawRoundedRect(ctx, width - 290, 58, 234, 78, 14);
-  ctx.fillStyle = 'rgba(216, 185, 115, 0.14)';
-  ctx.fill();
-  ctx.strokeStyle = '#d8b973';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.fillStyle = '#d8b973';
-  ctx.font = '700 11px sans-serif';
-  ctx.fillText('REGISTRATION PASS ID', width - 268, 84);
+  ctx.fillText(meta.organiser.toUpperCase(), 160, 74);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 26px sans-serif';
-  ctx.fillText(pass.registration_code || 'MY27-PENDING', width - 268, 118);
+  ctx.fillText(truncateText(ctx, meta.title, 560), 160, 108);
 
-  // Divider line
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  ctx.setLineDash([7, 6]);
-  ctx.beginPath();
-  ctx.moveTo(56, 168);
-  ctx.lineTo(width - 56, 168);
+  ctx.fillStyle = '#dce8de';
+  ctx.font = '500 14px sans-serif';
+  ctx.fillText(`${meta.date}  •  ${meta.time}`, 160, 136);
+
+  // Registration ID badge on top-right
+  drawRoundedRect(ctx, width - 294, 54, 244, 86, 12);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.fill();
+  ctx.strokeStyle = '#e5ca87';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
-  ctx.setLineDash([]);
 
-  // Participant name & payment badge
-  ctx.fillStyle = '#a8a499';
-  ctx.font = '700 12px sans-serif';
-  ctx.fillText('PARTICIPANT NAME', 58, 206);
+  ctx.fillStyle = '#e5ca87';
+  ctx.font = '700 11px sans-serif';
+  ctx.fillText('OFFICIAL PASS ID', width - 274, 80);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 32px sans-serif';
-  ctx.fillText(truncateText(ctx, pass.name, 620), 58, 244);
+  ctx.font = '800 26px sans-serif';
+  ctx.fillText(pass.registration_code || 'MY27-PENDING', width - 274, 118);
 
-  // Payment status badge
-  const statusLabel = pass.upi_paid ? 'PAYMENT VERIFIED' : 'PAYMENT PENDING VERIFICATION';
-  drawRoundedRect(ctx, width - 310, 202, 254, 38, 19);
-  ctx.fillStyle = pass.upi_paid ? 'rgba(87, 184, 116, 0.2)' : 'rgba(216, 185, 115, 0.18)';
+  // Participant name & status
+  ctx.fillStyle = '#5c665d';
+  ctx.font = '700 12px sans-serif';
+  ctx.fillText('PARTICIPANT FULL NAME', 58, 212);
+
+  ctx.fillStyle = '#142016';
+  ctx.font = '800 30px sans-serif';
+  ctx.fillText(truncateText(ctx, pass.name, 540), 58, 248);
+
+  const isConfirmed = pass.payment_status === 'confirmed' || pass.upi_paid;
+  const isFailed = pass.payment_status === 'failed';
+  const statusLabel = isConfirmed
+    ? 'PAYMENT CONFIRMED'
+    : isFailed
+      ? 'PAYMENT FAILED'
+      : 'PENDING VERIFICATION';
+
+  drawRoundedRect(ctx, 58, 266, 232, 32, 16);
+  ctx.fillStyle = isConfirmed ? '#e3f4e8' : isFailed ? '#fdecec' : '#f9f1dc';
   ctx.fill();
-  ctx.strokeStyle = pass.upi_paid ? '#57b874' : '#d8b973';
+  ctx.strokeStyle = isConfirmed ? '#1b662e' : isFailed ? '#b92b2b' : '#b8892b';
   ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  ctx.fillStyle = pass.upi_paid ? '#94e5ae' : '#ebd08c';
-  ctx.font = '700 12px sans-serif';
-  ctx.fillText(statusLabel, width - 292, 226);
+  ctx.fillStyle = isConfirmed ? '#145826' : isFailed ? '#9b1c1c' : '#805b10';
+  ctx.font = '700 11.5px sans-serif';
+  ctx.fillText(statusLabel, 76, 286);
 
-  // Details grid
+  // Verification QR code on right side
+  const verifyUrl = getVerificationUrl(pass.registration_code);
+  const qrDataUrl = await generateQrDataUrl(verifyUrl);
+  const qrImg = await loadImage(qrDataUrl);
+
+  drawRoundedRect(ctx, width - 238, 198, 184, 216, 14);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = '#d7d1c1';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  if (qrImg) {
+    ctx.drawImage(qrImg, width - 222, 214, 152, 152);
+  }
+  ctx.fillStyle = '#144a24';
+  ctx.font = '700 11px sans-serif';
+  ctx.fillText('SCAN TO VERIFY PASS', width - 208, 394);
+
+  // Details grid (left 3 columns beside QR)
   const fields: Array<[string, string]> = [
     ['SCHOOL / COLLEGE', pass.institution],
     ['CLASS / DEPARTMENT', pass.course],
@@ -190,55 +210,51 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
     ['MOBILE NUMBER', pass.phone],
     ['DATE OF BIRTH', pass.dob || '—'],
     ['DISTRICT', pass.district || '—'],
-    ['PARENT / GUARDIAN', pass.guardian || '—'],
-    ['UPI REF / UTR', pass.payment_ref || '—'],
+    ['GUARDIAN', pass.guardian || '—'],
+    ['PAYMENT REF / UTR', pass.payment_ref || '—'],
   ];
 
-  const colWidth = 225;
+  const colWidth = 248;
   fields.forEach(([label, value], idx) => {
-    const col = idx % 4;
-    const row = Math.floor(idx / 4);
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
     const x = 58 + col * colWidth;
-    const y = 294 + row * 84;
+    const y = 324 + row * 74;
 
-    drawRoundedRect(ctx, x, y, colWidth - 14, 68, 10);
-    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    drawRoundedRect(ctx, x, y, colWidth - 14, 62, 10);
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.strokeStyle = '#e3decb';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.fillStyle = '#9b988e';
-    ctx.font = '700 10.5px sans-serif';
-    ctx.fillText(label, x + 14, y + 23);
+    ctx.fillStyle = '#677067';
+    ctx.font = '700 10px sans-serif';
+    ctx.fillText(label, x + 12, y + 21);
 
-    ctx.fillStyle = '#f5f3ec';
-    ctx.font = '700 15px sans-serif';
-    ctx.fillText(truncateText(ctx, value, colWidth - 40), x + 14, y + 49);
+    ctx.fillStyle = '#142016';
+    ctx.font = '700 14px sans-serif';
+    ctx.fillText(truncateText(ctx, value, colWidth - 38), x + 12, y + 45);
   });
 
-  // Footer venue & note
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  // Inclusions strip & venue
+  ctx.strokeStyle = '#ded8c6';
   ctx.beginPath();
-  ctx.moveTo(56, 486);
-  ctx.lineTo(width - 56, 486);
+  ctx.moveTo(58, 562);
+  ctx.lineTo(width - 58, 562);
   ctx.stroke();
 
-  ctx.fillStyle = '#d8b973';
+  ctx.fillStyle = '#144a24';
   ctx.font = '700 12px sans-serif';
-  ctx.fillText('VENUE', 58, 518);
+  ctx.fillText('INCLUDES: Official Event T-Shirt  •  Yoga Mat  •  Participation Certificate  •  Food Provided', 58, 590);
 
-  ctx.fillStyle = '#f5f3ec';
-  ctx.font = '600 15px sans-serif';
-  ctx.fillText(truncateText(ctx, `${meta.venue}, ${meta.district}`, width - 120), 58, 544);
+  ctx.fillStyle = '#394239';
+  ctx.font = '600 13.5px sans-serif';
+  ctx.fillText(truncateText(ctx, `Venue: ${meta.venue}, ${meta.district}`, width - 120), 58, 618);
 
-  ctx.fillStyle = '#9b988e';
-  ctx.font = '500 12.5px sans-serif';
-  ctx.fillText(
-    'Present this pass (printed or digital) at check-in for T-shirt & Participation Certificate.',
-    58,
-    580
-  );
+  ctx.fillStyle = '#805b10';
+  ctx.font = '600 12.5px sans-serif';
+  ctx.fillText('Thank you for registering for the Grand Mass Yoga Event 2027. We look forward to welcoming you!', 58, 646);
 
   const link = document.createElement('a');
   link.download = `${pass.registration_code || 'mass-yoga-pass'}.png`;

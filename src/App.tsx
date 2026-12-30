@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { supabase, configured } from './supabase';
+import type { Session } from '@supabase/supabase-js';
 import {
-  Activity,
-  ArrowUp,
-  ArrowUpRight,
+  Award,
   Calendar,
-  Check,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -13,39 +10,35 @@ import {
   Download,
   Edit3,
   Eye,
-  EyeOff,
-  Handshake,
-  HeartPulse,
+  FileSpreadsheet,
+  FileText,
+  Info,
+  Lock,
   LogOut,
-  Mail,
   MapPin,
   Menu,
   Moon,
-  Pause,
   Phone,
-  Play,
   Printer,
-  Save,
+  QrCode,
   Search,
-  Settings,
+  Share2,
   ShieldCheck,
-  Shirt,
   Sparkles,
   Sun,
-  Ticket,
   Trash2,
-  Upload,
   Users,
-  Wind,
   X,
+  ZoomIn,
 } from 'lucide-react';
+import { configured, supabase } from './supabase';
 import {
   CLASS_OPTIONS,
   COLLEGE_DEPARTMENTS,
   DISTRICT_OPTIONS,
+  GALLERY_MEDIA,
   TSHIRT_SIZES,
 } from './eventContent';
-import { downloadPassPng, type PassEventMeta, type RegPass } from './passGenerator';
 import {
   CLASS_LABELS_TA,
   COPY,
@@ -55,11 +48,18 @@ import {
   GENDER_LABELS,
   type Lang,
 } from './translations';
+import {
+  downloadPassPng,
+  generateQrDataUrl,
+  getVerificationUrl,
+  type RegPass,
+} from './passGenerator';
+import { downloadCertificatePng } from './certificateGenerator';
 
-type ThemeMode = 'dark' | 'light';
-type BreathPhase = 'inhale' | 'hold' | 'exhale';
+type Theme = 'light' | 'dark';
 
-type Site = {
+type SiteSettings = {
+  id?: number;
   logo_url: string;
   title: string;
   tagline: string;
@@ -68,10 +68,10 @@ type Site = {
   time: string;
   venue: string;
   district: string;
-  fee: string;
-  target: string;
-  about: string;
+  fee: number;
+  target: number;
   inclusions: string;
+  about: string;
   eligibility: string;
   contact_email: string;
   contact_phone: string;
@@ -81,1060 +81,1091 @@ type Site = {
   lead_coordinator_contact: string;
   upi_id: string;
   qr_url: string;
-  registration_open: string;
-  tshirt_deadline: string;
+  registration_open: boolean;
 };
 
 type Sponsor = {
-  id?: string;
+  id: string;
   name: string;
-  category: string;
-  amount: number;
-  contact_name: string;
-  phone: string;
-  email: string;
-  status: string;
-  notes: string;
-  logo_url: string;
-  show_on_site: boolean;
+  category?: string | null;
+  contact_name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  status?: string | null;
+  notes?: string | null;
+  logo_url: string | null;
+  visible: boolean;
+  created_at?: string;
 };
 
-const FIXED_FEE = '450';
-const FIXED_FEE_NUM = 450;
+type AdminRegistration = RegPass & {
+  id: string;
+  email?: string | null;
+  emergency_contact?: string | null;
+  parent_consent?: boolean;
+};
 
-const defaults: Site = {
+type RegistrationStats = {
+  confirmed_count: number;
+  reserved_count: number;
+  max_capacity: number;
+  available_slots: number;
+};
+
+type VerifyResult = {
+  valid: boolean;
+  registration_code?: string;
+  name?: string;
+  institution_type?: string;
+  institution?: string;
+  course?: string;
+  district?: string;
+  t_shirt_size?: string;
+  upi_paid?: boolean;
+  payment_status?: string;
+  created_at?: string;
+};
+
+type RegFormState = {
+  name: string;
+  dob: string;
+  gender: string;
+  phone: string;
+  email: string;
+  institution_type: 'School' | 'College';
+  institution: string;
+  course: string;
+  district: string;
+  t_shirt_size: string;
+  emergency_contact: string;
+  guardian: string;
+  payment_ref: string;
+  parent_consent: boolean;
+};
+
+const DEFAULT_SITE: SiteSettings = {
   logo_url: '/logo.jpg',
-  title: 'MASS YOGA EVENT 2027',
-  tagline: 'A collective celebration of yoga, discipline and wellbeing.',
+  title: 'GRAND MASS YOGA EVENT – ERODE',
+  tagline: 'Together for a healthier, happier and stronger tomorrow.',
   organiser: 'Namma Uzhavargal Foundation',
   date: 'Sunday, 7 February 2027',
   time: '7:00 AM – 9:30 AM',
-  venue: 'Thamarai Matric Hr. Secondary School, Thamaraipalayam',
+  venue: 'Thamarai Matric Hr. Sec. School, Thamaraipalayam, Erode',
   district: 'Erode District, Tamil Nadu',
-  fee: FIXED_FEE,
-  target: '1000',
+  fee: 450,
+  target: 1000,
+  inclusions:
+    'Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided',
   about:
-    'Join school students (Classes 4 to 12) and college students for a meaningful morning dedicated to yoga, health and positive habits.',
-  inclusions: 'Event T-shirt • Refreshments • Participation Certificate',
+    'Join 1,000 school and college students for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.',
   eligibility:
-    'Open to school students (Classes 4 to 12) and college students. Parent/guardian consent is required for school minors.',
-  contact_email: '',
-  contact_phone: '',
-  founder_name: '',
-  founder_contact: '',
-  lead_coordinator_name: '',
-  lead_coordinator_contact: '',
+    'Open to School (Classes 4–12) and College Students. Parent/guardian consent is required where applicable.',
+  contact_email: 'contact@nammauzhavargalfoundation.org',
+  contact_phone: '+91 98427 00000',
+  founder_name: 'Founder – Namma Uzhavargal Foundation',
+  founder_contact: '+91 98427 00000',
+  lead_coordinator_name: 'Lead Coordinator – Grand Mass Yoga Event 2027',
+  lead_coordinator_contact: '+91 98427 00001',
   upi_id: 'nitheeshyuvaraj0@okhdfcbank',
   qr_url: '/upi-qr.png',
-  registration_open: 'true',
-  tshirt_deadline: '2027-01-20',
+  registration_open: true,
 };
 
-const blankSponsor: Sponsor = {
-  name: '',
-  category: 'Supporting Sponsor',
-  amount: 0,
-  contact_name: '',
-  phone: '',
-  email: '',
-  status: 'Prospective',
-  notes: '',
-  logo_url: '',
-  show_on_site: false,
-};
-
-const LOGO_MARKER = '\n__LOGO__:';
-
-function normalizeSponsorRow(row: any): Sponsor {
-  const rawNotes = String(row?.notes || '');
-  const markerIdx = rawNotes.indexOf(LOGO_MARKER);
-  const cleanNotes = markerIdx >= 0 ? rawNotes.slice(0, markerIdx) : rawNotes;
-  const embeddedLogo =
-    markerIdx >= 0 ? rawNotes.slice(markerIdx + LOGO_MARKER.length).trim() : '';
-  const logoUrl = String(row?.logo_url || embeddedLogo || '');
-  const showOnSite =
-    typeof row?.show_on_site === 'boolean' ? row.show_on_site : row?.status === 'Confirmed';
-  return {
-    ...blankSponsor,
-    ...row,
-    notes: cleanNotes,
-    logo_url: logoUrl,
-    show_on_site: showOnSite,
-  };
+function getInitialTheme(): Theme {
+  try {
+    const saved = localStorage.getItem('yoga_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'light';
 }
-
-function isMissingSponsorColError(err: any) {
-  const msg = String(err?.message || '').toLowerCase();
-  return msg.includes('schema cache') || msg.includes('logo_url') || msg.includes('show_on_site');
-}
-
-const money = (n: number) =>
-  new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(n || 0);
-
-const EVENT_TARGET_MS = new Date('2027-02-07T07:00:00+05:30').getTime();
-
-function getCountdownParts() {
-  const diff = Math.max(0, EVENT_TARGET_MS - Date.now());
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  const minutes = Math.floor((diff / (1000 * 60)) % 60);
-  const seconds = Math.floor((diff / 1000) % 60);
-  return { days, hours, minutes, seconds };
-}
-
-const LEGACY_EN_TEXT: Partial<Record<keyof typeof DEFAULT_SITE_TA, string[]>> = {
-  about: [
-    'Join students from Classes 4 to 12 for a meaningful morning dedicated to yoga, health and positive habits.',
-  ],
-  eligibility: [
-    'Open exclusively to students studying in Classes 4 to 12. Parent/guardian consent is required.',
-  ],
-};
 
 function getInitialLang(): Lang {
   try {
     const saved = localStorage.getItem('yoga_lang');
-    if (saved === 'ta' || saved === 'en') return saved;
+    if (saved === 'en' || saved === 'ta') return saved;
   } catch {
-    // Ignore storage access errors
+    // ignore storage errors
   }
   return 'en';
 }
 
-function getInitialTheme(): ThemeMode {
-  try {
-    const saved = localStorage.getItem('yoga_theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    // Ignore storage access errors
-  }
-  return 'dark';
+function normalizeStatus(row: {
+  payment_status?: string | null;
+  upi_paid?: boolean | null;
+}): 'confirmed' | 'pending' | 'failed' {
+  if (row.payment_status === 'confirmed' || row.upi_paid) return 'confirmed';
+  if (row.payment_status === 'failed') return 'failed';
+  return 'pending';
 }
 
-function App() {
-  const [lang, setLang] = useState<Lang>(getInitialLang);
-  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
-  const [showAdmin, setShowAdmin] = useState(
-    () => window.location.hash === '#admin' || window.location.search.includes('admin')
-  );
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [scrollPct, setScrollPct] = useState(0);
-  const [showBackTop, setShowBackTop] = useState(false);
-  const [countdown, setCountdown] = useState(getCountdownParts);
-  const [breathRunning, setBreathRunning] = useState(true);
-  const [breathPhase, setBreathPhase] = useState<BreathPhase>('inhale');
+function createPaymentSessionRef(): string {
+  const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+  const ts = Date.now().toString().slice(-4);
+  return `MYREF-${ts}${rand}`;
+}
 
-  const [site, setSite] = useState<Site>(defaults);
+export default function App() {
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [lang, setLang] = useState<Lang>(getInitialLang);
+  const [view, setView] = useState<'public' | 'admin'>('public');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [site, setSite] = useState<SiteSettings>(DEFAULT_SITE);
+  const [stats, setStats] = useState<RegistrationStats>({
+    confirmed_count: 0,
+    reserved_count: 0,
+    max_capacity: 1000,
+    available_slots: 1000,
+  });
   const [sponsors, setSponsors] = useState<Sponsor[]>([]);
-  const [regs, setRegs] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [session, setSession] = useState<any>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [tab, setTab] = useState('overview');
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPass, setLoginPass] = useState('');
-  const [notice, setNotice] = useState('');
-  const [sponsor, setSponsor] = useState<Sponsor>(blankSponsor);
-  const [logoSource, setLogoSource] = useState<'upload' | 'link'>('upload');
-  const [editing, setEditing] = useState<string | null>(null);
-  const [confirmDeleteSponsorId, setConfirmDeleteSponsorId] = useState<string | null>(null);
-  const [successCode, setSuccessCode] = useState('');
-  const [latestPass, setLatestPass] = useState<RegPass | null>(null);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [lightbox, setLightbox] = useState<{
+    src: string;
+    title: string;
+    caption: string;
+  } | null>(null);
+  const [toast, setToast] = useState<string>('');
+
+  // Registration Form State
+  const [clientPayRef] = useState<string>(createPaymentSessionRef);
+  const [regForm, setRegForm] = useState<RegFormState>({
+    name: '',
+    dob: '',
+    gender: 'Male',
+    phone: '',
+    email: '',
+    institution_type: 'School',
+    institution: '',
+    course: CLASS_OPTIONS[0],
+    district: DISTRICT_OPTIONS[0],
+    t_shirt_size: 'M',
+    emergency_contact: '',
+    guardian: '',
+    payment_ref: '',
+    parent_consent: false,
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [regError, setRegError] = useState('');
+  const [submittedPass, setSubmittedPass] = useState<RegPass | null>(null);
+  const [submittedQr, setSubmittedQr] = useState<string>('');
+
+  // Pass Lookup State
   const [lookupPhone, setLookupPhone] = useState('');
   const [lookupDob, setLookupDob] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
-  const [lookupSubmitted, setLookupSubmitted] = useState(false);
-  const [foundPasses, setFoundPasses] = useState<RegPass[]>([]);
-  const [printPasses, setPrintPasses] = useState<RegPass[] | null>(null);
-  const [editingReg, setEditingReg] = useState<any | null>(null);
-  const [confirmDeleteRegId, setConfirmDeleteRegId] = useState<string | null>(null);
-  const [regSearch, setRegSearch] = useState('');
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [copiedKey, setCopiedKey] = useState<'upi' | 'code' | null>(null);
-  const [lightbox, setLightbox] = useState<{ src: string; title: string; subtitle?: string } | null>(
-    null
-  );
-  const [form, setForm] = useState({
-    name: '',
-    dob: '',
-    gender: '',
-    phone: '',
-    email: '',
-    institution_type: 'School' as 'School' | 'College',
-    institution: '',
-    course: '',
-    custom_department: '',
-    district: 'Erode',
-    custom_district: '',
-    guardian: '',
-    emergency: '',
-    payment_ref: '',
-    t_shirt_size: '',
-    consent: false,
-  });
+  const [lookupPasses, setLookupPasses] = useState<RegPass[]>([]);
+  const [lookupQrs, setLookupQrs] = useState<Record<string, string>>({});
 
-  const ready = configured;
+  // Verification Lookup State
+  const [verifyCodeInput, setVerifyCodeInput] = useState('');
+  const [verifyLoading, setVerifyLoading] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
+  const [verifyChecked, setVerifyChecked] = useState(false);
+
+  // Admin State
+  const [session, setSession] = useState<Session | null>(null);
+  const [isAdminUser, setIsAdminUser] = useState<boolean>(true);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [adminTab, setAdminTab] = useState<'registrations' | 'sponsors' | 'content'>(
+    'registrations',
+  );
+  const [adminRegs, setAdminRegs] = useState<AdminRegistration[]>([]);
+  const [adminSponsors, setAdminSponsors] = useState<Sponsor[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [instFilter, setInstFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'confirmed' | 'pending' | 'failed'>(
+    'ALL',
+  );
+  const [adminVerifyInput, setAdminVerifyInput] = useState('');
+  const [adminVerifyResult, setAdminVerifyResult] = useState<VerifyResult | null>(null);
+  const [detailModalReg, setDetailModalReg] = useState<AdminRegistration | null>(null);
+  const [editModalReg, setEditModalReg] = useState<AdminRegistration | null>(null);
+  const [sponsorForm, setSponsorForm] = useState({ name: '', category: '', logo_url: '' });
+  const [siteDraft, setSiteDraft] = useState<SiteSettings>(DEFAULT_SITE);
+
+  const t = COPY[lang];
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(''), 3200);
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#080908' : '#ffffff');
     try {
       localStorage.setItem('yoga_theme', theme);
     } catch {
-      // Ignore storage access errors
+      // ignore
     }
   }, [theme]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('lang', lang);
-    document.title =
-      lang === 'ta'
-        ? 'மாபெரும் யோகா நிகழ்வு 2027 | நம்ம உழவர்கள் அறக்கட்டளை'
-        : 'Mass Yoga Event 2027 | Namma Uzhavargal Foundation';
+    document.documentElement.lang = lang === 'ta' ? 'ta' : 'en';
     try {
       localStorage.setItem('yoga_lang', lang);
     } catch {
-      // Ignore storage access errors
+      // ignore
     }
   }, [lang]);
 
-  useEffect(() => {
-    const id = setInterval(() => setCountdown(getCountdownParts()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    if (!lightbox) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightbox(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [lightbox]);
-
-  useEffect(() => {
-    if (!breathRunning) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const cycle = () => {
-      setBreathPhase('inhale');
-      timer = setTimeout(() => {
-        setBreathPhase('hold');
-        timer = setTimeout(() => {
-          setBreathPhase('exhale');
-          timer = setTimeout(cycle, 4000);
-        }, 2000);
-      }, 4000);
-    };
-    cycle();
-    return () => clearTimeout(timer);
-  }, [breathRunning]);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const doc = document.documentElement;
-      const max = doc.scrollHeight - window.innerHeight;
-      setScrollPct(max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0);
-      setShowBackTop(window.scrollY > 480);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  useEffect(() => {
-    const onAfterPrint = () => setPrintPasses(null);
-    window.addEventListener('afterprint', onAfterPrint);
-    return () => window.removeEventListener('afterprint', onAfterPrint);
-  }, []);
-
-  useEffect(() => {
-    const onHash = () => {
-      if (window.location.hash === '#admin') setShowAdmin(true);
-    };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
-  useEffect(() => {
-    if (loading || showAdmin) return;
-    const nodes = Array.from(document.querySelectorAll('.reveal'));
-    if (!('IntersectionObserver' in window)) {
-      nodes.forEach((n) => n.classList.add('in'));
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('in');
-            io.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
-    );
-    nodes.forEach((n) => io.observe(n));
-    return () => io.disconnect();
-  }, [loading, showAdmin]);
-
-  async function load() {
-    if (!ready) {
-      setLoading(false);
-      return;
-    }
-    const [{ data: settings }, { data: sp }, { data: rr }, { data: user }] = await Promise.all([
-      supabase.from('site_settings').select('data').eq('id', 1).maybeSingle(),
-      supabase.from('sponsors').select('*').order('created_at', { ascending: false }),
-      supabase.from('registrations').select('*').order('created_at', { ascending: false }),
-      supabase.auth.getUser(),
-    ]);
-    if (settings?.data) setSite({ ...defaults, ...settings.data, fee: FIXED_FEE });
-    setSponsors((sp || []).map(normalizeSponsorRow));
-    setRegs(rr || []);
-    if (user.user) {
-      setSession(user.user);
-      const { data: p } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.user.id)
-        .maybeSingle();
-      setIsAdmin(p?.role === 'admin');
-    } else {
-      setSession(null);
-      setIsAdmin(false);
-    }
-    setLoading(false);
-  }
-
-  useEffect(() => {
-    load();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      setTimeout(load, 0);
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const confirmedSponsors = useMemo(
-    () => sponsors.filter((s) => s.status === 'Confirmed'),
-    [sponsors]
-  );
-
-  const visibleSponsors = useMemo(
-    () =>
-      sponsors.filter(
-        (s) => s.show_on_site === true || (s.show_on_site === undefined && s.status === 'Confirmed')
-      ),
-    [sponsors]
-  );
-
-  const confirmedSponsorValue = useMemo(
-    () => confirmedSponsors.reduce((a, s) => a + Number(s.amount || 0), 0),
-    [confirmedSponsors]
-  );
-
-  const verifiedPaymentsCount = useMemo(
-    () => regs.filter((r) => r.upi_paid).length,
-    [regs]
-  );
-
-  const filteredRegs = useMemo(() => {
-    const q = regSearch.trim().toLowerCase();
-    if (!q) return regs;
-    return regs.filter((r) =>
-      [r.registration_code, r.name, r.institution, r.course, r.phone, r.payment_ref, r.district]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q))
-    );
-  }, [regs, regSearch]);
-
-  const t = COPY[lang];
-
-  function siteText(key: keyof typeof DEFAULT_SITE_TA): string {
-    const val = String(site[key] || '').trim();
-    if (lang === 'en') return val;
-    if (
-      !val ||
-      val === defaults[key] ||
-      LEGACY_EN_TEXT[key]?.includes(val) ||
-      !/[\u0B80-\u0BFF]/.test(val)
-    ) {
-      return DEFAULT_SITE_TA[key];
-    }
-    return val;
-  }
-
-  function formatRegDateTime(iso?: string) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return String(iso);
-    return d.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-  }
-
-  const formattedDeadline = useMemo(() => {
-    const d = new Date(`${site.tshirt_deadline || '2027-01-20'}T00:00:00`);
-    return Number.isNaN(d.getTime())
-      ? site.tshirt_deadline
-      : d.toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-IN', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        });
-  }, [site.tshirt_deadline, lang]);
-
-  const logoSrc = site.logo_url || '/logo.jpg';
-  const upiId = site.upi_id || 'nitheeshyuvaraj0@okhdfcbank';
-  const registrationsOpen = site.registration_open === 'true';
-
-  async function copyText(value: string, key: 'upi' | 'code') {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
-    } catch {
-      // Clipboard API may be unavailable in restricted contexts
-    }
-  }
-
-  async function login(e: React.FormEvent) {
-    e.preventDefault();
-    setNotice('');
-    const { error } = await supabase.auth.signInWithPassword({
-      email: loginEmail,
-      password: loginPass,
-    });
-    if (error) setNotice(error.message);
-    else setNotice(t.admin.notices.signedIn);
-  }
-
-  async function saveSite() {
-    const payload = { ...site, fee: FIXED_FEE };
-    setSite(payload);
-    const { error } = await supabase
-      .from('site_settings')
-      .upsert({ id: 1, data: payload, updated_at: new Date().toISOString() });
-    setNotice(error ? error.message : t.admin.notices.siteUpdated);
-  }
-
-  function handleSponsorLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxSide = 280;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, w, h);
-          const dataUrl = canvas.toDataURL('image/png');
-          setSponsor((prev) => ({ ...prev, logo_url: dataUrl }));
-        }
+  // Effective localized site content
+  const effectiveSite = useMemo<SiteSettings>(() => {
+    if (lang === 'ta') {
+      return {
+        ...site,
+        title: DEFAULT_SITE_TA.title,
+        tagline: DEFAULT_SITE_TA.tagline,
+        organiser: DEFAULT_SITE_TA.organiser,
+        date: DEFAULT_SITE_TA.date,
+        time: DEFAULT_SITE_TA.time,
+        venue: DEFAULT_SITE_TA.venue,
+        district: DEFAULT_SITE_TA.district,
+        inclusions: DEFAULT_SITE_TA.inclusions,
+        about: DEFAULT_SITE_TA.about,
+        eligibility: DEFAULT_SITE_TA.eligibility,
       };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  }
+    }
+    return site;
+  }, [lang, site]);
 
-  async function saveSponsor() {
-    setNotice('');
-    if (!sponsor.name.trim()) {
-      setNotice('Please enter the company / sponsor name.');
-      return;
-    }
-    const cleanNotes = sponsor.notes.split(LOGO_MARKER)[0].trim();
-    const cleanLogo = sponsor.logo_url.trim();
-    const basePayload = {
-      name: sponsor.name.trim(),
-      category: sponsor.category.trim() || 'Supporting Sponsor',
-      amount: Number(sponsor.amount || 0),
-      contact_name: sponsor.contact_name.trim(),
-      phone: sponsor.phone.trim(),
-      email: sponsor.email.trim(),
-      status: editing ? sponsor.status.trim() || 'Prospective' : 'Prospective',
-      notes: cleanNotes,
-    };
-    const fullPayload = {
-      ...basePayload,
-      logo_url: cleanLogo,
-      show_on_site: editing ? Boolean(sponsor.show_on_site) : false,
-    };
-    let result = editing
-      ? await supabase.from('sponsors').update(fullPayload).eq('id', editing).select()
-      : await supabase.from('sponsors').insert(fullPayload).select();
+  const passMeta = useMemo(
+    () => ({
+      title: effectiveSite.title,
+      organiser: effectiveSite.organiser,
+      date: effectiveSite.date,
+      time: effectiveSite.time,
+      venue: effectiveSite.venue,
+      district: effectiveSite.district,
+      logoUrl: site.logo_url || '/logo.jpg',
+    }),
+    [effectiveSite, site.logo_url],
+  );
 
-    if (result.error && isMissingSponsorColError(result.error)) {
-      const legacyPayload = {
-        ...basePayload,
-        notes: cleanLogo ? `${cleanNotes}${LOGO_MARKER}${cleanLogo}` : cleanNotes,
-      };
-      result = editing
-        ? await supabase.from('sponsors').update(legacyPayload).eq('id', editing).select()
-        : await supabase.from('sponsors').insert(legacyPayload).select();
+  const loadStats = async () => {
+    if (!configured) return;
+    const { data, error } = await supabase.rpc('get_registration_stats');
+    if (!error && data) {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row) {
+        setStats({
+          confirmed_count: Number(row.confirmed_count ?? 0),
+          reserved_count: Number(row.reserved_count ?? 0),
+          max_capacity: Number(row.max_capacity ?? 1000),
+          available_slots: Number(row.available_slots ?? 1000),
+        });
+      }
     }
-
-    if (result.error) {
-      setNotice(result.error.message);
-      return;
-    }
-    if (!result.data || result.data.length === 0) {
-      setNotice('Sponsor save failed: admin permission required.');
-      return;
-    }
-    setSponsor(blankSponsor);
-    setEditing(null);
-    await load();
-    setNotice(editing ? t.admin.notices.sponsorUpdated : t.admin.notices.sponsorSaved);
-  }
-
-  async function toggleSponsorView(s: Sponsor) {
-    if (!s.id) return;
-    setNotice('');
-    const nextShow = !s.show_on_site;
-    const nextStatus = nextShow ? 'Confirmed' : 'Prospective';
-    let { data, error } = await supabase
-      .from('sponsors')
-      .update({
-        show_on_site: nextShow,
-        status: nextStatus,
-      })
-      .eq('id', s.id)
-      .select();
-
-    if (error && isMissingSponsorColError(error)) {
-      const fallback = await supabase
-        .from('sponsors')
-        .update({ status: nextStatus })
-        .eq('id', s.id)
-        .select();
-      data = fallback.data;
-      error = fallback.error;
-    }
-
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    if (!data || data.length === 0) {
-      setNotice('Update failed: admin permission required or sponsor not found.');
-      return;
-    }
-    await load();
-    setNotice(
-      nextShow
-        ? `"${s.name}" is now displayed on the public site.`
-        : `"${s.name}" is now hidden from the public site.`
-    );
-  }
-
-  async function removeSponsor(id: string) {
-    setNotice('');
-    const { data, error } = await supabase.from('sponsors').delete().eq('id', id).select();
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    if (!data || data.length === 0) {
-      setNotice('Delete failed: admin permission required or sponsor not found.');
-      return;
-    }
-    setConfirmDeleteSponsorId(null);
-    if (editing === id) {
-      setSponsor(blankSponsor);
-      setEditing(null);
-    }
-    setNotice(t.admin.notices.sponsorDeleted);
-    await load();
-  }
-
-  async function saveRegistration() {
-    if (!editingReg) return;
-    setNotice('');
-    const {
-      id,
-      registration_code,
-      created_at,
-      name,
-      dob,
-      gender,
-      phone,
-      email,
-      institution,
-      course,
-      district,
-      guardian,
-      emergency,
-      payment_ref,
-      t_shirt_size,
-      parent_consent,
-      upi_paid,
-      t_shirt_distributed,
-      certificate_issued,
-    } = editingReg;
-    const updatePayload = {
-      name: String(name || '').trim(),
-      dob: dob ? String(dob) : null,
-      gender: String(gender || ''),
-      phone: String(phone || '').trim(),
-      email: String(email || '').trim(),
-      institution: String(institution || '').trim(),
-      course: String(course || '').trim(),
-      district: String(district || '').trim(),
-      guardian: String(guardian || '').trim(),
-      emergency: String(emergency || '').trim(),
-      payment_ref: String(payment_ref || '').trim(),
-      t_shirt_size: String(t_shirt_size || ''),
-      parent_consent: Boolean(parent_consent),
-      upi_paid: Boolean(upi_paid),
-      t_shirt_distributed: Boolean(t_shirt_distributed),
-      certificate_issued: Boolean(certificate_issued),
-    };
-    const { data, error } = await supabase
-      .from('registrations')
-      .update(updatePayload)
-      .eq('id', id)
-      .select();
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    if (!data || data.length === 0) {
-      setNotice('Update failed: admin permission required or registration record not found.');
-      return;
-    }
-    setNotice(`${registration_code || ''} ${t.admin.notices.regUpdated}`.trim());
-    setEditingReg(null);
-    await load();
-  }
-
-  async function deleteRegistration(r: any) {
-    setNotice('');
-    const { data, error } = await supabase
-      .from('registrations')
-      .delete()
-      .eq('id', r.id)
-      .select();
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    if (!data || data.length === 0) {
-      setNotice('Delete failed: admin permission required or registration already removed.');
-      return;
-    }
-    setConfirmDeleteRegId(null);
-    if (editingReg?.id === r.id) setEditingReg(null);
-    setNotice(`${r.registration_code || r.name} ${t.admin.notices.regDeleted}`.trim());
-    await load();
-  }
-
-  async function updateRegistrationFlag(
-    r: any,
-    field: 'upi_paid' | 't_shirt_distributed' | 'certificate_issued'
-  ) {
-    setNotice('');
-    const { data, error } = await supabase
-      .from('registrations')
-      .update({ [field]: !r[field] })
-      .eq('id', r.id)
-      .select();
-    const labels = {
-      upi_paid: t.admin.cols.payment,
-      t_shirt_distributed: t.admin.cols.tshirtIssued,
-      certificate_issued: t.admin.cols.cert,
-    };
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    if (!data || data.length === 0) {
-      setNotice('Update failed: admin permission required or registration not found.');
-      return;
-    }
-    setNotice(`${labels[field]} ${t.admin.notices.flagUpdated}`);
-    await load();
-  }
-
-  const passMeta: PassEventMeta = {
-    organiser: site.organiser || defaults.organiser,
-    title: site.title || defaults.title,
-    date: site.date || defaults.date,
-    time: site.time || defaults.time,
-    venue: site.venue || defaults.venue,
-    district: site.district || defaults.district,
-    logoUrl: logoSrc,
   };
 
-  function triggerPrint(passes: RegPass[]) {
-    setPrintPasses(passes);
-    setTimeout(() => window.print(), 80);
-  }
+  const loadPublicData = async () => {
+    if (!configured) return;
+    const [{ data: siteRow }, { data: sponsorRows }] = await Promise.all([
+      supabase.from('site_settings').select('*').eq('id', 1).maybeSingle(),
+      supabase
+        .from('sponsors')
+        .select('id,name,logo_url,visible,created_at')
+        .eq('visible', true)
+        .order('created_at', { ascending: false }),
+    ]);
 
-  async function downloadAllFoundPasses() {
-    for (const p of foundPasses) {
-      await downloadPassPng(p, passMeta);
-      await new Promise((r) => setTimeout(r, 260));
+    if (siteRow) {
+      const merged: SiteSettings = {
+        ...DEFAULT_SITE,
+        ...siteRow,
+        title:
+          siteRow.title && !String(siteRow.title).includes('MASS YOGA EVENT 2027')
+            ? siteRow.title
+            : DEFAULT_SITE.title,
+        tagline:
+          siteRow.tagline && String(siteRow.tagline).trim().length > 10
+            ? siteRow.tagline
+            : DEFAULT_SITE.tagline,
+        fee: 450,
+        target: 1000,
+      };
+      setSite(merged);
+      setSiteDraft(merged);
     }
-  }
 
-  async function findPasses(e: React.FormEvent) {
+    if (sponsorRows) {
+      setSponsors(sponsorRows as Sponsor[]);
+    }
+
+    await loadStats();
+  };
+
+  const loadAdminData = async (currentSession?: Session | null) => {
+    if (!configured) return;
+    const uid = currentSession?.user?.id || session?.user?.id;
+    if (uid) {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', uid)
+        .maybeSingle();
+      if (prof && prof.role !== 'admin') {
+        setIsAdminUser(false);
+        return;
+      }
+      setIsAdminUser(true);
+    }
+
+    const [{ data: regs }, { data: spList }] = await Promise.all([
+      supabase
+        .from('registrations')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      supabase.from('sponsors').select('*').order('created_at', { ascending: false }),
+    ]);
+    if (regs) setAdminRegs(regs as AdminRegistration[]);
+    if (spList) setAdminSponsors(spList as Sponsor[]);
+    await loadStats();
+  };
+
+  const runVerificationLookup = async (codeRaw: string) => {
+    const clean = codeRaw.trim().toUpperCase();
+    if (!clean) return;
+    setVerifyLoading(true);
+    setVerifyChecked(true);
+    if (!configured) {
+      setVerifyResult({ valid: false });
+      setVerifyLoading(false);
+      return;
+    }
+    const { data, error } = await supabase.rpc('verify_registration_code', {
+      p_code: clean,
+    });
+    if (error || !data) {
+      setVerifyResult({ valid: false });
+    } else {
+      setVerifyResult(data as VerifyResult);
+    }
+    setVerifyLoading(false);
+  };
+
+  useEffect(() => {
+    loadPublicData();
+
+    const params = new URLSearchParams(window.location.search);
+    const vCode = params.get('verify');
+    if (vCode) {
+      setVerifyCodeInput(vCode.toUpperCase());
+      runVerificationLookup(vCode);
+      window.setTimeout(() => {
+        document.getElementById('verify')?.scrollIntoView({ behavior: 'smooth' });
+      }, 250);
+    }
+
+    if (!configured) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      if (data.session) loadAdminData(data.session);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (nextSession) loadAdminData(nextSession);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!submittedPass) {
+      setSubmittedQr('');
+      return;
+    }
+    generateQrDataUrl(getVerificationUrl(submittedPass.registration_code)).then(setSubmittedQr);
+  }, [submittedPass]);
+
+  useEffect(() => {
+    if (lookupPasses.length === 0) {
+      setLookupQrs({});
+      return;
+    }
+    Promise.all(
+      lookupPasses.map(async (p) => [
+        p.registration_code,
+        await generateQrDataUrl(getVerificationUrl(p.registration_code)),
+      ]),
+    ).then((entries) => {
+      setLookupQrs(Object.fromEntries(entries));
+    });
+  }, [lookupPasses]);
+
+  const isCapacityFull = stats.available_slots <= 0 || !site.registration_open;
+  const fillPercent = Math.min(
+    100,
+    Math.round((stats.confirmed_count / Math.max(1, stats.max_capacity)) * 100),
+  );
+
+  const courseOptions: readonly string[] =
+    regForm.institution_type === 'School' ? CLASS_OPTIONS : COLLEGE_DEPARTMENTS;
+
+  const handleInstitutionTypeChange = (nextType: 'School' | 'College') => {
+    setRegForm((prev) => ({
+      ...prev,
+      institution_type: nextType,
+      course: nextType === 'School' ? CLASS_OPTIONS[0] : COLLEGE_DEPARTMENTS[0],
+    }));
+  };
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRegError('');
+
+    if (isCapacityFull) {
+      setRegError(t.register.closedBanner);
+      return;
+    }
+    if (!configured) {
+      setRegError(t.register.notConfiguredErr);
+      return;
+    }
+
+    const phoneDigits = regForm.phone.replace(/\D/g, '');
+    const emergencyDigits = regForm.emergency_contact.replace(/\D/g, '');
+    const guardianVal = regForm.guardian.trim();
+    const utrClean = regForm.payment_ref.trim().toUpperCase();
+
+    if (regForm.name.trim().length < 2) {
+      setRegError('Please enter participant full name.');
+      return;
+    }
+    if (!regForm.dob) {
+      setRegError('Please enter date of birth.');
+      return;
+    }
+    if (phoneDigits.length !== 10) {
+      setRegError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (regForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regForm.email.trim())) {
+      setRegError('Please enter a valid email address.');
+      return;
+    }
+    if (regForm.institution.trim().length < 2) {
+      setRegError('Please enter school or college name.');
+      return;
+    }
+    if (emergencyDigits.length < 10) {
+      setRegError('Please enter a valid 10-digit emergency contact number.');
+      return;
+    }
+    if (regForm.institution_type === 'School' && guardianVal.length < 2) {
+      setRegError('Parent / Guardian name is required for school students.');
+      return;
+    }
+    if (!regForm.parent_consent) {
+      setRegError('Please confirm the consent and declaration checkbox.');
+      return;
+    }
+    if (!/^[A-Z0-9]{8,40}$/.test(utrClean)) {
+      setRegError('Please enter a valid 8–40 character UPI Transaction ID / UTR reference.');
+      return;
+    }
+
+    setSubmitting(true);
+    const { data, error } = await supabase.rpc('submit_registration', {
+      p_name: regForm.name.trim(),
+      p_dob: regForm.dob,
+      p_gender: regForm.gender,
+      p_phone: phoneDigits,
+      p_email: regForm.email.trim() || null,
+      p_institution: regForm.institution.trim(),
+      p_course: regForm.course,
+      p_district: regForm.district,
+      p_guardian: guardianVal || emergencyDigits,
+      p_emergency: emergencyDigits,
+      p_payment_ref: utrClean,
+      p_t_shirt_size: regForm.t_shirt_size,
+      p_parent_consent: regForm.parent_consent,
+      p_institution_type: regForm.institution_type,
+    });
+    setSubmitting(false);
+
+    if (error) {
+      setRegError(error.message);
+      return;
+    }
+
+    const regCode = String(data);
+    const newPass: RegPass = {
+      registration_code: regCode,
+      name: regForm.name.trim(),
+      dob: regForm.dob,
+      gender: regForm.gender,
+      phone: phoneDigits,
+      institution_type: regForm.institution_type,
+      institution: regForm.institution.trim(),
+      course: regForm.course,
+      district: regForm.district,
+      guardian: guardianVal || emergencyDigits,
+      t_shirt_size: regForm.t_shirt_size,
+      payment_ref: utrClean,
+      upi_paid: false,
+      payment_status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+    setSubmittedPass(newPass);
+    setRegForm({
+      name: '',
+      dob: '',
+      gender: 'Male',
+      phone: '',
+      email: '',
+      institution_type: 'School',
+      institution: '',
+      course: CLASS_OPTIONS[0],
+      district: DISTRICT_OPTIONS[0],
+      t_shirt_size: 'M',
+      emergency_contact: '',
+      guardian: '',
+      payment_ref: '',
+      parent_consent: false,
+    });
+    await loadStats();
+    showToast(`${t.register.successTitle}: ${regCode}`);
+  };
+
+  const handleLookupPass = async (e: React.FormEvent) => {
     e.preventDefault();
     setLookupError('');
-    setLookupSubmitted(false);
-    if (!ready) {
+    setLookupPasses([]);
+    if (!configured) {
       setLookupError(t.register.notConfiguredErr);
       return;
     }
-    const cleanPhone = lookupPhone.trim();
+    const cleanPhone = lookupPhone.replace(/\D/g, '');
     if (!cleanPhone && !lookupDob) {
       setLookupError(t.register.pass.needInput);
       return;
     }
     setLookupLoading(true);
     const { data, error } = await supabase.rpc('lookup_registration_passes', {
-      p_phone: cleanPhone,
+      p_phone: cleanPhone || null,
       p_dob: lookupDob || null,
     });
     setLookupLoading(false);
-    setLookupSubmitted(true);
     if (error) {
       setLookupError(error.message);
-      setFoundPasses([]);
       return;
     }
-    setFoundPasses(Array.isArray(data) ? (data as RegPass[]) : []);
-  }
-
-  async function register(e: React.FormEvent) {
-    e.preventDefault();
-    setNotice('');
-    setSuccessCode('');
-    setLatestPass(null);
-    if (!ready) {
-      setNotice(t.register.notConfiguredErr);
+    const rows = (data ?? []) as RegPass[];
+    if (rows.length === 0) {
+      setLookupError(t.register.pass.noMatches);
       return;
     }
-    const resolvedCourse =
-      form.institution_type === 'College' && form.course === 'Other'
-        ? form.custom_department.trim()
-        : form.course;
-    const resolvedDistrict =
-      form.district === 'Other' ? form.custom_district.trim() : form.district;
-    const { data, error } = await supabase.rpc('submit_registration', {
-      p_name: form.name,
-      p_dob: form.dob || null,
-      p_gender: form.gender,
-      p_phone: form.phone,
-      p_email: form.email,
-      p_institution: form.institution,
-      p_course: resolvedCourse,
-      p_district: resolvedDistrict,
-      p_guardian: form.guardian,
-      p_emergency: form.emergency,
-      p_payment_ref: form.payment_ref,
-      p_t_shirt_size: form.t_shirt_size,
-      p_parent_consent: form.consent,
-    });
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    const generatedCode = String(data || '');
-    setSuccessCode(generatedCode);
-    setLatestPass({
-      registration_code: generatedCode,
-      name: form.name.trim(),
-      dob: form.dob || null,
-      gender: form.gender,
-      phone: form.phone.trim(),
-      institution: form.institution.trim(),
-      course: resolvedCourse,
-      district: resolvedDistrict,
-      guardian: form.guardian.trim(),
-      t_shirt_size: form.t_shirt_size,
-      payment_ref: form.payment_ref.trim(),
-      upi_paid: false,
-      created_at: new Date().toISOString(),
-    });
-    setNotice(t.register.successMsg);
-    setForm({
-      name: '',
-      dob: '',
-      gender: '',
-      phone: '',
-      email: '',
-      institution_type: 'School',
-      institution: '',
-      course: '',
-      custom_department: '',
-      district: 'Erode',
-      custom_district: '',
-      guardian: '',
-      emergency: '',
-      payment_ref: '',
-      t_shirt_size: '',
-      consent: false,
-    });
-  }
-
-  function exportCsv() {
-    const cols = [
-      'registration_code',
-      'created_at',
-      'name',
-      'dob',
-      'gender',
-      'phone',
-      'email',
-      'institution',
-      'course',
-      'district',
-      'guardian',
-      'emergency',
-      't_shirt_size',
-      'payment_ref',
-      'upi_paid',
-      't_shirt_distributed',
-      'certificate_issued',
-    ];
-    const csv = [
-      cols.join(','),
-      ...regs.map((r) =>
-        cols.map((k) => '"' + String(r[k] ?? '').replaceAll('"', '""') + '"').join(',')
-      ),
-    ].join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'mass-yoga-registrations.csv';
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
-
-  if (loading) return <main className="center">{t.loading}</main>;
-
-  const navLinks: Array<[string, string]> = [
-    ['#about', t.nav.about],
-    ['#schedule', t.nav.schedule],
-    ['#details', t.nav.details],
-    ['#guidelines', t.nav.guidelines],
-    ['#sponsors', t.nav.sponsors],
-    ['#faq', t.nav.faq],
-  ];
-
-  function openAdminPortal() {
-    setMenuOpen(false);
-    setShowAdmin(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function closeAdminPortal() {
-    setShowAdmin(false);
-    if (window.location.hash === '#admin') {
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  const breathLabels: Record<BreathPhase, string> = {
-    inhale: t.about.breathPhases.inhale,
-    hold: t.about.breathPhases.hold,
-    exhale: t.about.breathPhases.exhale,
+    setLookupPasses(rows);
   };
 
-  function renderPassCard(p: RegPass, key?: string) {
+  const handleShareWhatsapp = () => {
+    const shareUrl = window.location.origin;
+    const text = `Join ${DEFAULT_SITE.title} (${DEFAULT_SITE.date}, ${DEFAULT_SITE.time}) at ${DEFAULT_SITE.venue}. Limited to 1,000 participants. Fee ₹450 includes T-Shirt, Yoga Mat, Certificate & Food. Register now: ${shareUrl}`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      '_blank',
+      'noopener,noreferrer',
+    );
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin);
+      showToast(t.hero.linkCopied);
+    } catch {
+      showToast(window.location.origin);
+    }
+  };
+
+  const handleCopyUpi = async () => {
+    try {
+      await navigator.clipboard.writeText(site.upi_id);
+      showToast(t.register.copiedUpi);
+    } catch {
+      showToast(site.upi_id);
+    }
+  };
+
+  // Admin handlers
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    const { error } = await supabase.auth.signInWithPassword({
+      email: authEmail.trim(),
+      password: authPassword,
+    });
+    if (error) {
+      setAuthError(error.message);
+      return;
+    }
+    setAuthPassword('');
+  };
+
+  const handleSetPaymentStatus = async (
+    reg: AdminRegistration,
+    status: 'confirmed' | 'pending' | 'failed',
+  ) => {
+    const { error } = await supabase
+      .from('registrations')
+      .update({
+        payment_status: status,
+        upi_paid: status === 'confirmed',
+      })
+      .eq('id', reg.id);
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    await loadAdminData();
+    if (detailModalReg?.id === reg.id) {
+      setDetailModalReg({ ...reg, payment_status: status, upi_paid: status === 'confirmed' });
+    }
+    showToast(`${reg.registration_code} ${t.admin.notices.regUpdated}`);
+  };
+
+  const handleToggleTshirt = async (reg: AdminRegistration) => {
+    const nextVal = !reg.t_shirt_distributed;
+    const { error } = await supabase
+      .from('registrations')
+      .update({ t_shirt_distributed: nextVal })
+      .eq('id', reg.id);
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    if (detailModalReg?.id === reg.id) {
+      setDetailModalReg({ ...reg, t_shirt_distributed: nextVal });
+    }
+    await loadAdminData();
+    showToast(`${reg.registration_code} ${t.admin.notices.flagUpdated}`);
+  };
+
+  const handleIssueCertificate = async (reg: AdminRegistration) => {
+    await downloadCertificatePng(reg, passMeta);
+    await supabase
+      .from('registrations')
+      .update({ certificate_issued: true })
+      .eq('id', reg.id);
+    await loadAdminData();
+    showToast(`${t.admin.notices.certGenerated} ${reg.name}`);
+  };
+
+  const handleDeleteReg = async (reg: AdminRegistration) => {
+    if (
+      !window.confirm(
+        `Delete registration ${reg.registration_code} (${reg.name})? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    const { error } = await supabase.from('registrations').delete().eq('id', reg.id);
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    if (detailModalReg?.id === reg.id) setDetailModalReg(null);
+    await loadAdminData();
+    showToast(`${reg.registration_code} ${t.admin.notices.regDeleted}`);
+  };
+
+  const handleSaveEditReg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editModalReg) return;
+    const status = normalizeStatus(editModalReg);
+    const { error } = await supabase
+      .from('registrations')
+      .update({
+        name: editModalReg.name,
+        dob: editModalReg.dob,
+        gender: editModalReg.gender,
+        phone: editModalReg.phone,
+        email: editModalReg.email || null,
+        institution_type: editModalReg.institution_type || 'School',
+        institution: editModalReg.institution,
+        course: editModalReg.course,
+        district: editModalReg.district,
+        t_shirt_size: editModalReg.t_shirt_size,
+        guardian: editModalReg.guardian,
+        emergency_contact: editModalReg.emergency_contact || editModalReg.guardian,
+        payment_ref: editModalReg.payment_ref,
+        payment_status: status,
+        upi_paid: status === 'confirmed',
+      })
+      .eq('id', editModalReg.id);
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    const code = editModalReg.registration_code;
+    setEditModalReg(null);
+    await loadAdminData();
+    showToast(`${code} ${t.admin.notices.regUpdated}`);
+  };
+
+  const institutionsList = useMemo(() => {
+    const unique = new Set<string>();
+    adminRegs.forEach((r) => {
+      if (r.institution) unique.add(r.institution);
+    });
+    return Array.from(unique).sort();
+  }, [adminRegs]);
+
+  const filteredAdminRegs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return adminRegs.filter((r) => {
+      const st = normalizeStatus(r);
+      if (statusFilter !== 'ALL' && st !== statusFilter) return false;
+      if (instFilter !== 'ALL' && r.institution !== instFilter) return false;
+      if (!q) return true;
+      return [
+        r.registration_code,
+        r.name,
+        r.phone,
+        r.institution,
+        r.course,
+        r.district,
+        r.payment_ref,
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [adminRegs, searchQuery, instFilter, statusFilter]);
+
+  const adminCounts = useMemo(() => {
+    let confirmed = 0;
+    let pending = 0;
+    let failed = 0;
+    adminRegs.forEach((r) => {
+      const st = normalizeStatus(r);
+      if (st === 'confirmed') confirmed++;
+      else if (st === 'failed') failed++;
+      else pending++;
+    });
+    return {
+      total: adminRegs.length,
+      confirmed,
+      pending,
+      failed,
+      available: Math.max(0, 1000 - confirmed),
+    };
+  }, [adminRegs]);
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Registration ID',
+      'Name',
+      'DOB',
+      'Gender',
+      'Phone',
+      'Email',
+      'Type',
+      'Institution',
+      'Class/Dept',
+      'District',
+      'T-Shirt',
+      'Guardian',
+      'Emergency',
+      'Payment Ref',
+      'Status',
+      'T-Shirt Issued',
+      'Certificate Issued',
+      'Registered At',
+    ];
+    const rows = filteredAdminRegs.map((r) => [
+      r.registration_code,
+      r.name,
+      r.dob || '',
+      r.gender,
+      r.phone,
+      r.email || '',
+      r.institution_type || '',
+      r.institution,
+      r.course,
+      r.district,
+      r.t_shirt_size,
+      r.guardian,
+      r.emergency_contact || '',
+      r.payment_ref,
+      normalizeStatus(r),
+      r.t_shirt_distributed ? 'Yes' : 'No',
+      r.certificate_issued ? 'Yes' : 'No',
+      r.created_at || '',
+    ]);
+    const csv = [headers, ...rows]
+      .map((line) =>
+        line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
+      )
+      .join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mass-yoga-2027-participants.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportExcel = () => {
+    const esc = (v: string) =>
+      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const cols = [
+      'Registration ID',
+      'Name',
+      'DOB',
+      'Gender',
+      'Mobile',
+      'Type',
+      'Institution',
+      'Class/Dept',
+      'District',
+      'T-Shirt',
+      'Payment Ref',
+      'Status',
+    ];
+    const tableRows = filteredAdminRegs
+      .map(
+        (r) =>
+          `<tr><td>${esc(r.registration_code)}</td><td>${esc(r.name)}</td><td>${esc(
+            r.dob || '',
+          )}</td><td>${esc(r.gender)}</td><td>${esc(r.phone)}</td><td>${esc(
+            r.institution_type || '',
+          )}</td><td>${esc(r.institution)}</td><td>${esc(r.course)}</td><td>${esc(
+            r.district,
+          )}</td><td>${esc(r.t_shirt_size)}</td><td>${esc(r.payment_ref)}</td><td>${esc(
+            normalizeStatus(r),
+          )}</td></tr>`,
+      )
+      .join('');
+    const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8" /></head><body><table border="1"><thead><tr>${cols
+      .map((c) => `<th>${c}</th>`)
+      .join('')}</tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
+    const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mass-yoga-2027-participants.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportReport = () => {
+    const sizeBreakdown: Record<string, number> = {};
+    filteredAdminRegs.forEach((r) => {
+      sizeBreakdown[r.t_shirt_size] = (sizeBreakdown[r.t_shirt_size] || 0) + 1;
+    });
+    const report = [
+      `${DEFAULT_SITE.organiser} — ${DEFAULT_SITE.title}`,
+      `Event Date: ${DEFAULT_SITE.date} (${DEFAULT_SITE.time})`,
+      `Venue: ${DEFAULT_SITE.venue}`,
+      `Generated: ${new Date().toLocaleString()}`,
+      `---------------------------------------------------`,
+      `Total Records (All): ${adminCounts.total}`,
+      `Confirmed Registrations: ${adminCounts.confirmed}`,
+      `Pending Verification: ${adminCounts.pending}`,
+      `Failed Payments: ${adminCounts.failed}`,
+      `Available Slots (of 1,000): ${adminCounts.available}`,
+      `---------------------------------------------------`,
+      `Filtered Rows in Report: ${filteredAdminRegs.length}`,
+      `T-Shirt Size Breakdown (Filtered): ${Object.entries(sizeBreakdown)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ')}`,
+    ].join('\n');
+    const blob = new Blob([report], { type: 'text/plain;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mass-yoga-2027-summary-report.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSaveSponsor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sponsorForm.name.trim()) return;
+    const { error } = await supabase.from('sponsors').insert({
+      name: sponsorForm.name.trim(),
+      category: sponsorForm.category.trim() || 'Partner',
+      logo_url: sponsorForm.logo_url.trim() || null,
+      visible: true,
+    });
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    setSponsorForm({ name: '', category: '', logo_url: '' });
+    await loadAdminData();
+    await loadPublicData();
+    showToast(t.admin.notices.sponsorSaved);
+  };
+
+  const handleSponsorLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSponsorForm((prev) => ({ ...prev, logo_url: String(reader.result || '') }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveSiteSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { error } = await supabase
+      .from('site_settings')
+      .upsert({ ...siteDraft, id: 1 });
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    await loadPublicData();
+    showToast(t.admin.notices.siteUpdated);
+  };
+
+  const renderStatusPill = (status: 'confirmed' | 'pending' | 'failed') => {
+    const label =
+      status === 'confirmed'
+        ? t.admin.btn.confirmed
+        : status === 'failed'
+        ? t.admin.btn.failed
+        : t.admin.btn.pending;
+    return <span className={`statusPill statusPill--${status}`}>{label}</span>;
+  };
+
+  const renderPassCard = (pass: RegPass, qrDataUrl: string) => {
+    const st = normalizeStatus(pass);
     return (
-      <div className="passCard" key={key || p.registration_code}>
-        <div className="passCardTop">
-          <div className="passBrand">
-            <img src={logoSrc} alt={siteText('organiser')} />
-            <div>
-              <small>{t.register.pass.passHeading}</small>
-              <strong>{siteText('title')}</strong>
-              <span className="muted tiny">
-                {siteText('date')} · {siteText('time')} ({t.register.pass.reporting})
-              </span>
+      <div className="passCard" key={pass.registration_code}>
+        <div className="passHeader">
+          <div>
+            <span className="eyebrow">{effectiveSite.organiser}</span>
+            <h3 style={{ fontSize: '1.55rem' }}>{effectiveSite.title}</h3>
+            <p style={{ color: 'var(--muted)', fontSize: '0.88rem' }}>
+              {effectiveSite.date} • {effectiveSite.time}
+            </p>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent)' }}>
+              {pass.registration_code}
+            </div>
+            {renderStatusPill(st)}
+          </div>
+        </div>
+
+        <div className="passBodyGrid">
+          <div className="passFieldsGrid">
+            <div className="passField">
+              <small>{t.register.pass.labels.name}</small>
+              <strong>{pass.name}</strong>
+            </div>
+            <div className="passField">
+              <small>{t.register.pass.labels.phone}</small>
+              <strong>{pass.phone}</strong>
+            </div>
+            <div className="passField">
+              <small>{t.register.pass.labels.institution}</small>
+              <strong>{pass.institution}</strong>
+            </div>
+            <div className="passField">
+              <small>{t.register.pass.labels.course}</small>
+              <strong>{pass.course}</strong>
+            </div>
+            <div className="passField">
+              <small>{t.register.pass.labels.tshirt}</small>
+              <strong>{pass.t_shirt_size}</strong>
+            </div>
+            <div className="passField">
+              <small>{t.register.pass.labels.utr}</small>
+              <strong>{pass.payment_ref}</strong>
+            </div>
+            <div className="passField" style={{ gridColumn: '1 / -1' }}>
+              <small>{t.details.labels.venue}</small>
+              <strong>{effectiveSite.venue}</strong>
+            </div>
+            <div className="passField" style={{ gridColumn: '1 / -1' }}>
+              <small>{t.gallery.subtitle}</small>
+              <strong>{effectiveSite.inclusions}</strong>
             </div>
           </div>
-          <div className="passIdPill">
-            <small>{t.register.pass.passId}</small>
-            <strong>{p.registration_code}</strong>
-          </div>
+
+          {qrDataUrl && (
+            <div className="passQrWrap">
+              <img src={qrDataUrl} alt={`QR ${pass.registration_code}`} className="passQrImg" />
+              <small>{t.nav.verify}</small>
+            </div>
+          )}
         </div>
 
-        <div className="passMetaGrid">
-          <div>
-            <small>{t.register.pass.labels.name}</small>
-            <b>{p.name}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.tshirt}</small>
-            <b>{p.t_shirt_size || '—'}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.institution}</small>
-            <b>{p.institution}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.course}</small>
-            <b>{p.course}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.phone}</small>
-            <b>{p.phone}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.dob}</small>
-            <b>{p.dob || '—'}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.district}</small>
-            <b>{p.district || '—'}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.guardian}</small>
-            <b>{p.guardian || '—'}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.utr}</small>
-            <b>{p.payment_ref || '—'}</b>
-          </div>
-          <div>
-            <small>{t.register.pass.labels.registeredAt}</small>
-            <b>{formatRegDateTime(p.created_at)}</b>
-          </div>
-        </div>
+        <div className="passThankYou">{t.register.thankYou}</div>
 
-        <div className="passFooterRow">
-          <span className={`statusBadge ${p.upi_paid ? '' : 'pending'}`}>
-            <CheckCircle2 size={13} />
-            {p.upi_paid ? t.register.pass.verified : t.register.pass.pending}
-          </span>
-          <div className="passActions">
+        <div className="heroActions noPrint" style={{ marginTop: 16, marginBottom: 0 }}>
+          <button
+            type="button"
+            className="btn btnPrimary btnSm"
+            onClick={() => downloadPassPng(pass, passMeta)}
+          >
+            <Download size={16} />
+            {t.register.pass.downloadOne}
+          </button>
+          <button
+            type="button"
+            className="btn btnSecondary btnSm"
+            onClick={() => window.print()}
+          >
+            <Printer size={16} />
+            {t.register.pass.printOne}
+          </button>
+          {st === 'confirmed' && (
             <button
               type="button"
-              className="goldbtn"
-              style={{ padding: '8px 14px', fontSize: 12 }}
-              onClick={() => downloadPassPng(p, passMeta)}
+              className="btn btnGold btnSm"
+              onClick={() => downloadCertificatePng(pass, passMeta)}
             >
-              <Download size={14} /> {t.register.pass.downloadOne}
+              <Award size={16} />
+              {t.admin.btn.genCert}
             </button>
-            <button
-              type="button"
-              className="outline"
-              onClick={() => triggerPrint([p])}
-            >
-              <Printer size={14} /> {t.register.pass.printOne}
-            </button>
-          </div>
+          )}
         </div>
-
-        <p className="muted tiny" style={{ margin: 0 }}>
-          {siteText('venue')}, {siteText('district')} — {t.register.pass.note}
-        </p>
       </div>
     );
-  }
+  };
 
   return (
-    <>
-      <div className="scrollProgress" style={{ width: `${scrollPct}%` }} aria-hidden="true" />
+    <div>
+      {/* Top Navigation */}
+      <header className="topbar">
+        <div className="wrap topbarInner">
+          <a href="#top" className="brand" onClick={() => setView('public')}>
+            <div className="brandLogoWrap">
+              <img
+                src={site.logo_url || '/logo.jpg'}
+                alt="Namma Uzhavargal Foundation Logo"
+                className="brandLogo"
+              />
+            </div>
+            <div className="brandText">
+              <strong>{effectiveSite.organiser}</strong>
+              <span>{effectiveSite.title}</span>
+            </div>
+          </a>
 
-      <header className="top">
-        <a
-          className="brand"
-          href="#home"
-          onClick={() => {
-            if (showAdmin) closeAdminPortal();
-          }}
-        >
-          <img
-            className="logoimg"
-            src={logoSrc}
-            alt={`${siteText('organiser')} emblem`}
-            title={t.hero.zoomHint}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setLightbox({
-                src: logoSrc,
-                title: siteText('organiser'),
-                subtitle: t.hero.motto,
-              });
-            }}
-          />
-          <span>
-            {siteText('organiser')}
-            <small>{t.brandSub}</small>
-          </span>
-        </a>
-
-        <div className="headerControls">
-          {!showAdmin && (
-            <nav className={`mainNav ${menuOpen ? 'open' : ''}`}>
-              {navLinks.map(([href, label]) => (
-                <a key={href} href={href} onClick={() => setMenuOpen(false)}>
-                  {label}
-                </a>
-              ))}
-              <a
-                href="#register"
-                className="navbtn mobileOnlyNavItem"
-                onClick={() => setMenuOpen(false)}
-              >
-                {t.nav.register}
-              </a>
-              <button
-                type="button"
-                className="outline mobileOnlyNavItem"
-                onClick={openAdminPortal}
-              >
-                {t.nav.admin}
-              </button>
+          {view === 'public' && (
+            <nav className="navLinks" aria-label="Primary Navigation">
+              <a href="#gallery">{t.nav.gallery}</a>
+              <a href="#about">{t.nav.about}</a>
+              <a href="#schedule">{t.nav.schedule}</a>
+              <a href="#details">{t.nav.details}</a>
+              <a href="#verify">{t.nav.verify}</a>
+              <a href="#faq">{t.nav.faq}</a>
             </nav>
           )}
 
-          <div className="headerActions">
-            {showAdmin ? (
-              <button type="button" className="outline" onClick={closeAdminPortal}>
-                {t.admin.backToSite}
-              </button>
-            ) : (
-              <>
-                <a href="#register" className="navbtn">
-                  {t.nav.register}
-                </a>
-                <button
-                  type="button"
-                  className="outline adminHeaderBtn"
-                  onClick={openAdminPortal}
-                >
-                  {t.nav.admin}
-                </button>
-              </>
-            )}
-
-            <div className="langSwitch" role="group" aria-label="Language switcher">
+          <div className="navRight">
+            <div className="langToggle" role="group" aria-label="Language Selector">
               <button
                 type="button"
                 className={`langBtn ${lang === 'en' ? 'active' : ''}`}
@@ -1153,1812 +1184,1839 @@ function App() {
 
             <button
               type="button"
-              className="themeToggle"
-              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              aria-label={theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}
-              title={theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}
+              className="iconBtn"
+              aria-label="Toggle Theme"
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
             >
-              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-              <span>{theme === 'dark' ? t.theme.toLight : t.theme.toDark}</span>
+              {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
             </button>
 
-            {!showAdmin && (
+            <button
+              type="button"
+              className="btn btnSecondary btnSm"
+              onClick={() => setView((v) => (v === 'public' ? 'admin' : 'public'))}
+            >
+              <Lock size={15} />
+              {view === 'public' ? t.nav.admin : t.admin.backToSite}
+            </button>
+
+            {view === 'public' && (
+              <a href="#register" className="btn btnPrimary btnSm">
+                {t.nav.register}
+              </a>
+            )}
+
+            {view === 'public' && (
               <button
                 type="button"
-                className="menuBtn"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                aria-label="Toggle navigation menu"
-                aria-expanded={menuOpen}
+                className="iconBtn mobileMenuBtn"
+                aria-label="Menu"
+                onClick={() => setMobileMenuOpen((o) => !o)}
               >
-                {menuOpen ? <X size={18} /> : <Menu size={18} />}
+                {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
               </button>
             )}
           </div>
         </div>
+
+        {view === 'public' && (
+          <div className={`mobileNav ${mobileMenuOpen ? 'open' : ''}`}>
+            <a href="#gallery" onClick={() => setMobileMenuOpen(false)}>
+              {t.nav.gallery}
+            </a>
+            <a href="#about" onClick={() => setMobileMenuOpen(false)}>
+              {t.nav.about}
+            </a>
+            <a href="#schedule" onClick={() => setMobileMenuOpen(false)}>
+              {t.nav.schedule}
+            </a>
+            <a href="#details" onClick={() => setMobileMenuOpen(false)}>
+              {t.nav.details}
+            </a>
+            <a href="#verify" onClick={() => setMobileMenuOpen(false)}>
+              {t.nav.verify}
+            </a>
+            <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
+              {t.nav.faq}
+            </a>
+            <a href="#pass" onClick={() => setMobileMenuOpen(false)}>
+              {t.register.pass.title}
+            </a>
+          </div>
+        )}
       </header>
 
-      {!showAdmin ? (
-        <>
-
-      <section className="hero" id="home">
-        <div className="heroOrbitBg">
-          <div className="heroAura" aria-hidden="true" />
-          <svg className="heroRingOuter" viewBox="0 0 200 200" aria-hidden="true">
-            <circle
-              cx="100"
-              cy="100"
-              r="95"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeDasharray="6 8"
-            />
-          </svg>
-          <svg className="heroRingInner" viewBox="0 0 200 200" aria-hidden="true">
-            <circle
-              cx="100"
-              cy="100"
-              r="88"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeDasharray="2 10"
-            />
-          </svg>
-          <button
-            type="button"
-            className="heroEmblemBtn"
-            onClick={() =>
-              setLightbox({
-                src: logoSrc,
-                title: siteText('organiser'),
-                subtitle: t.hero.motto,
-              })
-            }
-            aria-label={t.hero.zoomHint}
-            title={t.hero.zoomHint}
-          >
-            <img
-              className="heroEmblem"
-              src={logoSrc}
-              alt={`${siteText('organiser')} Emblem`}
-            />
-          </button>
-        </div>
-
-        <div className="heroMotto">{t.hero.motto}</div>
-
-        <div className="heroPills">
-          <span className={`statusBadge ${registrationsOpen ? '' : 'closed'}`}>
-            <CheckCircle2 size={14} />
-            {registrationsOpen ? t.hero.openBadge : t.hero.closedBadge}
-          </span>
-          <span className="deadlineBadge">
-            <Calendar size={14} /> {t.hero.deadlineLabel} {formattedDeadline}
-          </span>
-        </div>
-
-        <div className="eyebrow">
-          {siteText('organiser').toUpperCase()} {t.hero.presents}
-        </div>
-        <h1>{siteText('title')}</h1>
-        <p className="tagline">{siteText('tagline')}</p>
-
-        <div className="heroFacts">
-          <span>
-            <Calendar size={15} /> {siteText('date')}
-          </span>
-          <span>
-            <Clock size={15} /> {siteText('time')} {t.hero.reporting}
-          </span>
-          <span>
-            <MapPin size={15} /> {siteText('venue')}, {siteText('district')}
-          </span>
-        </div>
-
-        <div className="heroActions">
-          <a className="goldbtn" href="#register">
-            {t.hero.ctaRegister} <ArrowUpRight size={17} />
-          </a>
-          <a className="outline" href="#schedule">
-            {t.hero.ctaSchedule}
-          </a>
-          <a className="outline" href="#guidelines">
-            {t.hero.ctaGuidelines}
-          </a>
-        </div>
-
-        <div className="heroDock">
-          <div className="countdownBar">
-            <div className="countdownTitle">
-              <small>{t.hero.countdownLabel}</small>
-              <strong>
-                {siteText('date')} · {siteText('time')}
-              </strong>
-            </div>
-            <div className="countdownGrid">
-              {[
-                [t.hero.units[0], countdown.days],
-                [t.hero.units[1], countdown.hours],
-                [t.hero.units[2], countdown.minutes],
-                [t.hero.units[3], countdown.seconds],
-              ].map(([label, value]) => (
-                <div className="countdownBox" key={String(label)}>
-                  <strong>{String(value).padStart(2, '0')}</strong>
-                  <span>{label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="heroStats">
-            <div className="heroStatCard">
-              <small>{t.hero.stats[0].label}</small>
-              <strong>
-                {site.target}
-                {t.hero.stats[0].suffix}
-              </strong>
-              <span>{t.hero.stats[0].sub}</span>
-            </div>
-            <div className="heroStatCard">
-              <small>{t.hero.stats[1].label}</small>
-              <strong>{t.hero.stats[1].val}</strong>
-              <span>{t.hero.stats[1].sub}</span>
-            </div>
-            <div className="heroStatCard">
-              <small>{t.hero.stats[2].label}</small>
-              <strong>{money(FIXED_FEE_NUM)}</strong>
-              <span>{t.hero.stats[2].sub}</span>
-            </div>
-            <div className="heroStatCard">
-              <small>{t.hero.stats[3].label}</small>
-              <strong>{t.hero.stats[3].val}</strong>
-              <span>{t.hero.stats[3].sub}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="heroNote">{t.hero.note}</div>
-      </section>
-
-      <main>
-        <section className="section reveal" id="about">
-          <div className="eyebrow">{t.about.eyebrow}</div>
-          <h2>{t.about.heading}</h2>
-          <p className="lead">{siteText('about')}</p>
-
-          <div className="breathCard">
-            <div className={`breathOrbWrap ${breathRunning ? breathPhase : ''}`}>
-              <div className="breathOrbRing" />
-              <div className="breathOrbCore">
-                {breathRunning ? breathLabels[breathPhase] : t.about.breathPhases.paused}
+      {view === 'public' ? (
+        <main id="top">
+          {/* 1. HERO SECTION */}
+          <section className="hero">
+            <div className="wrap">
+              <div className={`limitBanner ${isCapacityFull ? 'limitBanner--closed' : ''}`}>
+                <Sparkles size={15} />
+                <span>{isCapacityFull ? t.hero.fullBanner : t.hero.limitBanner}</span>
               </div>
-            </div>
-            <div className="breathInfo">
-              <h3>
-                <Wind size={16} style={{ verticalAlign: '-2px', marginRight: 8, color: 'var(--gold)' }} />
-                {t.about.breathTitle}
-              </h3>
-              <p>{t.about.breathDesc}</p>
-            </div>
-            <button
-              type="button"
-              className="outline"
-              onClick={() => setBreathRunning((prev) => !prev)}
-            >
-              {breathRunning ? <Pause size={15} /> : <Play size={15} />}
-              {breathRunning ? t.about.pauseBtn : t.about.resumeBtn}
-            </button>
-          </div>
 
-          <div className="featuregrid">
-            <article>
-              <div className="featureIconWrap">
-                <Activity size={22} />
-              </div>
-              <h3>{t.about.cards[0].title}</h3>
-              <p>{t.about.cards[0].body}</p>
-            </article>
-            <article>
-              <div className="featureIconWrap">
-                <Users size={22} />
-              </div>
-              <h3>{t.about.cards[1].title}</h3>
-              <p>{siteText('eligibility')}</p>
-            </article>
-            <article>
-              <div className="featureIconWrap">
-                <Shirt size={22} />
-              </div>
-              <h3>{t.about.cards[2].title}</h3>
-              <p>
-                {siteText('inclusions')}
-                {t.about.cards[2].suffix}
-              </p>
-            </article>
-            <article>
-              <div className="featureIconWrap">
-                <HeartPulse size={22} />
-              </div>
-              <h3>{t.about.cards[3].title}</h3>
-              <p>{t.about.cards[3].body}</p>
-            </article>
-            <article>
-              <div className="featureIconWrap">
-                <Sparkles size={22} />
-              </div>
-              <h3>{t.about.cards[4].title}</h3>
-              <p>{t.about.cards[4].body}</p>
-            </article>
-            <article>
-              <div className="featureIconWrap">
-                <ShieldCheck size={22} />
-              </div>
-              <h3>{t.about.cards[5].title}</h3>
-              <p>{t.about.cards[5].body}</p>
-            </article>
-          </div>
-        </section>
-
-        <section className="band reveal" id="schedule">
-          <div className="bandInner">
-            <div className="eyebrow">{t.schedule.eyebrow}</div>
-            <h2>
-              {t.schedule.heading} ({siteText('time')})
-            </h2>
-            <p className="lead">{t.schedule.lead}</p>
-            <div className="timeline">
-              {t.schedule.items.map((item) => (
-                <div className="timelineItem" key={item.time}>
-                  <div className="timelineTime">
-                    <Clock size={15} /> {item.time}
+              <div className="heroGrid">
+                <div>
+                  <div className="heroOrg">
+                    {effectiveSite.organiser} • {t.hero.presents}
                   </div>
-                  <div className="timelineBody">
-                    <h3>{item.title}</h3>
-                    <p>{item.description}</p>
+                  <h1 className="heroTitle">{effectiveSite.title}</h1>
+                  <div className="heroDateLine">
+                    <Calendar size={18} />
+                    <span>{t.hero.dateLabel}</span>
+                  </div>
+                  <p className="heroTagline">"{effectiveSite.tagline}"</p>
+                  <p className="heroLead">{effectiveSite.about}</p>
+
+                  <div className="heroActions">
+                    <a
+                      href="#register"
+                      className={`btn ${isCapacityFull ? 'btnSecondary' : 'btnPrimary'}`}
+                    >
+                      {isCapacityFull ? t.register.submitClosed : t.hero.ctaRegister}
+                    </a>
+                    <a href="#gallery" className="btn btnSecondary">
+                      {t.hero.ctaGallery}
+                    </a>
+                    <a href="#verify" className="btn btnSecondary">
+                      <QrCode size={17} />
+                      {t.hero.ctaVerify}
+                    </a>
+                  </div>
+
+                  <div className="shareRow">
+                    <button
+                      type="button"
+                      className="btn btnSecondary btnSm"
+                      onClick={handleShareWhatsapp}
+                    >
+                      <Share2 size={15} />
+                      {t.hero.shareWhatsapp}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSecondary btnSm"
+                      onClick={handleCopyLink}
+                    >
+                      <Copy size={15} />
+                      {t.hero.copyLink}
+                    </button>
+                  </div>
+
+                  {/* Live 1,000-Participant Counter */}
+                  <div className="capacityBanner">
+                    <div className="capacityTop">
+                      <div className="capacityMetric">
+                        <span>{t.hero.liveCounter.confirmed}</span>
+                        <strong>{stats.confirmed_count}</strong>
+                      </div>
+                      <div className="capacityMetric">
+                        <span>{t.hero.liveCounter.available}</span>
+                        <strong>{stats.available_slots}</strong>
+                      </div>
+                      <div className="capacityMetric">
+                        <span>{t.hero.liveCounter.capacity}</span>
+                        <strong>1,000</strong>
+                      </div>
+                      <div className="capacityMetric">
+                        <span>{t.hero.liveCounter.fee}</span>
+                        <strong>₹{effectiveSite.fee}</strong>
+                      </div>
+                    </div>
+                    <div className="capacityTrack" aria-label="Registration Capacity Progress">
+                      <div className="capacityFill" style={{ width: `${fillPercent}%` }} />
+                    </div>
                   </div>
                 </div>
-              ))}
+
+                {/* Official Event Summary Card */}
+                <aside className="heroCard">
+                  <div className="heroCardEmblem">
+                    <img
+                      src={site.logo_url || '/logo.jpg'}
+                      alt="Namma Uzhavargal Foundation"
+                    />
+                    <div>
+                      <span className="eyebrow">{t.details.labels.eventName}</span>
+                      <h2 style={{ fontSize: '1.45rem', lineHeight: 1.15 }}>
+                        {effectiveSite.title}
+                      </h2>
+                    </div>
+                  </div>
+
+                  <div className="heroCardMetaList">
+                    <div className="heroCardMetaItem">
+                      <div className="heroCardIcon">
+                        <Calendar size={18} />
+                      </div>
+                      <div>
+                        <small>{t.details.labels.date}</small>
+                        <strong>{effectiveSite.date}</strong>
+                      </div>
+                    </div>
+
+                    <div className="heroCardMetaItem">
+                      <div className="heroCardIcon">
+                        <Clock size={18} />
+                      </div>
+                      <div>
+                        <small>{t.details.labels.time}</small>
+                        <strong>{effectiveSite.time}</strong>
+                      </div>
+                    </div>
+
+                    <div className="heroCardMetaItem">
+                      <div className="heroCardIcon">
+                        <MapPin size={18} />
+                      </div>
+                      <div>
+                        <small>{t.details.labels.venue}</small>
+                        <strong>{effectiveSite.venue}</strong>
+                      </div>
+                    </div>
+
+                    <div className="heroCardMetaItem">
+                      <div className="heroCardIcon">
+                        <Users size={18} />
+                      </div>
+                      <div>
+                        <small>{t.details.labels.expected}</small>
+                        <strong>{t.details.labels.expectedVal}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="inclusionsChips">
+                    {t.details.kitItems.map((inc) => (
+                      <div className="inclusionChip" key={inc}>
+                        <CheckCircle2 size={16} />
+                        <span>{inc}</span>
+                      </div>
+                    ))}
+                  </div>
+                </aside>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="details reveal" id="details">
-          <div>
-            <div className="eyebrow">{t.details.eyebrow}</div>
-            <h2>{t.details.heading}</h2>
-            <p className="lead">{t.details.lead}</p>
-            <dl>
-              <dt>{t.details.labels.organiser}</dt>
-              <dd>{siteText('organiser')}</dd>
-              <dt>{t.details.labels.date}</dt>
-              <dd>{siteText('date')}</dd>
-              <dt>{t.details.labels.time}</dt>
-              <dd>
-                {siteText('time')}
-                {t.details.labels.timeValSuffix}
-              </dd>
-              <dt>{t.details.labels.venue}</dt>
-              <dd>
-                {siteText('venue')}, {siteText('district')}
-              </dd>
-              <dt>{t.details.labels.eligibility}</dt>
-              <dd>{t.details.labels.eligibilityVal}</dd>
-              <dt>{t.details.labels.fee}</dt>
-              <dd>
-                {money(FIXED_FEE_NUM)}
-                {t.details.labels.feeValSuffix}
-              </dd>
-              <dt>{t.details.labels.deadline}</dt>
-              <dd>{formattedDeadline}</dd>
-              <dt>{t.details.labels.target}</dt>
-              <dd>
-                {site.target}
-                {t.details.labels.targetSuffix}
-              </dd>
-              <dt>{t.details.labels.status}</dt>
-              <dd>{registrationsOpen ? t.details.labels.open : t.details.labels.closed}</dd>
-              {(site.contact_email || site.contact_phone) && (
-                <>
-                  <dt>{t.details.labels.helpdesk}</dt>
-                  <dd>{[site.contact_phone, site.contact_email].filter(Boolean).join(' · ')}</dd>
-                </>
-              )}
-            </dl>
+          {/* 2. VISUAL GALLERY (2x2) */}
+          <section id="gallery" className="section">
+            <div className="wrap">
+              <div className="sectionHead">
+                <span className="eyebrow">{t.gallery.eyebrow}</span>
+                <h2>{t.gallery.title}</h2>
+                <p>{t.gallery.subtitle}</p>
+              </div>
 
-            <div className="sizeGuideBox">
-              <h3>{t.details.sizeGuideTitle}</h3>
-              <div className="sizeGuideGrid">
-                {t.details.sizeGuide.map((item) => (
-                  <div className="sizeGuideItem" key={item.size}>
-                    <b>{item.size}</b>
-                    <small>{item.note}</small>
+              <div className="galleryGrid">
+                {GALLERY_MEDIA.map((item) => {
+                  const copy = t.gallery.items[item.id];
+                  return (
+                    <article className="galleryCard" key={item.id}>
+                      <div
+                        className="galleryImgWrap"
+                        onClick={() =>
+                          setLightbox({
+                            src: item.image,
+                            title: copy.title,
+                            caption: copy.caption,
+                          })
+                        }
+                      >
+                        <img
+                          src={item.image}
+                          alt={copy.title}
+                          className="galleryImg"
+                          loading="lazy"
+                        />
+                        {item.sampleLabel && (
+                          <span className="sampleBadge">{t.gallery.sampleBadge}</span>
+                        )}
+                      </div>
+                      <div className="galleryBody">
+                        <div className="galleryTitleRow">
+                          <h3 className="galleryTitle">{copy.title}</h3>
+                          <button
+                            type="button"
+                            className="galleryZoomBtn"
+                            aria-label={`Enlarge ${copy.title}`}
+                            onClick={() =>
+                              setLightbox({
+                                src: item.image,
+                                title: copy.title,
+                                caption: copy.caption,
+                              })
+                            }
+                          >
+                            <ZoomIn size={16} />
+                          </button>
+                        </div>
+                        <p className="galleryCaption">{copy.caption}</p>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 3. ABOUT EVENT & FOUNDATION */}
+          <section id="about" className="section sectionMuted">
+            <div className="wrap">
+              <div className="sectionHead">
+                <span className="eyebrow">{t.about.eyebrow}</span>
+                <h2>{t.about.heading}</h2>
+                <p>{effectiveSite.about}</p>
+              </div>
+
+              <div className="grid3">
+                {t.about.cards.map((card) => (
+                  <div className="card" key={card.title}>
+                    <div className="cardIcon">
+                      <ShieldCheck size={20} />
+                    </div>
+                    <h3>{card.title}</h3>
+                    <p>{card.body}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="foundationCard">
+                <img
+                  src={site.logo_url || '/logo.jpg'}
+                  alt="Namma Uzhavargal Foundation Emblem"
+                />
+                <div>
+                  <span className="eyebrow">{effectiveSite.organiser}</span>
+                  <h3>{t.about.foundationTitle}</h3>
+                  <p style={{ color: 'var(--muted)' }}>{t.about.foundationBody}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 4. EVENT SCHEDULE (7:00 AM - 9:30 AM) */}
+          <section id="schedule" className="section">
+            <div className="wrap">
+              <div className="sectionHead">
+                <span className="eyebrow">{t.schedule.eyebrow}</span>
+                <h2>{t.schedule.heading}</h2>
+                <p>{t.schedule.lead}</p>
+              </div>
+
+              <div className="scheduleCard">
+                {t.schedule.items.map((row) => (
+                  <div className="scheduleRow" key={row.time + row.title}>
+                    <div className="scheduleTime">{row.time}</div>
+                    <div className="scheduleInfo">
+                      <h4>{row.title}</h4>
+                      <p>{row.description}</p>
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className="feeCard">
-            <span className="eyebrowLabel">{t.details.feeEyebrow}</span>
-            <strong className="priceTag">{money(FIXED_FEE_NUM)}</strong>
-            <p>{siteText('inclusions')}</p>
-            <ul className="kitList">
-              {t.details.kitItems.map((item) => (
-                <li key={item}>
-                  <Check size={16} />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-            <a className="goldbtn" href="#register">
-              {t.details.feeCta} <ArrowUpRight size={16} />
-            </a>
-          </div>
-        </section>
-
-        <section className="band reveal" id="guidelines">
-          <div className="bandInner">
-            <div className="eyebrow">{t.guidelines.eyebrow}</div>
-            <h2>{t.guidelines.heading}</h2>
-            <p className="lead">{t.guidelines.lead}</p>
-            <div className="guidelinesGrid">
-              <div className="guidelineCard">
-                <div className="guidelineHead">
-                  <CheckCircle2 size={22} />
-                  <h3>{t.guidelines.bringTitle}</h3>
-                </div>
-                <ul className="checkList">
-                  {t.guidelines.bringItems.map((item) => (
-                    <li key={item}>
-                      <Check size={16} />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+          {/* 5. EVENT DETAILS & INSTRUCTIONS */}
+          <section id="details" className="section sectionMuted">
+            <div className="wrap">
+              <div className="sectionHead">
+                <span className="eyebrow">{t.details.eyebrow}</span>
+                <h2>{t.details.heading}</h2>
+                <p>{t.details.lead}</p>
               </div>
-              <div className="guidelineCard">
-                <div className="guidelineHead">
-                  <ShieldCheck size={22} />
-                  <h3>{t.guidelines.safetyTitle}</h3>
+
+              <div className="grid2">
+                <div className="card">
+                  <span className="eyebrow">{t.details.feeEyebrow}</span>
+                  <h3>
+                    ₹{effectiveSite.fee}
+                    {t.details.labels.feeValSuffix}
+                  </h3>
+                  <p>{effectiveSite.eligibility}</p>
+                  <ul className="listCheck">
+                    {t.details.kitItems.map((inc) => (
+                      <li key={inc}>
+                        <CheckCircle2 size={18} />
+                        <span>{inc}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div style={{ marginTop: 20 }}>
+                    <a href="#register" className="btn btnPrimary btnSm">
+                      {t.details.feeCta}
+                    </a>
+                  </div>
                 </div>
-                <ul className="checkList">
-                  {t.guidelines.safetyItems.map((item) => (
-                    <li key={item}>
-                      <Check size={16} />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+
+                <div className="card">
+                  <span className="eyebrow">{t.guidelines.eyebrow}</span>
+                  <h3>{t.guidelines.bringTitle}</h3>
+                  <div className="stepList">
+                    {t.guidelines.bringItems.map((item, idx) => (
+                      <div className="stepItem" key={item}>
+                        <span className="stepNum">{idx + 1}</span>
+                        <span style={{ fontSize: '0.94rem' }}>{item}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="section sponsorSection reveal" id="sponsors">
-          <div className="eyebrow">{t.sponsors.eyebrow}</div>
-          <h2>{t.sponsors.heading}</h2>
-          <p className="lead">{t.sponsors.lead}</p>
-          <div className="sponsorTiles">
-            {visibleSponsors.length ? (
-              visibleSponsors.map((s) => (
-                <div className="sponsorTile" key={s.id}>
-                  {s.logo_url ? (
+          {/* 6. PARTICIPANT REGISTRATION & UPI PAYMENT */}
+          <section id="register" className="section">
+            <div className="wrap">
+              <div className="sectionHead">
+                <span className="eyebrow">{t.register.eyebrow}</span>
+                <h2>{t.register.heading}</h2>
+                <p>
+                  {t.register.introPrefix} <strong>₹{effectiveSite.fee}</strong> —{' '}
+                  {t.register.introInclusions}
+                </p>
+              </div>
+
+              {isCapacityFull && (
+                <div className="alertBox alertError" style={{ textAlign: 'center' }}>
+                  {t.register.closedBanner}
+                </div>
+              )}
+
+              {submittedPass ? (
+                <div>
+                  <div className="alertBox alertSuccess">
+                    {t.register.thankYou} —{' '}
+                    <strong>{submittedPass.registration_code}</strong>
+                  </div>
+                  {renderPassCard(submittedPass, submittedQr)}
+                  <div style={{ marginTop: 18 }}>
                     <button
                       type="button"
-                      className="sponsorLogoBtn"
-                      onClick={() =>
-                        setLightbox({
-                          src: s.logo_url,
-                          title: s.name,
-                          subtitle: t.sponsors.lightboxSub,
-                        })
-                      }
-                      aria-label={s.name}
-                      title={t.hero.zoomHint}
+                      className="btn btnSecondary"
+                      onClick={() => setSubmittedPass(null)}
                     >
-                      <img
-                        className="sponsorTileLogo"
-                        src={s.logo_url}
-                        alt={`${s.name} logo`}
-                      />
+                      {t.nav.register}
                     </button>
-                  ) : (
-                    <Handshake size={32} />
-                  )}
-                  <b>{s.name}</b>
+                  </div>
                 </div>
-              ))
-            ) : (
-              <p className="muted">{t.sponsors.empty}</p>
-            )}
-          </div>
-        </section>
+              ) : (
+                <div className="regGrid">
+                  <form className="card" onSubmit={handleRegisterSubmit}>
+                    <div
+                      className="inclusionsChips"
+                      style={{
+                        marginTop: 0,
+                        marginBottom: 22,
+                        paddingTop: 0,
+                        borderTop: 'none',
+                      }}
+                    >
+                      {t.details.kitItems.map((inc) => (
+                        <div className="inclusionChip" key={inc}>
+                          <CheckCircle2 size={15} />
+                          <span>{inc}</span>
+                        </div>
+                      ))}
+                    </div>
 
-        <section className="band reveal" id="faq">
-          <div className="bandInner">
-            <div className="faqLayout">
-              <div className="faqIntro">
-                <div className="eyebrow">{t.faq.eyebrow}</div>
-                <h2>{t.faq.heading}</h2>
-                <p className="lead">{t.faq.lead}</p>
+                    {regError && <div className="alertBox alertError">{regError}</div>}
+
+                    <div className="formGrid">
+                      <div className="field fieldFull">
+                        <label>{t.register.fields.name}</label>
+                        <input
+                          required
+                          value={regForm.name}
+                          onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
+                          placeholder={t.register.fields.namePh}
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.dob}</label>
+                        <input
+                          type="date"
+                          required
+                          value={regForm.dob}
+                          onChange={(e) => setRegForm({ ...regForm, dob: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.gender}</label>
+                        <select
+                          value={regForm.gender}
+                          onChange={(e) => setRegForm({ ...regForm, gender: e.target.value })}
+                        >
+                          {GENDER_LABELS[lang].map((g) => (
+                            <option key={g.value} value={g.value}>
+                              {g.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.phone}</label>
+                        <input
+                          type="tel"
+                          required
+                          maxLength={15}
+                          value={regForm.phone}
+                          onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                          placeholder={t.register.fields.phonePh}
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.email}</label>
+                        <input
+                          type="email"
+                          value={regForm.email}
+                          onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                          placeholder={t.register.fields.emailPh}
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.instType}</label>
+                        <select
+                          value={regForm.institution_type}
+                          onChange={(e) =>
+                            handleInstitutionTypeChange(e.target.value as 'School' | 'College')
+                          }
+                        >
+                          <option value="School">{t.register.fields.instSchoolOpt}</option>
+                          <option value="College">{t.register.fields.instCollegeOpt}</option>
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label>
+                          {regForm.institution_type === 'School'
+                            ? t.register.fields.schoolName
+                            : t.register.fields.collegeName}
+                        </label>
+                        <input
+                          required
+                          value={regForm.institution}
+                          onChange={(e) =>
+                            setRegForm({ ...regForm, institution: e.target.value })
+                          }
+                          placeholder={
+                            regForm.institution_type === 'School'
+                              ? t.register.fields.schoolPh
+                              : t.register.fields.collegePh
+                          }
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label>
+                          {regForm.institution_type === 'School'
+                            ? t.register.fields.classLabel
+                            : t.register.fields.dept}
+                        </label>
+                        <select
+                          value={regForm.course}
+                          onChange={(e) => setRegForm({ ...regForm, course: e.target.value })}
+                        >
+                          {courseOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {lang === 'ta'
+                                ? regForm.institution_type === 'School'
+                                  ? CLASS_LABELS_TA[opt] || opt
+                                  : DEPARTMENT_LABELS_TA[opt] || opt
+                                : opt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.district}</label>
+                        <select
+                          value={regForm.district}
+                          onChange={(e) => setRegForm({ ...regForm, district: e.target.value })}
+                        >
+                          {DISTRICT_OPTIONS.map((dist) => (
+                            <option key={dist} value={dist}>
+                              {lang === 'ta' ? DISTRICT_LABELS_TA[dist] || dist : dist}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.tshirt}</label>
+                        <select
+                          value={regForm.t_shirt_size}
+                          onChange={(e) =>
+                            setRegForm({ ...regForm, t_shirt_size: e.target.value })
+                          }
+                        >
+                          {TSHIRT_SIZES.map((sz) => (
+                            <option key={sz} value={sz}>
+                              {sz}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.emergency}</label>
+                        <input
+                          type="tel"
+                          required
+                          maxLength={15}
+                          value={regForm.emergency_contact}
+                          onChange={(e) =>
+                            setRegForm({ ...regForm, emergency_contact: e.target.value })
+                          }
+                          placeholder={t.register.fields.emergencyPh}
+                        />
+                      </div>
+
+                      <div className="field fieldFull">
+                        <label>{t.register.fields.guardian}</label>
+                        <input
+                          value={regForm.guardian}
+                          required={regForm.institution_type === 'School'}
+                          onChange={(e) => setRegForm({ ...regForm, guardian: e.target.value })}
+                          placeholder={t.register.fields.guardianPh}
+                        />
+                      </div>
+
+                      <div className="field fieldFull">
+                        <label>{t.register.fields.utr}</label>
+                        <input
+                          required
+                          value={regForm.payment_ref}
+                          onChange={(e) =>
+                            setRegForm({
+                              ...regForm,
+                              payment_ref: e.target.value.toUpperCase(),
+                            })
+                          }
+                          placeholder={t.register.fields.utrPh}
+                        />
+                      </div>
+
+                      <div className="field fieldFull">
+                        <label className="consentBox">
+                          <input
+                            type="checkbox"
+                            checked={regForm.parent_consent}
+                            onChange={(e) =>
+                              setRegForm({ ...regForm, parent_consent: e.target.checked })
+                            }
+                          />
+                          <span>{t.register.consent}</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="btn btnPrimary"
+                      disabled={submitting || isCapacityFull}
+                      style={{ width: '100%', marginTop: 18 }}
+                    >
+                      {submitting
+                        ? '...'
+                        : isCapacityFull
+                        ? t.register.submitClosed
+                        : `${t.register.submitOpen} (₹${effectiveSite.fee})`}
+                    </button>
+                  </form>
+
+                  {/* UPI Payment Panel */}
+                  <aside className="upiBox">
+                    <span className="eyebrow">{t.register.upiTitle}</span>
+                    <h3 style={{ fontSize: '1.4rem', marginBottom: 6 }}>
+                      ₹{effectiveSite.fee}.00 — {t.register.upiAmountLabel}
+                    </h3>
+                    <p style={{ fontSize: '0.88rem', color: 'var(--muted)' }}>
+                      {t.register.upiNote}
+                    </p>
+
+                    <div className="upiQrFrame">
+                      <img src={site.qr_url || '/upi-qr.png'} alt="Official UPI Payment QR Code" />
+                    </div>
+
+                    <div className="upiMetaRow">
+                      <span>{t.register.upiIdLabel}</span>
+                      <strong>{effectiveSite.upi_id}</strong>
+                      <button
+                        type="button"
+                        className="btn btnSecondary btnSm"
+                        onClick={handleCopyUpi}
+                      >
+                        <Copy size={13} />
+                      </button>
+                    </div>
+
+                    <div className="upiMetaRow">
+                      <span>{t.register.upiRefLabel}</span>
+                      <strong>{clientPayRef}</strong>
+                    </div>
+
+                    <p
+                      style={{
+                        marginTop: 12,
+                        fontSize: '0.82rem',
+                        color: 'var(--muted)',
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      <Info
+                        size={14}
+                        style={{ display: 'inline', verticalAlign: 'middle', marginRight: 5 }}
+                      />
+                      {t.register.privacyNote}
+                    </p>
+                  </aside>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 7. VERIFICATION & PASS DOWNLOAD SECTION */}
+          <section id="verify" className="section sectionMuted">
+            <div className="wrap">
+              <div className="grid2">
+                {/* Official Registration Verification */}
+                <div className="verifyCard" style={{ width: '100%', margin: 0 }}>
+                  <span className="eyebrow">{t.verify.eyebrow}</span>
+                  <h2 style={{ fontSize: '1.9rem', marginBottom: 8 }}>{t.verify.heading}</h2>
+                  <p style={{ color: 'var(--muted)', marginBottom: 18 }}>{t.verify.sub}</p>
+
+                  <form
+                    className="verifyForm"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      runVerificationLookup(verifyCodeInput);
+                    }}
+                  >
+                    <input
+                      value={verifyCodeInput}
+                      onChange={(e) => setVerifyCodeInput(e.target.value.toUpperCase())}
+                      placeholder={t.verify.placeholder}
+                      style={{
+                        flex: 1,
+                        padding: '11px 14px',
+                        borderRadius: 10,
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--input-bg)',
+                      }}
+                    />
+                    <button type="submit" className="btn btnPrimary" disabled={verifyLoading}>
+                      {verifyLoading ? t.verify.checking : t.verify.btn}
+                    </button>
+                  </form>
+
+                  {verifyChecked && verifyResult && (
+                    <div
+                      style={{
+                        padding: 18,
+                        borderRadius: 14,
+                        background: 'var(--bg-soft)',
+                        border: '1px solid var(--border-strong)',
+                      }}
+                    >
+                      {!verifyResult.valid ? (
+                        <div>
+                          <span className="verifyStatusBadge verifyStatusBadge--invalid">
+                            {t.verify.invalidTitle}
+                          </span>
+                          <p style={{ fontSize: '0.92rem', color: 'var(--muted)' }}>
+                            {t.verify.invalidDesc}
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <span
+                            className={`verifyStatusBadge verifyStatusBadge--${
+                              verifyResult.payment_status === 'confirmed' ||
+                              verifyResult.upi_paid
+                                ? 'valid'
+                                : verifyResult.payment_status === 'failed'
+                                ? 'failed'
+                                : 'pending'
+                            }`}
+                          >
+                            {verifyResult.payment_status === 'confirmed' ||
+                            verifyResult.upi_paid
+                              ? t.verify.validTitle
+                              : verifyResult.payment_status === 'failed'
+                              ? t.verify.failedTitle
+                              : t.verify.pendingTitle}
+                          </span>
+                          <div className="passFieldsGrid">
+                            <div className="passField">
+                              <small>{t.register.pass.passId}</small>
+                              <strong>{verifyResult.registration_code}</strong>
+                            </div>
+                            <div className="passField">
+                              <small>{t.register.pass.labels.name}</small>
+                              <strong>{verifyResult.name}</strong>
+                            </div>
+                            <div className="passField">
+                              <small>{t.register.pass.labels.institution}</small>
+                              <strong>{verifyResult.institution}</strong>
+                            </div>
+                            <div className="passField">
+                              <small>{t.register.pass.labels.tshirt}</small>
+                              <strong>{verifyResult.t_shirt_size}</strong>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Printed Pass Retrieval */}
+                <div id="pass" className="verifyCard" style={{ width: '100%', margin: 0 }}>
+                  <span className="eyebrow">{t.register.pass.eyebrow}</span>
+                  <h2 style={{ fontSize: '1.9rem', marginBottom: 8 }}>
+                    {t.register.pass.title}
+                  </h2>
+                  <p style={{ color: 'var(--muted)', marginBottom: 18 }}>
+                    {t.register.pass.sub}
+                  </p>
+
+                  <form onSubmit={handleLookupPass} className="formGrid">
+                    <div className="field">
+                      <label>{t.register.pass.phoneLabel}</label>
+                      <input
+                        value={lookupPhone}
+                        onChange={(e) => setLookupPhone(e.target.value)}
+                        placeholder={t.register.pass.phonePh}
+                      />
+                    </div>
+                    <div className="field">
+                      <label>{t.register.pass.dobLabel}</label>
+                      <input
+                        type="date"
+                        value={lookupDob}
+                        onChange={(e) => setLookupDob(e.target.value)}
+                      />
+                    </div>
+                    <div className="field fieldFull">
+                      <button type="submit" className="btn btnPrimary" disabled={lookupLoading}>
+                        {lookupLoading
+                          ? t.register.pass.searching
+                          : t.register.pass.findBtn}
+                      </button>
+                    </div>
+                  </form>
+
+                  {lookupError && (
+                    <div className="alertBox alertError" style={{ marginTop: 14 }}>
+                      {lookupError}
+                    </div>
+                  )}
+                </div>
               </div>
+
+              {lookupPasses.length > 0 && (
+                <div style={{ marginTop: 28 }}>
+                  {lookupPasses.map((p) =>
+                    renderPassCard(p, lookupQrs[p.registration_code] || ''),
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 8. SPONSORS (Logo + Name Only) */}
+          {sponsors.length > 0 && (
+            <section className="section">
+              <div className="wrap">
+                <div className="sectionHead">
+                  <span className="eyebrow">{t.sponsors.eyebrow}</span>
+                  <h2>{t.sponsors.heading}</h2>
+                  <p>{t.sponsors.lead}</p>
+                </div>
+                <div className="sponsorGrid">
+                  {sponsors.map((sp) => (
+                    <div className="sponsorCard" key={sp.id}>
+                      {sp.logo_url && (
+                        <img src={sp.logo_url} alt={sp.name} className="sponsorLogo" />
+                      )}
+                      <div className="sponsorName">{sp.name}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* 9. FAQ */}
+          <section id="faq" className="section">
+            <div className="wrap">
+              <div className="sectionHead">
+                <span className="eyebrow">{t.faq.eyebrow}</span>
+                <h2>{t.faq.heading}</h2>
+                <p>{t.faq.lead}</p>
+              </div>
+
               <div className="faqList">
                 {t.faq.items.map((item, idx) => {
                   const isOpen = openFaq === idx;
                   return (
-                    <div className={`faqItem ${isOpen ? 'open' : ''}`} key={item.q}>
+                    <div className="faqItem" key={item.q}>
                       <button
                         type="button"
                         className="faqTrigger"
-                        aria-expanded={isOpen}
                         onClick={() => setOpenFaq(isOpen ? null : idx)}
                       >
                         <span>{item.q}</span>
-                        <ChevronDown size={18} />
+                        <ChevronDown
+                          size={18}
+                          style={{
+                            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                            transition: 'transform 0.2s ease',
+                          }}
+                        />
                       </button>
-                      {isOpen && <p className="faqAnswer">{item.a}</p>}
+                      {isOpen && <div className="faqAnswer">{item.a}</div>}
                     </div>
                   );
                 })}
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="registerWrap reveal" id="register">
-          <div className="registerInner">
-            <div className="stepsGrid">
-              {t.register.steps.map((item) => (
-                <div className="stepCard" key={item.step}>
-                  <span className="stepNum">
-                    {t.register.stepLabel} {item.step}
-                  </span>
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="registerSection">
-              <div>
-                <div className="eyebrow">{t.register.eyebrow}</div>
-                <h2>{t.register.heading}</h2>
-                <p>
-                  {t.register.introPrefix} <strong>{money(FIXED_FEE_NUM)}</strong>.{' '}
-                  {t.register.introDeadline} <strong>{formattedDeadline}</strong>.
-                </p>
-
-                <div className="paymentBox">
-                  <b>{t.register.upiTitle}</b>
-                  <p>
-                    {t.register.upiFee} {money(FIXED_FEE_NUM)}
-                  </p>
-                  <img
-                    className="qr zoomableImg"
-                    src={site.qr_url || '/upi-qr.png'}
-                    alt="Nitheesh Yuvaraj UPI payment QR code"
-                    title={t.hero.zoomHint}
-                    onClick={() =>
-                      setLightbox({
-                        src: site.qr_url || '/upi-qr.png',
-                        title: t.register.upiTitle,
-                        subtitle: `${upiId} · ₹450`,
-                      })
-                    }
-                  />
-                  <p>
-                    {t.register.upiIdLabel} <strong>{upiId}</strong>
-                  </p>
-                  <p className="payAmount">
-                    {t.register.upiAmountLabel} <strong>{money(FIXED_FEE_NUM)}</strong>
-                  </p>
-                  <div className="paymentActions">
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={() => copyText(upiId, 'upi')}
-                    >
-                      <Copy size={14} />
-                      {copiedKey === 'upi' ? t.register.copiedUpi : t.register.copyUpi}
-                    </button>
-                  </div>
-                  <small>{t.register.upiNote}</small>
-                </div>
+          {/* 10. ORGANISING LEADERSHIP & CONTACT */}
+          <section className="section sectionMuted">
+            <div className="wrap">
+              <div className="sectionHead">
+                <span className="eyebrow">{t.leadership.eyebrow}</span>
+                <h2>{t.leadership.heading}</h2>
+                <p>{t.leadership.lead}</p>
               </div>
 
-              <form className="regForm" onSubmit={register}>
-                <div className="formSectionTitle">{t.register.sec1}</div>
-                <div className="formgrid">
-                  <label>
-                    {t.register.fields.name}
-                    <input
-                      required
-                      placeholder={t.register.fields.namePh}
-                      value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    {t.register.fields.dob}
-                    <input
-                      required
-                      type="date"
-                      value={form.dob}
-                      onChange={(e) => setForm({ ...form, dob: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    {t.register.fields.gender}
-                    <select
-                      required
-                      value={form.gender}
-                      onChange={(e) => setForm({ ...form, gender: e.target.value })}
-                    >
-                      <option value="">{t.register.fields.genderSelect}</option>
-                      {GENDER_LABELS[lang].map((g) => (
-                        <option key={g.value} value={g.value}>
-                          {g.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {t.register.fields.phone}
-                    <input
-                      required
-                      placeholder={t.register.fields.phonePh}
-                      value={form.phone}
-                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    {t.register.fields.email}
-                    <input
-                      type="email"
-                      placeholder={t.register.fields.emailPh}
-                      value={form.email}
-                      onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    {t.register.fields.tshirt}
-                    <select
-                      required
-                      value={form.t_shirt_size}
-                      onChange={(e) => setForm({ ...form, t_shirt_size: e.target.value })}
-                    >
-                      <option value="">{t.register.fields.tshirtSelect}</option>
-                      {TSHIRT_SIZES.map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+              <div className="grid2">
+                <div className="card">
+                  <span className="eyebrow">{t.leadership.founderRole}</span>
+                  <h3>{effectiveSite.founder_name}</h3>
+                  <p style={{ marginTop: 8 }}>
+                    <Phone size={15} style={{ display: 'inline', marginRight: 6 }} />
+                    <a href={`tel:${effectiveSite.founder_contact}`}>
+                      {effectiveSite.founder_contact}
+                    </a>
+                  </p>
                 </div>
 
-                <div className="formSectionTitle">{t.register.sec2}</div>
-                <div className="formgrid">
-                  <label>
-                    {t.register.fields.instType}
-                    <select
-                      required
-                      value={form.institution_type}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          institution_type: e.target.value as 'School' | 'College',
-                          institution: '',
-                          course: '',
-                          custom_department: '',
-                        })
-                      }
-                    >
-                      <option value="School">{t.register.fields.instSchoolOpt}</option>
-                      <option value="College">{t.register.fields.instCollegeOpt}</option>
-                    </select>
-                  </label>
-                  <label>
-                    {form.institution_type === 'College'
-                      ? t.register.fields.collegeName
-                      : t.register.fields.schoolName}
+                <div className="card">
+                  <span className="eyebrow">{t.leadership.coordinatorRole}</span>
+                  <h3>{effectiveSite.lead_coordinator_name}</h3>
+                  <p style={{ marginTop: 8 }}>
+                    <Phone size={15} style={{ display: 'inline', marginRight: 6 }} />
+                    <a href={`tel:${effectiveSite.lead_coordinator_contact}`}>
+                      {effectiveSite.lead_coordinator_contact}
+                    </a>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      ) : (
+        /* ADMIN DASHBOARD */
+        <main className="adminShell">
+          <div className="wrap">
+            {!session ? (
+              <div className="verifyCard" style={{ maxWidth: 460 }}>
+                <span className="eyebrow">{t.admin.eyebrow}</span>
+                <h1 style={{ fontSize: '2.1rem', marginBottom: 8 }}>{t.admin.heading}</h1>
+                <p style={{ color: 'var(--muted)', marginBottom: 20 }}>{t.admin.sub}</p>
+
+                {authError && <div className="alertBox alertError">{authError}</div>}
+
+                <form
+                  onSubmit={handleAdminLogin}
+                  className="formGrid"
+                  style={{ gridTemplateColumns: '1fr' }}
+                >
+                  <div className="field">
+                    <label>{t.admin.email}</label>
                     <input
+                      type="email"
                       required
-                      placeholder={
-                        form.institution_type === 'College'
-                          ? t.register.fields.collegePh
-                          : t.register.fields.schoolPh
-                      }
-                      value={form.institution}
-                      onChange={(e) => setForm({ ...form, institution: e.target.value })}
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
                     />
-                  </label>
-                  {form.institution_type === 'College' ? (
-                    <>
-                      <label>
-                        {t.register.fields.dept}
-                        <select
-                          required
-                          value={form.course}
-                          onChange={(e) =>
-                            setForm({ ...form, course: e.target.value, custom_department: '' })
-                          }
+                  </div>
+                  <div className="field">
+                    <label>{t.admin.password}</label>
+                    <input
+                      type="password"
+                      required
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                    />
+                  </div>
+                  <button type="submit" className="btn btnPrimary">
+                    {t.admin.loginBtn}
+                  </button>
+                </form>
+              </div>
+            ) : !isAdminUser ? (
+              <div className="verifyCard" style={{ maxWidth: 520 }}>
+                <div className="alertBox alertError">{t.admin.noAdminRole}</div>
+                <button
+                  type="button"
+                  className="btn btnSecondary btnSm"
+                  onClick={() => supabase.auth.signOut()}
+                >
+                  <LogOut size={15} />
+                  {t.admin.signOut}
+                </button>
+              </div>
+            ) : (
+              <div>
+                <div className="adminToolbar">
+                  <div>
+                    <span className="eyebrow">{t.admin.secure}</span>
+                    <h1 style={{ fontSize: '2rem' }}>{t.admin.heading}</h1>
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`btn btnSm ${
+                        adminTab === 'registrations' ? 'btnPrimary' : 'btnSecondary'
+                      }`}
+                      onClick={() => setAdminTab('registrations')}
+                    >
+                      {t.admin.tabs.registrations}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btnSm ${
+                        adminTab === 'sponsors' ? 'btnPrimary' : 'btnSecondary'
+                      }`}
+                      onClick={() => setAdminTab('sponsors')}
+                    >
+                      {t.admin.tabs.sponsors}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btnSm ${
+                        adminTab === 'content' ? 'btnPrimary' : 'btnSecondary'
+                      }`}
+                      onClick={() => setAdminTab('content')}
+                    >
+                      {t.admin.tabs.website}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSecondary btnSm"
+                      onClick={() => supabase.auth.signOut()}
+                    >
+                      <LogOut size={15} />
+                      {t.admin.signOut}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 5 Summary Stat Cards */}
+                <div className="adminStats5">
+                  <div className="statCard">
+                    <span>{t.admin.stats.total}</span>
+                    <strong>{adminCounts.total}</strong>
+                  </div>
+                  <div className="statCard">
+                    <span>{t.admin.stats.confirmed}</span>
+                    <strong style={{ color: 'var(--success)' }}>{adminCounts.confirmed}</strong>
+                  </div>
+                  <div className="statCard">
+                    <span>{t.admin.stats.pending}</span>
+                    <strong style={{ color: 'var(--warn)' }}>{adminCounts.pending}</strong>
+                  </div>
+                  <div className="statCard">
+                    <span>{t.admin.stats.failed}</span>
+                    <strong style={{ color: 'var(--danger)' }}>{adminCounts.failed}</strong>
+                  </div>
+                  <div className="statCard">
+                    <span>{t.admin.stats.slots}</span>
+                    <strong>{adminCounts.available}</strong>
+                  </div>
+                </div>
+
+                {adminTab === 'registrations' && (
+                  <div>
+                    {/* Quick Verify ID Box */}
+                    <div className="card" style={{ marginBottom: 18 }}>
+                      <strong style={{ display: 'block', marginBottom: 10 }}>
+                        {t.admin.verifyTitle}
+                      </strong>
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                        <input
+                          value={adminVerifyInput}
+                          onChange={(e) => setAdminVerifyInput(e.target.value.toUpperCase())}
+                          placeholder={t.admin.verifyPh}
+                          style={{
+                            padding: '9px 12px',
+                            borderRadius: 9,
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--input-bg)',
+                            minWidth: 240,
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btnPrimary btnSm"
+                          onClick={async () => {
+                            const { data } = await supabase.rpc('verify_registration_code', {
+                              p_code: adminVerifyInput.trim().toUpperCase(),
+                            });
+                            setAdminVerifyResult((data as VerifyResult) || { valid: false });
+                          }}
                         >
-                          <option value="">{t.register.fields.deptSelect}</option>
-                          {COLLEGE_DEPARTMENTS.map((v) => (
-                            <option key={v} value={v}>
-                              {lang === 'ta' ? DEPARTMENT_LABELS_TA[v] || v : v}
+                          <QrCode size={15} />
+                          {t.admin.verifyBtn}
+                        </button>
+                        {adminVerifyResult && (
+                          <span
+                            className={`verifyStatusBadge verifyStatusBadge--${
+                              adminVerifyResult.valid
+                                ? adminVerifyResult.payment_status === 'confirmed'
+                                  ? 'valid'
+                                  : adminVerifyResult.payment_status === 'failed'
+                                  ? 'failed'
+                                  : 'pending'
+                                : 'invalid'
+                            }`}
+                            style={{ marginBottom: 0 }}
+                          >
+                            {adminVerifyResult.valid
+                              ? `${adminVerifyResult.registration_code} — ${adminVerifyResult.name} (${adminVerifyResult.payment_status})`
+                              : t.verify.invalidTitle}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Filters & Export Toolbar */}
+                    <div className="adminToolbar">
+                      <div className="adminFilters">
+                        <div style={{ position: 'relative' }}>
+                          <Search
+                            size={15}
+                            style={{
+                              position: 'absolute',
+                              left: 10,
+                              top: 12,
+                              color: 'var(--muted)',
+                            }}
+                          />
+                          <input
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder={t.admin.searchPh}
+                            style={{ paddingLeft: 32 }}
+                          />
+                        </div>
+
+                        <select
+                          value={instFilter}
+                          onChange={(e) => setInstFilter(e.target.value)}
+                        >
+                          <option value="ALL">{t.admin.allInstitutions}</option>
+                          {institutionsList.map((inst) => (
+                            <option key={inst} value={inst}>
+                              {inst}
                             </option>
                           ))}
                         </select>
-                      </label>
-                      {form.course === 'Other' && (
-                        <label>
-                          {t.register.fields.customDept}
+
+                        <select
+                          value={statusFilter}
+                          onChange={(e) =>
+                            setStatusFilter(
+                              e.target.value as 'ALL' | 'confirmed' | 'pending' | 'failed',
+                            )
+                          }
+                        >
+                          <option value="ALL">{t.admin.allStatuses}</option>
+                          <option value="confirmed">{t.admin.btn.confirmed}</option>
+                          <option value="pending">{t.admin.btn.pending}</option>
+                          <option value="failed">{t.admin.btn.failed}</option>
+                        </select>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btnSecondary btnSm"
+                          onClick={handleExportCsv}
+                        >
+                          <Download size={14} />
+                          {t.admin.exportCsv}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btnSecondary btnSm"
+                          onClick={handleExportExcel}
+                        >
+                          <FileSpreadsheet size={14} />
+                          {t.admin.exportExcel}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btnSecondary btnSm"
+                          onClick={handleExportReport}
+                        >
+                          <FileText size={14} />
+                          {t.admin.exportReport}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Participant Table */}
+                    <div className="tableWrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t.admin.cols.id}</th>
+                            <th>{t.admin.cols.name}</th>
+                            <th>{t.admin.cols.institution}</th>
+                            <th>{t.admin.cols.course}</th>
+                            <th>{t.admin.cols.tshirt}</th>
+                            <th>{t.admin.cols.phone}</th>
+                            <th>{t.admin.cols.utr}</th>
+                            <th>{t.admin.cols.status}</th>
+                            <th>{t.admin.cols.certificate}</th>
+                            <th>{t.admin.cols.registeredAt}</th>
+                            <th>{t.admin.cols.actions}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredAdminRegs.map((r) => {
+                            const st = normalizeStatus(r);
+                            return (
+                              <tr key={r.id}>
+                                <td>
+                                  <strong>{r.registration_code}</strong>
+                                </td>
+                                <td>{r.name}</td>
+                                <td>{r.institution}</td>
+                                <td>{r.course}</td>
+                                <td>{r.t_shirt_size}</td>
+                                <td>{r.phone}</td>
+                                <td>{r.payment_ref}</td>
+                                <td>{renderStatusPill(st)}</td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="btn btnGold btnSm"
+                                    onClick={() => handleIssueCertificate(r)}
+                                  >
+                                    <Award size={14} />
+                                    {r.certificate_issued
+                                      ? t.admin.btn.issued
+                                      : t.admin.btn.genCert}
+                                  </button>
+                                </td>
+                                <td>
+                                  {r.created_at
+                                    ? new Date(r.created_at).toLocaleString()
+                                    : '-'}
+                                </td>
+                                <td>
+                                  <div style={{ display: 'flex', gap: 6 }}>
+                                    <button
+                                      type="button"
+                                      className="btn btnSecondary btnSm"
+                                      title={t.admin.btn.viewDetails}
+                                      onClick={() => setDetailModalReg(r)}
+                                    >
+                                      <Eye size={14} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btnPrimary btnSm"
+                                      title={t.admin.btn.confirm}
+                                      onClick={() => handleSetPaymentStatus(r, 'confirmed')}
+                                    >
+                                      ✓
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btnSecondary btnSm"
+                                      title={t.admin.btn.edit}
+                                      onClick={() => setEditModalReg({ ...r })}
+                                    >
+                                      <Edit3 size={14} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btnDanger btnSm"
+                                      title={t.admin.btn.delete}
+                                      onClick={() => handleDeleteReg(r)}
+                                    >
+                                      <Trash2 size={14} />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'sponsors' && (
+                  <div className="grid2">
+                    <form className="card" onSubmit={handleSaveSponsor}>
+                      <h3>{t.admin.sponsorForm.addTitle}</h3>
+                      <div
+                        className="formGrid"
+                        style={{ gridTemplateColumns: '1fr', marginTop: 14 }}
+                      >
+                        <div className="field">
+                          <label>{t.admin.sponsorForm.fields.name}</label>
                           <input
                             required
-                            placeholder={t.register.fields.customDeptPh}
-                            value={form.custom_department}
+                            value={sponsorForm.name}
                             onChange={(e) =>
-                              setForm({ ...form, custom_department: e.target.value })
+                              setSponsorForm({ ...sponsorForm, name: e.target.value })
                             }
                           />
-                        </label>
-                      )}
-                    </>
-                  ) : (
-                    <label>
-                      {t.register.fields.classLabel}
-                      <select
-                        required
-                        value={form.course}
-                        onChange={(e) => setForm({ ...form, course: e.target.value })}
-                      >
-                        <option value="">{t.register.fields.classSelect}</option>
-                        {CLASS_OPTIONS.map((v) => (
-                          <option key={v} value={v}>
-                            {lang === 'ta' ? CLASS_LABELS_TA[v] || v : v}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <label>
-                    {t.register.fields.district}
-                    <select
-                      required
-                      value={form.district}
-                      onChange={(e) =>
-                        setForm({ ...form, district: e.target.value, custom_district: '' })
-                      }
-                    >
-                      <option value="">{t.register.fields.districtSelect}</option>
-                      {DISTRICT_OPTIONS.map((v) => (
-                        <option key={v} value={v}>
-                          {lang === 'ta' ? DISTRICT_LABELS_TA[v] || v : v}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {form.district === 'Other' && (
-                    <label>
-                      {t.register.fields.customDistrict}
-                      <input
-                        required
-                        placeholder={t.register.fields.customDistrictPh}
-                        value={form.custom_district}
-                        onChange={(e) => setForm({ ...form, custom_district: e.target.value })}
-                      />
-                    </label>
-                  )}
-                </div>
-
-                <div className="formSectionTitle">{t.register.sec3}</div>
-                <div className="formgrid">
-                  <label>
-                    {t.register.fields.guardian}
-                    <input
-                      required
-                      placeholder={t.register.fields.guardianPh}
-                      value={form.guardian}
-                      onChange={(e) => setForm({ ...form, guardian: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    {t.register.fields.emergency}
-                    <input
-                      required
-                      placeholder={t.register.fields.emergencyPh}
-                      value={form.emergency}
-                      onChange={(e) => setForm({ ...form, emergency: e.target.value })}
-                    />
-                  </label>
-                  <label style={{ gridColumn: '1 / -1' }}>
-                    {t.register.fields.utr}
-                    <input
-                      required
-                      placeholder={t.register.fields.utrPh}
-                      value={form.payment_ref}
-                      onChange={(e) => setForm({ ...form, payment_ref: e.target.value })}
-                    />
-                  </label>
-                </div>
-
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={form.consent}
-                    onChange={(e) => setForm({ ...form, consent: e.target.checked })}
-                    required
-                  />
-                  <span>{t.register.consent}</span>
-                </label>
-
-                <button className="goldbtn" disabled={!registrationsOpen}>
-                  {registrationsOpen ? t.register.submitOpen : t.register.submitClosed}
-                </button>
-
-                {successCode && (
-                  <div className="successCode">
-                    <div className="successCodeHead">
-                      <div>
-                        <b>{t.register.successTitle}</b>
-                        <br />
-                        <strong>{successCode}</strong>
+                        </div>
+                        <div className="field">
+                          <label>{t.admin.sponsorForm.fields.category}</label>
+                          <input
+                            value={sponsorForm.category}
+                            onChange={(e) =>
+                              setSponsorForm({ ...sponsorForm, category: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div className="field">
+                          <label>{t.admin.sponsorForm.uploadTab}</label>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleSponsorLogoUpload}
+                          />
+                        </div>
+                        <button type="submit" className="btn btnPrimary">
+                          {t.admin.btn.saveSponsor}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="outline"
-                        onClick={() => copyText(successCode, 'code')}
+                    </form>
+
+                    <div className="card">
+                      <h3>{t.admin.sponsorForm.recordsTitle}</h3>
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 12,
+                          marginTop: 14,
+                        }}
                       >
-                        <Copy size={14} />
-                        {copiedKey === 'code' ? t.register.copiedId : t.register.copyId}
-                      </button>
-                    </div>
-                    <span>{t.register.successNote}</span>
-                  </div>
-                )}
-
-                {latestPass && renderPassCard(latestPass, 'latest-pass')}
-
-                <p className="muted tiny">{t.register.privacyNote}</p>
-              </form>
-            </div>
-
-            <div className="passSection" id="pass">
-              <div className="passLookupCard">
-                <div className="eyebrow">
-                  <Ticket size={13} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-                  {t.register.pass.eyebrow}
-                </div>
-                <h3 style={{ font: "800 24px 'Plus Jakarta Sans', sans-serif", margin: '8px 0 8px' }}>
-                  {t.register.pass.title}
-                </h3>
-                <p className="lead" style={{ fontSize: 14 }}>
-                  {t.register.pass.sub}
-                </p>
-
-                <form className="passLookupForm" onSubmit={findPasses}>
-                  <label>
-                    {t.register.pass.phoneLabel}
-                    <input
-                      type="tel"
-                      placeholder={t.register.pass.phonePh}
-                      value={lookupPhone}
-                      onChange={(e) => setLookupPhone(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t.register.pass.dobLabel}
-                    <input
-                      type="date"
-                      value={lookupDob}
-                      onChange={(e) => setLookupDob(e.target.value)}
-                    />
-                  </label>
-                  <button type="submit" className="goldbtn" disabled={lookupLoading}>
-                    <Search size={15} />
-                    {lookupLoading ? t.register.pass.searching : t.register.pass.findBtn}
-                  </button>
-                  {(lookupPhone || lookupDob || lookupSubmitted) && (
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={() => {
-                        setLookupPhone('');
-                        setLookupDob('');
-                        setFoundPasses([]);
-                        setLookupError('');
-                        setLookupSubmitted(false);
-                      }}
-                    >
-                      {t.register.pass.clearBtn}
-                    </button>
-                  )}
-                </form>
-
-                {lookupError && <p className="notice">{lookupError}</p>}
-
-                {lookupSubmitted && !lookupError && (
-                  <>
-                    {foundPasses.length > 0 ? (
-                      <>
-                        <div className="passResultsBar">
-                          <strong>
-                            {foundPasses.length}{' '}
-                            {foundPasses.length === 1
-                              ? t.register.pass.foundSingle
-                              : t.register.pass.foundCount}
-                          </strong>
-                          <div className="passActions">
-                            {foundPasses.length > 1 && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="goldbtn"
-                                  style={{ padding: '9px 16px', fontSize: 12.5 }}
-                                  onClick={downloadAllFoundPasses}
-                                >
-                                  <Download size={15} /> {t.register.pass.downloadAll} (
-                                  {foundPasses.length})
-                                </button>
-                                <button
-                                  type="button"
-                                  className="outline"
-                                  onClick={() => triggerPrint(foundPasses)}
-                                >
-                                  <Printer size={15} /> {t.register.pass.printAll}
-                                </button>
-                              </>
-                            )}
+                        {adminSponsors.map((sp) => (
+                          <div
+                            key={sp.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 12,
+                              padding: 12,
+                              borderRadius: 10,
+                              border: '1px solid var(--border)',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                              {sp.logo_url && (
+                                <img
+                                  src={sp.logo_url}
+                                  alt={sp.name}
+                                  style={{ width: 48, height: 48, objectFit: 'contain' }}
+                                />
+                              )}
+                              <strong>{sp.name}</strong>
+                            </div>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button
+                                type="button"
+                                className="btn btnSecondary btnSm"
+                                onClick={async () => {
+                                  await supabase
+                                    .from('sponsors')
+                                    .update({ visible: !sp.visible })
+                                    .eq('id', sp.id);
+                                  await loadAdminData();
+                                  await loadPublicData();
+                                }}
+                              >
+                                {sp.visible ? t.admin.btn.hide : t.admin.btn.view}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btnDanger btnSm"
+                                onClick={async () => {
+                                  await supabase.from('sponsors').delete().eq('id', sp.id);
+                                  await loadAdminData();
+                                  await loadPublicData();
+                                  showToast(t.admin.notices.sponsorDeleted);
+                                }}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                        <div className="passGrid">
-                          {foundPasses.map((p) => renderPassCard(p, p.registration_code))}
-                        </div>
-                      </>
-                    ) : (
-                      <p className="muted" style={{ marginTop: 18 }}>
-                        {t.register.pass.noMatches}
-                      </p>
-                    )}
-                  </>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'content' && (
+                  <form className="card" onSubmit={handleSaveSiteSettings}>
+                    <h3>{t.admin.websiteTitle}</h3>
+                    <p style={{ color: 'var(--muted)', fontSize: '0.88rem', marginTop: 6 }}>
+                      {t.admin.websiteHelp}
+                    </p>
+                    <div className="formGrid" style={{ marginTop: 16 }}>
+                      <div className="field">
+                        <label>{t.admin.siteFields.title}</label>
+                        <input
+                          value={siteDraft.title}
+                          onChange={(e) => setSiteDraft({ ...siteDraft, title: e.target.value })}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{t.admin.siteFields.tagline}</label>
+                        <input
+                          value={siteDraft.tagline}
+                          onChange={(e) =>
+                            setSiteDraft({ ...siteDraft, tagline: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{t.admin.siteFields.date}</label>
+                        <input
+                          value={siteDraft.date}
+                          onChange={(e) =>
+                            setSiteDraft({ ...siteDraft, date: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{t.admin.siteFields.time}</label>
+                        <input
+                          value={siteDraft.time}
+                          onChange={(e) =>
+                            setSiteDraft({ ...siteDraft, time: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="field fieldFull">
+                        <label>{t.admin.siteFields.venue}</label>
+                        <input
+                          value={siteDraft.venue}
+                          onChange={(e) => setSiteDraft({ ...siteDraft, venue: e.target.value })}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{t.admin.siteFields.founder_name}</label>
+                        <input
+                          value={siteDraft.founder_name}
+                          onChange={(e) =>
+                            setSiteDraft({ ...siteDraft, founder_name: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{t.admin.siteFields.founder_contact}</label>
+                        <input
+                          value={siteDraft.founder_contact}
+                          onChange={(e) =>
+                            setSiteDraft({ ...siteDraft, founder_contact: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{t.admin.siteFields.lead_coordinator_name}</label>
+                        <input
+                          value={siteDraft.lead_coordinator_name}
+                          onChange={(e) =>
+                            setSiteDraft({
+                              ...siteDraft,
+                              lead_coordinator_name: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{t.admin.siteFields.lead_coordinator_contact}</label>
+                        <input
+                          value={siteDraft.lead_coordinator_contact}
+                          onChange={(e) =>
+                            setSiteDraft({
+                              ...siteDraft,
+                              lead_coordinator_contact: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="field fieldFull">
+                        <label>{t.admin.siteFields.about}</label>
+                        <textarea
+                          rows={3}
+                          value={siteDraft.about}
+                          onChange={(e) => setSiteDraft({ ...siteDraft, about: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                    <button type="submit" className="btn btnPrimary" style={{ marginTop: 18 }}>
+                      {t.admin.btn.saveSite}
+                    </button>
+                  </form>
                 )}
               </div>
-            </div>
+            )}
           </div>
-        </section>
+        </main>
+      )}
 
-        <section className="band reveal" id="leadership">
-          <div className="bandInner">
-            <div className="eyebrow">{t.leadership.eyebrow}</div>
-            <h2>{t.leadership.heading}</h2>
-            <p className="lead">{t.leadership.lead}</p>
-            <div className="leadershipGrid">
-              {[
-                {
-                  role: t.leadership.founderRole,
-                  name: site.founder_name,
-                  contact: site.founder_contact,
-                },
-                {
-                  role: t.leadership.coordinatorRole,
-                  name: site.lead_coordinator_name,
-                  contact: site.lead_coordinator_contact,
-                },
-              ].map((person) => {
-                const contactVal = person.contact.trim();
-                const isEmail = contactVal.includes('@');
-                const href = contactVal
-                  ? isEmail
-                    ? `mailto:${contactVal}`
-                    : `tel:${contactVal.replaceAll(/\s+/g, '')}`
-                  : '';
-                return (
-                  <div className="leaderCard" key={person.role}>
-                    <span className="leaderRole">
-                      <Users size={13} /> {person.role}
-                    </span>
-                    <h3>{person.name.trim() || person.role}</h3>
-                    <p className="leaderOrg">{t.leadership.org}</p>
-                    {contactVal ? (
-                      <a className="leaderContact" href={href}>
-                        {isEmail ? <Mail size={15} /> : <Phone size={15} />}
-                        <span>{contactVal}</span>
-                      </a>
-                    ) : (
-                      <span className="leaderContact muted">
-                        <Phone size={15} />
-                        <span>{t.leadership.notSet}</span>
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+      {/* Footer */}
+      <footer className="footer noPrint">
+        <div className="wrap">
+          <div className="footerGrid">
+            <div>
+              <h4>{effectiveSite.organiser}</h4>
+              <p>
+                <strong>{effectiveSite.title}</strong>
+                <br />
+                "{effectiveSite.tagline}"
+              </p>
+              <p style={{ marginTop: 10 }}>
+                {effectiveSite.date} • {effectiveSite.time}
+                <br />
+                {effectiveSite.venue}
+              </p>
+            </div>
+            <div>
+              <h4>{t.footer.quickLinks}</h4>
+              <p>
+                <a href="#gallery">{t.footer.links.gallery}</a>
+                <br />
+                <a href="#schedule">{t.footer.links.schedule}</a>
+                <br />
+                <a href="#verify">{t.footer.links.verify}</a>
+                <br />
+                <a href="#register">{t.footer.links.register}</a>
+              </p>
+            </div>
+            <div>
+              <h4>{t.footer.contactTitle}</h4>
+              <p>
+                {effectiveSite.contact_phone}
+                <br />
+                {effectiveSite.contact_email}
+                <br />
+                {t.footer.motto}
+              </p>
             </div>
           </div>
-        </section>
-      </main>
-
-      <footer>
-        <div className="footerGrid">
-          <div>
-            <div className="footerBrandRow">
-              <img
-                className="footerBrandLogo"
-                src={logoSrc}
-                alt={`${siteText('organiser')} emblem`}
-                title={t.hero.zoomHint}
-                onClick={() =>
-                  setLightbox({
-                    src: logoSrc,
-                    title: siteText('organiser'),
-                    subtitle: t.hero.motto,
-                  })
-                }
-              />
-              <div>
-                <h4 style={{ marginBottom: 2 }}>{siteText('organiser')}</h4>
-                <small style={{ color: 'var(--emerald)', fontWeight: 700 }}>
-                  {t.footer.motto}
-                </small>
-              </div>
-            </div>
-            <p>
-              <strong>{siteText('title')}</strong> — {siteText('tagline')}
-            </p>
-            <p>
-              {siteText('date')} · {siteText('time')}
-            </p>
-            <p>
-              {siteText('venue')}, {siteText('district')}
-            </p>
-          </div>
-          <div>
-            <h4>{t.footer.quickLinks}</h4>
-            <div className="footerLinks">
-              <a href="#about">{t.footer.links.about}</a>
-              <a href="#schedule">{t.footer.links.schedule}</a>
-              <a href="#details">{t.footer.links.details}</a>
-              <a href="#guidelines">{t.footer.links.guidelines}</a>
-              <a href="#faq">{t.footer.links.faq}</a>
-              <a href="#register">{t.footer.links.register}</a>
-              <a href="#leadership">{t.footer.links.leadership}</a>
-            </div>
-          </div>
-          <div>
-            <h4>{t.footer.contactTitle}</h4>
-            <p>
-              {site.contact_email || site.contact_phone
-                ? [site.contact_phone, site.contact_email].filter(Boolean).join(' · ')
-                : t.footer.contactEmpty}
-            </p>
-            <p>{t.footer.notice}</p>
-          </div>
-        </div>
-        <div className="footerBottom">
-          <span>
-            {siteText('organiser')} · {siteText('title')}
-          </span>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="langSwitch" role="group" aria-label="Language switcher">
-              <button
-                type="button"
-                className={`langBtn ${lang === 'en' ? 'active' : ''}`}
-                onClick={() => setLang('en')}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                className={`langBtn ${lang === 'ta' ? 'active' : ''}`}
-                onClick={() => setLang('ta')}
-              >
-                தமிழ்
-              </button>
-            </div>
-            <button
-              type="button"
-              className="themeToggle"
-              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            >
-              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-              <span>{theme === 'dark' ? t.theme.footerToLight : t.theme.footerToDark}</span>
-            </button>
+          <div className="footerBottom">
+            <span>{t.footer.notice}</span>
+            <span>{t.hero.limitBanner}</span>
           </div>
         </div>
       </footer>
 
-      {showBackTop && (
-        <button
-          type="button"
-          className="backTop"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          aria-label="Scroll back to top"
-        >
-          <ArrowUp size={15} /> {t.footer.topBtn}
-        </button>
-      )}
-
-      <div className="mobileQuickBar" role="navigation" aria-label="Quick actions">
-        <a className="outline" href="#schedule">
-          {t.nav.schedule}
-        </a>
-        <a className="outline" href="#details">
-          {t.nav.details}
-        </a>
-        <a className="goldbtn" href="#register">
-          {t.hero.ctaRegister} · ₹450
-        </a>
-      </div>
-        </>
-      ) : (
-        <section className="adminArea" id="admin">
-        <div className="adminHead">
-          <div>
-            <div className="eyebrow">{t.admin.eyebrow}</div>
-            <h2>{t.admin.heading}</h2>
-            <p>{t.admin.sub}</p>
-          </div>
-          <span className="secure">
-            <ShieldCheck size={16} /> {t.admin.secure}
-          </span>
-        </div>
-
-        {!ready && <div className="warning">{t.admin.notConfigured}</div>}
-
-        {!session ? (
-          <form className="login" onSubmit={login}>
-            <label>
-              {t.admin.email}
-              <input
-                type="email"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              {t.admin.password}
-              <input
-                type="password"
-                value={loginPass}
-                onChange={(e) => setLoginPass(e.target.value)}
-                required
-              />
-            </label>
-            <button className="goldbtn" disabled={!ready}>
-              {t.admin.loginBtn}
-            </button>
-          </form>
-        ) : !isAdmin ? (
-          <div className="warning">
-            <span>{t.admin.noAdminRole}</span>
-            <button className="outline" onClick={() => supabase.auth.signOut()}>
-              {t.admin.signOut}
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="adminToolbar">
-              <div className="tabs">
-                {[
-                  ['overview', t.admin.tabs.overview],
-                  ['registrations', t.admin.tabs.registrations],
-                  ['sponsors', t.admin.tabs.sponsors],
-                  ['website', t.admin.tabs.website],
-                ].map(([v, l]) => (
-                  <button
-                    className={tab === v ? 'active' : ''}
-                    onClick={() => setTab(v)}
-                    key={v}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-              <button className="outline" onClick={() => supabase.auth.signOut()}>
-                <LogOut size={15} /> {t.admin.signOut}
-              </button>
-            </div>
-            {notice && <p className="notice">{notice}</p>}
-
-            {tab === 'overview' && (
-              <div className="stats">
-                <div>
-                  <Users />
-                  <small>{t.admin.stats.regs}</small>
-                  <strong>{regs.length}</strong>
-                </div>
-                <div>
-                  <Activity />
-                  <small>{t.admin.stats.payments}</small>
-                  <strong>
-                    {verifiedPaymentsCount} / {regs.filter((r) => r.payment_ref).length}
-                  </strong>
-                </div>
-                <div>
-                  <Handshake />
-                  <small>{t.admin.stats.sponsorVal}</small>
-                  <strong>{money(confirmedSponsorValue)}</strong>
-                </div>
-                <div>
-                  <Settings />
-                  <small>{t.admin.stats.target}</small>
-                  <strong>{site.target}</strong>
-                </div>
-              </div>
-            )}
-
-            {tab === 'registrations' && (
-              <>
-                <div className="sizeSummary">
-                  <b>{t.admin.sizeSummaryTitle}</b>
-                  {TSHIRT_SIZES.map((size) => (
-                    <span key={size}>
-                      {size}: <strong>{regs.filter((r) => r.t_shirt_size === size).length}</strong>
-                    </span>
-                  ))}
-                </div>
-                <div className="tableWrap">
-                  <div className="tableHead">
-                    <h3>
-                      {t.admin.regListTitle} ({filteredRegs.length}
-                      {regSearch ? ` ${t.admin.of} ${regs.length}` : ''})
-                    </h3>
-                    <div className="tableControls">
-                      <div className="searchWrap">
-                        <input
-                          className="searchInput"
-                          type="search"
-                          placeholder={t.admin.searchPh}
-                          value={regSearch}
-                          onChange={(e) => setRegSearch(e.target.value)}
-                        />
-                      </div>
-                      <button className="outline" onClick={exportCsv}>
-                        <Download size={15} /> {t.admin.exportCsv}
-                      </button>
-                    </div>
-                  </div>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t.admin.cols.id}</th>
-                        <th>{t.admin.cols.actions}</th>
-                        <th>{t.admin.cols.registeredAt}</th>
-                        <th>{t.admin.cols.name}</th>
-                        <th>{t.admin.cols.institution}</th>
-                        <th>{t.admin.cols.course}</th>
-                        <th>{t.admin.cols.tshirt}</th>
-                        <th>{t.admin.cols.phone}</th>
-                        <th>{t.admin.cols.utr}</th>
-                        <th>{t.admin.cols.payment}</th>
-                        <th>{t.admin.cols.consent}</th>
-                        <th>{t.admin.cols.tshirtIssued}</th>
-                        <th>{t.admin.cols.cert}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredRegs.map((r) => (
-                        <tr key={r.id}>
-                          <td>
-                            <b>{r.registration_code || '—'}</b>
-                          </td>
-                          <td>
-                            <div className="rowActions">
-                              <button
-                                type="button"
-                                className="outline"
-                                onClick={() => {
-                                  setConfirmDeleteRegId(null);
-                                  setEditingReg({ ...r });
-                                }}
-                              >
-                                <Edit3 size={13} /> {t.admin.btn.edit}
-                              </button>
-                              {confirmDeleteRegId === r.id ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="dangerbtn"
-                                    onClick={() => deleteRegistration(r)}
-                                  >
-                                    {t.admin.btn.confirm}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="outline"
-                                    onClick={() => setConfirmDeleteRegId(null)}
-                                  >
-                                    {t.admin.btn.cancel}
-                                  </button>
-                                </>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="dangerbtn"
-                                  onClick={() => setConfirmDeleteRegId(r.id)}
-                                >
-                                  <Trash2 size={13} /> {t.admin.btn.delete}
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                          <td>{formatRegDateTime(r.created_at)}</td>
-                          <td>{r.name}</td>
-                          <td>{r.institution}</td>
-                          <td>{r.course}</td>
-                          <td>{r.t_shirt_size || '—'}</td>
-                          <td>{r.phone}</td>
-                          <td>{r.payment_ref || '—'}</td>
-                          <td>
-                            <button
-                              type="button"
-                              className="outline"
-                              onClick={() => updateRegistrationFlag(r, 'upi_paid')}
-                            >
-                              {r.upi_paid ? t.admin.btn.verified : t.admin.btn.markVerified}
-                            </button>
-                          </td>
-                          <td>{r.parent_consent ? t.admin.btn.received : t.admin.btn.missing}</td>
-                          <td>
-                            <button
-                              type="button"
-                              className="outline"
-                              onClick={() => updateRegistrationFlag(r, 't_shirt_distributed')}
-                            >
-                              {r.t_shirt_distributed
-                                ? t.admin.btn.issued
-                                : t.admin.btn.markIssued}
-                            </button>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="outline"
-                              onClick={() => updateRegistrationFlag(r, 'certificate_issued')}
-                            >
-                              {r.certificate_issued ? t.admin.btn.issued : t.admin.btn.markIssued}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {editingReg && (
-                  <div className="editCard">
-                    <h3>
-                      {t.admin.editParticipant} {editingReg.registration_code}
-                    </h3>
-                    {editingReg.created_at && (
-                      <p className="muted tiny" style={{ marginTop: -10, marginBottom: 16 }}>
-                        {t.admin.registeredOn}: {formatRegDateTime(editingReg.created_at)}
-                      </p>
-                    )}
-                    <datalist id="course-options">
-                      {[...CLASS_OPTIONS, ...COLLEGE_DEPARTMENTS.filter((d) => d !== 'Other')].map(
-                        (v) => (
-                          <option key={v} value={v} />
-                        )
-                      )}
-                    </datalist>
-                    <div className="formgrid">
-                      {[
-                        'name',
-                        'dob',
-                        'gender',
-                        'phone',
-                        'email',
-                        'institution',
-                        'course',
-                        'district',
-                        'guardian',
-                        'emergency',
-                        'payment_ref',
-                        't_shirt_size',
-                      ].map((k) => (
-                        <label key={k}>
-                          {t.admin.regFields[k] || k.replaceAll('_', ' ')}
-                          {k === 'course' ? (
-                            <input
-                              list="course-options"
-                              value={editingReg[k] || ''}
-                              onChange={(e) =>
-                                setEditingReg({ ...editingReg, [k]: e.target.value })
-                              }
-                            />
-                          ) : k === 'gender' ? (
-                            <select
-                              value={editingReg[k] || ''}
-                              onChange={(e) =>
-                                setEditingReg({ ...editingReg, [k]: e.target.value })
-                              }
-                            >
-                              <option value="">{t.register.fields.genderSelect}</option>
-                              {GENDER_LABELS[lang].map((g) => (
-                                <option key={g.value} value={g.value}>
-                                  {g.label}
-                                </option>
-                              ))}
-                            </select>
-                          ) : k === 't_shirt_size' ? (
-                            <select
-                              value={editingReg[k] || ''}
-                              onChange={(e) =>
-                                setEditingReg({ ...editingReg, [k]: e.target.value })
-                              }
-                            >
-                              <option value="">{t.register.fields.tshirtSelect}</option>
-                              {TSHIRT_SIZES.map((v) => (
-                                <option key={v}>{v}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              type={k === 'dob' ? 'date' : 'text'}
-                              value={editingReg[k] || ''}
-                              onChange={(e) =>
-                                setEditingReg({ ...editingReg, [k]: e.target.value })
-                              }
-                            />
-                          )}
-                        </label>
-                      ))}
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, marginTop: 14 }}>
-                      <label className="check">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(editingReg.parent_consent)}
-                          onChange={(e) =>
-                            setEditingReg({ ...editingReg, parent_consent: e.target.checked })
-                          }
-                        />{' '}
-                        {t.admin.checks.consent}
-                      </label>
-                      <label className="check">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(editingReg.upi_paid)}
-                          onChange={(e) =>
-                            setEditingReg({ ...editingReg, upi_paid: e.target.checked })
-                          }
-                        />{' '}
-                        {t.admin.checks.paid}
-                      </label>
-                      <label className="check">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(editingReg.t_shirt_distributed)}
-                          onChange={(e) =>
-                            setEditingReg({
-                              ...editingReg,
-                              t_shirt_distributed: e.target.checked,
-                            })
-                          }
-                        />{' '}
-                        {t.admin.checks.tshirt}
-                      </label>
-                      <label className="check">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(editingReg.certificate_issued)}
-                          onChange={(e) =>
-                            setEditingReg({
-                              ...editingReg,
-                              certificate_issued: e.target.checked,
-                            })
-                          }
-                        />{' '}
-                        {t.admin.checks.cert}
-                      </label>
-                    </div>
-                    <div className="actions">
-                      <button type="button" className="goldbtn" onClick={saveRegistration}>
-                        <Save size={15} /> {t.admin.btn.saveChanges}
-                      </button>
-                      <button
-                        type="button"
-                        className="outline"
-                        onClick={() => setEditingReg(null)}
-                      >
-                        {t.admin.btn.cancel}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-
-            {tab === 'sponsors' && (
-              <div className="sponsorAdmin">
-                <div className="editCard">
-                  <h3>{editing ? t.admin.sponsorForm.editTitle : t.admin.sponsorForm.addTitle}</h3>
-                  <div className="formgrid">
-                    {(
-                      [
-                        ['name', t.admin.sponsorForm.fields.name],
-                        ['category', t.admin.sponsorForm.fields.category],
-                        ['amount', t.admin.sponsorForm.fields.amount],
-                        ['contact_name', t.admin.sponsorForm.fields.contact_name],
-                        ['phone', t.admin.sponsorForm.fields.phone],
-                        ['email', t.admin.sponsorForm.fields.email],
-                        ['status', t.admin.sponsorForm.fields.status],
-                        ['notes', t.admin.sponsorForm.fields.notes],
-                      ] as const
-                    ).map(([k, l]) => (
-                      <label key={k}>
-                        {l}
-                        {k === 'status' ? (
-                          <select
-                            value={sponsor.status}
-                            onChange={(e) => setSponsor({ ...sponsor, status: e.target.value })}
-                          >
-                            <option value="Prospective">
-                              {t.admin.sponsorForm.statuses.Prospective}
-                            </option>
-                            <option value="Confirmed">
-                              {t.admin.sponsorForm.statuses.Confirmed}
-                            </option>
-                            <option value="Inactive">
-                              {t.admin.sponsorForm.statuses.Inactive}
-                            </option>
-                          </select>
-                        ) : (
-                          <input
-                            value={(sponsor as any)[k]}
-                            type={k === 'amount' ? 'number' : 'text'}
-                            onChange={(e) =>
-                              setSponsor({ ...sponsor, [k]: e.target.value } as Sponsor)
-                            }
-                          />
-                        )}
-                      </label>
-                    ))}
-                  </div>
-
-                  <div style={{ marginTop: 18 }}>
-                    <span
-                      style={{
-                        display: 'block',
-                        fontSize: 12,
-                        color: 'var(--text-soft)',
-                        fontWeight: 500,
-                        marginBottom: 8,
-                      }}
-                    >
-                      {t.admin.sponsorForm.logoChoice}
-                    </span>
-                    <div className="tabs" style={{ marginBottom: 12 }}>
-                      <button
-                        type="button"
-                        className={logoSource === 'upload' ? 'active' : ''}
-                        onClick={() => {
-                          setLogoSource('upload');
-                          if (sponsor.logo_url.startsWith('http')) {
-                            setSponsor({ ...sponsor, logo_url: '' });
-                          }
-                        }}
-                      >
-                        {t.admin.sponsorForm.uploadTab}
-                      </button>
-                      <button
-                        type="button"
-                        className={logoSource === 'link' ? 'active' : ''}
-                        onClick={() => {
-                          setLogoSource('link');
-                          if (sponsor.logo_url.startsWith('data:')) {
-                            setSponsor({ ...sponsor, logo_url: '' });
-                          }
-                        }}
-                      >
-                        {t.admin.sponsorForm.linkTab}
-                      </button>
-                    </div>
-
-                    {logoSource === 'link' ? (
-                      <div className="sponsorLogoUpload" style={{ marginTop: 0 }}>
-                        {sponsor.logo_url ? (
-                          <img
-                            className="sponsorLogoPreview"
-                            src={sponsor.logo_url}
-                            alt="Sponsor logo preview"
-                            title={t.hero.zoomHint}
-                            onClick={() =>
-                              setLightbox({
-                                src: sponsor.logo_url,
-                                title: sponsor.name || 'Sponsor Logo',
-                              })
-                            }
-                          />
-                        ) : (
-                          <Handshake size={28} style={{ color: 'var(--gold)' }} />
-                        )}
-                        <div style={{ flex: 1, minWidth: 200, display: 'grid', gap: 8 }}>
-                          <input
-                            className="searchInput"
-                            placeholder={t.admin.sponsorForm.linkPh}
-                            value={sponsor.logo_url}
-                            onChange={(e) => setSponsor({ ...sponsor, logo_url: e.target.value })}
-                          />
-                          {sponsor.logo_url && (
-                            <button
-                              type="button"
-                              className="outline"
-                              style={{ justifySelf: 'start' }}
-                              onClick={() => setSponsor({ ...sponsor, logo_url: '' })}
-                            >
-                              {t.admin.btn.removeLogo}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="sponsorLogoUpload" style={{ marginTop: 0 }}>
-                        {sponsor.logo_url ? (
-                          <img
-                            className="sponsorLogoPreview"
-                            src={sponsor.logo_url}
-                            alt="Sponsor logo preview"
-                            title={t.hero.zoomHint}
-                            onClick={() =>
-                              setLightbox({
-                                src: sponsor.logo_url,
-                                title: sponsor.name || 'Sponsor Logo',
-                              })
-                            }
-                          />
-                        ) : (
-                          <Handshake size={28} style={{ color: 'var(--gold)' }} />
-                        )}
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: 8,
-                            alignItems: 'center',
-                          }}
-                        >
-                          <label className="outline" style={{ cursor: 'pointer', margin: 0 }}>
-                            <Upload size={14} /> {t.admin.btn.uploadImg}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              hidden
-                              onChange={handleSponsorLogoUpload}
-                            />
-                          </label>
-                          {sponsor.logo_url && (
-                            <button
-                              type="button"
-                              className="outline"
-                              onClick={() => setSponsor({ ...sponsor, logo_url: '' })}
-                            >
-                              {t.admin.btn.removeLogo}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="actions">
-                    <button type="button" className="goldbtn" onClick={saveSponsor}>
-                      <Save size={15} /> {t.admin.btn.saveSponsor}
-                    </button>
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={() => {
-                        setSponsor(blankSponsor);
-                        setEditing(null);
-                      }}
-                    >
-                      {t.admin.btn.clear}
-                    </button>
-                  </div>
-                </div>
-                <div className="tableWrap">
-                  <h3>{t.admin.sponsorForm.recordsTitle}</h3>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t.admin.sponsorForm.thLogo}</th>
-                        <th>{t.admin.sponsorForm.thCompany}</th>
-                        <th>{t.admin.sponsorForm.thPublic}</th>
-                        <th>{t.admin.sponsorForm.thCat}</th>
-                        <th>{t.admin.sponsorForm.thAmt}</th>
-                        <th>{t.admin.sponsorForm.thStatus}</th>
-                        <th>{t.admin.sponsorForm.thAct}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sponsors.map((s) => (
-                        <tr key={s.id}>
-                          <td>
-                            {s.logo_url ? (
-                              <img
-                                className="sponsorThumb"
-                                src={s.logo_url}
-                                alt={`${s.name} logo`}
-                                title={t.hero.zoomHint}
-                                onClick={() =>
-                                  setLightbox({
-                                    src: s.logo_url,
-                                    title: s.name,
-                                    subtitle: t.sponsors.lightboxSub,
-                                  })
-                                }
-                              />
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td>
-                            <b>{s.name}</b>
-                          </td>
-                          <td>
-                            <div className="rowActions">
-                              <button
-                                type="button"
-                                className={s.show_on_site ? 'outline' : 'goldbtn'}
-                                style={
-                                  s.show_on_site
-                                    ? undefined
-                                    : { padding: '7px 12px', fontSize: 12 }
-                                }
-                                onClick={() => toggleSponsorView(s)}
-                              >
-                                {s.show_on_site ? (
-                                  <>
-                                    <EyeOff size={14} /> {t.admin.btn.hide}
-                                  </>
-                                ) : (
-                                  <>
-                                    <Eye size={14} /> {t.admin.btn.view}
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          </td>
-                          <td>{s.category}</td>
-                          <td>{money(s.amount)}</td>
-                          <td>{t.admin.sponsorForm.statuses[s.status] || s.status}</td>
-                          <td>
-                            <div className="rowActions">
-                              <button
-                                type="button"
-                                className="iconbtn"
-                                title={t.admin.btn.edit}
-                                onClick={() => {
-                                  setConfirmDeleteSponsorId(null);
-                                  setLogoSource(
-                                    (s.logo_url || '').startsWith('http') ? 'link' : 'upload'
-                                  );
-                                  setSponsor({
-                                    ...blankSponsor,
-                                    ...s,
-                                    logo_url: s.logo_url || '',
-                                    show_on_site: Boolean(s.show_on_site),
-                                  });
-                                  setEditing(s.id || null);
-                                }}
-                              >
-                                <Edit3 size={15} />
-                              </button>
-                              {confirmDeleteSponsorId === s.id ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="dangerbtn"
-                                    onClick={() => s.id && removeSponsor(s.id)}
-                                  >
-                                    {t.admin.btn.confirm}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="outline"
-                                    onClick={() => setConfirmDeleteSponsorId(null)}
-                                  >
-                                    {t.admin.btn.cancel}
-                                  </button>
-                                </>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="iconbtn"
-                                  title={t.admin.btn.delete}
-                                  onClick={() => setConfirmDeleteSponsorId(s.id || null)}
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {tab === 'website' && (
-              <div className="editCard">
-                <h3>{t.admin.websiteTitle}</h3>
-                <div className="formgrid">
-                  {Object.entries(site).map(([k, v]) => (
-                    <label key={k}>
-                      {t.admin.siteFields[k] || k.replaceAll('_', ' ')}
-                      {k === 'about' || k === 'eligibility' || k === 'inclusions' ? (
-                        <textarea
-                          rows={3}
-                          value={v}
-                          onChange={(e) => setSite({ ...site, [k]: e.target.value })}
-                        />
-                      ) : k === 'fee' ? (
-                        <input type="text" value={FIXED_FEE} readOnly disabled />
-                      ) : (
-                        <input
-                          type={k === 'tshirt_deadline' ? 'date' : 'text'}
-                          value={v}
-                          onChange={(e) => setSite({ ...site, [k]: e.target.value })}
-                        />
-                      )}
-                    </label>
-                  ))}
-                </div>
-                <p className="muted tiny">{t.admin.websiteHelp}</p>
-                <button className="goldbtn" onClick={saveSite}>
-                  <Save size={15} /> {t.admin.btn.saveSite}
-                </button>
-              </div>
-            )}
-          </>
-        )}
-        {notice && <p className="notice">{notice}</p>}
-      </section>
-      )}
-
-      {printPasses && printPasses.length > 0 && (
-        <div className="printSheet" aria-hidden="true">
-          {printPasses.map((p) => renderPassCard(p, `print-${p.registration_code}`))}
-        </div>
-      )}
-
+      {/* Image Lightbox */}
       {lightbox && (
-        <div
-          className="lightboxOverlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label={lightbox.title}
-          onClick={() => setLightbox(null)}
-        >
+        <div className="modalOverlay" onClick={() => setLightbox(null)}>
           <div className="lightboxCard" onClick={(e) => e.stopPropagation()}>
-            <div className="lightboxHead">
+            <img src={lightbox.src} alt={lightbox.title} className="lightboxImg" />
+            <div
+              style={{
+                padding: '18px 22px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 14,
+              }}
+            >
               <div>
-                <strong>{lightbox.title}</strong>
-                {lightbox.subtitle && <small>{lightbox.subtitle}</small>}
+                <h3 style={{ fontSize: '1.35rem' }}>{lightbox.title}</h3>
+                <p style={{ fontSize: '0.92rem', color: 'var(--muted)' }}>
+                  {lightbox.caption}
+                </p>
               </div>
               <button
                 type="button"
-                className="lightboxClose"
+                className="btn btnSecondary btnSm"
                 onClick={() => setLightbox(null)}
-                aria-label="Close large image view"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
-            <img className="lightboxImg" src={lightbox.src} alt={lightbox.title} />
           </div>
         </div>
       )}
-    </>
+
+      {/* Admin View Participant Details Modal */}
+      {detailModalReg && (
+        <div className="modalOverlay" onClick={() => setDetailModalReg(null)}>
+          <div className="modalCard" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <span className="eyebrow">{detailModalReg.registration_code}</span>
+                <h3 style={{ fontSize: '1.5rem' }}>{detailModalReg.name}</h3>
+              </div>
+              <button
+                type="button"
+                className="iconBtn"
+                onClick={() => setDetailModalReg(null)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="passFieldsGrid">
+              <div className="passField">
+                <small>{t.admin.regFields.dob}</small>
+                <strong>{detailModalReg.dob || '-'}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.gender}</small>
+                <strong>{detailModalReg.gender}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.phone}</small>
+                <strong>{detailModalReg.phone}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.email}</small>
+                <strong>{detailModalReg.email || '-'}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.institution}</small>
+                <strong>
+                  {detailModalReg.institution} ({detailModalReg.institution_type || 'School'})
+                </strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.course}</small>
+                <strong>{detailModalReg.course}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.district}</small>
+                <strong>{detailModalReg.district}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.t_shirt_size}</small>
+                <strong>{detailModalReg.t_shirt_size}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.emergency}</small>
+                <strong>{detailModalReg.emergency_contact || '-'}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.guardian}</small>
+                <strong>{detailModalReg.guardian}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.regFields.payment_ref}</small>
+                <strong>{detailModalReg.payment_ref}</strong>
+              </div>
+              <div className="passField">
+                <small>{t.admin.cols.status}</small>
+                <div>{renderStatusPill(normalizeStatus(detailModalReg))}</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 20 }}>
+              <button
+                type="button"
+                className="btn btnPrimary btnSm"
+                onClick={() => handleSetPaymentStatus(detailModalReg, 'confirmed')}
+              >
+                {t.admin.btn.confirmed}
+              </button>
+              <button
+                type="button"
+                className="btn btnSecondary btnSm"
+                onClick={() => handleSetPaymentStatus(detailModalReg, 'pending')}
+              >
+                {t.admin.btn.pending}
+              </button>
+              <button
+                type="button"
+                className="btn btnDanger btnSm"
+                onClick={() => handleSetPaymentStatus(detailModalReg, 'failed')}
+              >
+                {t.admin.btn.failed}
+              </button>
+              <button
+                type="button"
+                className="btn btnSecondary btnSm"
+                onClick={() => handleToggleTshirt(detailModalReg)}
+              >
+                {t.admin.cols.tshirtIssued}:{' '}
+                {detailModalReg.t_shirt_distributed ? 'Yes' : 'No'}
+              </button>
+              <button
+                type="button"
+                className="btn btnGold btnSm"
+                onClick={() => handleIssueCertificate(detailModalReg)}
+              >
+                <Award size={14} />
+                {t.admin.btn.genCert}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Edit Modal */}
+      {editModalReg && (
+        <div className="modalOverlay" onClick={() => setEditModalReg(null)}>
+          <form
+            className="modalCard"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveEditReg}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 16,
+              }}
+            >
+              <h3>
+                {t.admin.editParticipant} {editModalReg.registration_code}
+              </h3>
+              <button
+                type="button"
+                className="iconBtn"
+                onClick={() => setEditModalReg(null)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="formGrid">
+              <div className="field">
+                <label>{t.admin.regFields.name}</label>
+                <input
+                  value={editModalReg.name}
+                  onChange={(e) => setEditModalReg({ ...editModalReg, name: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>{t.admin.regFields.phone}</label>
+                <input
+                  value={editModalReg.phone}
+                  onChange={(e) => setEditModalReg({ ...editModalReg, phone: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>{t.admin.regFields.institution}</label>
+                <input
+                  value={editModalReg.institution}
+                  onChange={(e) =>
+                    setEditModalReg({ ...editModalReg, institution: e.target.value })
+                  }
+                />
+              </div>
+              <div className="field">
+                <label>{t.admin.regFields.course}</label>
+                <input
+                  value={editModalReg.course}
+                  onChange={(e) =>
+                    setEditModalReg({ ...editModalReg, course: e.target.value })
+                  }
+                />
+              </div>
+              <div className="field">
+                <label>{t.admin.regFields.t_shirt_size}</label>
+                <select
+                  value={editModalReg.t_shirt_size}
+                  onChange={(e) =>
+                    setEditModalReg({ ...editModalReg, t_shirt_size: e.target.value })
+                  }
+                >
+                  {TSHIRT_SIZES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>{t.admin.regFields.payment_status}</label>
+                <select
+                  value={normalizeStatus(editModalReg)}
+                  onChange={(e) =>
+                    setEditModalReg({
+                      ...editModalReg,
+                      payment_status: e.target.value,
+                      upi_paid: e.target.value === 'confirmed',
+                    })
+                  }
+                >
+                  <option value="pending">{t.admin.btn.pending}</option>
+                  <option value="confirmed">{t.admin.btn.confirmed}</option>
+                  <option value="failed">{t.admin.btn.failed}</option>
+                </select>
+              </div>
+              <div className="field fieldFull">
+                <label>{t.admin.regFields.payment_ref}</label>
+                <input
+                  value={editModalReg.payment_ref}
+                  onChange={(e) =>
+                    setEditModalReg({
+                      ...editModalReg,
+                      payment_ref: e.target.value.toUpperCase(),
+                    })
+                  }
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 18 }}>
+              <button
+                type="button"
+                className="btn btnSecondary btnSm"
+                onClick={() => setEditModalReg(null)}
+              >
+                {t.admin.btn.cancel}
+              </button>
+              <button type="submit" className="btn btnPrimary btnSm">
+                {t.admin.btn.saveChanges}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {toast && <div className="toast">{toast}</div>}
+    </div>
   );
 }
-
-export default App;
