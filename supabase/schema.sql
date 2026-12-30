@@ -223,9 +223,20 @@ $$;
 revoke all on function public.get_registration_stats() from public;
 grant execute on function public.get_registration_stats() to anon, authenticated;
 
--- Drop old 13-arg overload if present so only the unified 14-arg signature exists
-drop function if exists public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean);
-drop function if exists public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text);
+-- Drop any old submit_registration overloads so only the unified 14-arg signature exists
+do $$
+declare
+  fn record;
+begin
+  for fn in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'submit_registration'
+  loop
+    execute 'drop function if exists ' || fn.sig;
+  end loop;
+end $$;
 
 create or replace function public.submit_registration(
   p_name text,
@@ -478,3 +489,6 @@ end;
 $$;
 revoke all on function public.verify_registration_code(text) from public;
 grant execute on function public.verify_registration_code(text) to anon, authenticated;
+
+-- Force PostgREST API schema cache to reload immediately so new RPC signatures work right away.
+notify pgrst, 'reload schema';
