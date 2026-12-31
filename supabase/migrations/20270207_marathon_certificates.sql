@@ -5,6 +5,19 @@
 
 create extension if not exists pgcrypto;
 
+-- Ensure core admin helper exists if migration is run standalone
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'user' check (role in ('user','admin')),
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public
+as $$ select exists(select 1 from public.profiles where id = auth.uid() and role = 'admin'); $$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to anon, authenticated;
+
 -- 1. Attendance verification tracking on existing registrations (preserves all existing records)
 alter table public.registrations add column if not exists attendance_verified boolean not null default false;
 alter table public.registrations add column if not exists attendance_verified_at timestamptz;
@@ -30,6 +43,21 @@ create table if not exists public.marathon_certificates (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Upgrade columns non-destructively if marathon_certificates already existed previously
+alter table public.marathon_certificates add column if not exists registration_id uuid references public.registrations(id) on delete cascade;
+alter table public.marathon_certificates add column if not exists registration_code text;
+alter table public.marathon_certificates add column if not exists participant_name text not null default '';
+alter table public.marathon_certificates add column if not exists race_category text not null default '5 KM Marathon';
+alter table public.marathon_certificates add column if not exists certificate_number text;
+alter table public.marathon_certificates add column if not exists attendance_verified boolean not null default false;
+alter table public.marathon_certificates add column if not exists attendance_verified_at timestamptz;
+alter table public.marathon_certificates add column if not exists attendance_verified_by uuid references auth.users(id);
+alter table public.marathon_certificates add column if not exists generated_at timestamptz;
+alter table public.marathon_certificates add column if not exists storage_path text not null default '';
+alter table public.marathon_certificates add column if not exists generated_by uuid references auth.users(id);
+alter table public.marathon_certificates add column if not exists created_at timestamptz not null default now();
+alter table public.marathon_certificates add column if not exists updated_at timestamptz not null default now();
 
 create index if not exists marathon_certificates_category_idx
   on public.marathon_certificates (race_category);

@@ -67,6 +67,7 @@ type AdminPanelProps = {
   isAdminUser: boolean;
   schemaSyncPending: boolean;
   certSchemaPending: boolean;
+  certSchemaDetail?: string;
   site: SiteSettings;
   stats: RegistrationStats;
   adminRegs: AdminRegistration[];
@@ -84,6 +85,7 @@ export function AdminPanel({
   isAdminUser,
   schemaSyncPending,
   certSchemaPending,
+  certSchemaDetail,
   site,
   stats,
   adminRegs,
@@ -1454,11 +1456,30 @@ export function AdminPanel({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {certSchemaPending && (
               <div className="alertBox alertWarn">
-                Database migration required: Run{' '}
-                <strong>supabase/migrations/20270207_marathon_certificates.sql</strong> (or{' '}
-                <strong>supabase/schema.sql</strong>) in Supabase Dashboard → SQL Editor to enable the{' '}
-                <code>marathon_certificates</code> table, private{' '}
-                <code>marathon-certificates</code> storage bucket, and server-side Admin RPCs.
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div>
+                    Database migration required: Run{' '}
+                    <strong>supabase/migrations/20270207_marathon_certificates.sql</strong> (or{' '}
+                    <strong>supabase/schema.sql</strong>) in Supabase Dashboard → SQL Editor to enable the{' '}
+                    <code>marathon_certificates</code> table, private{' '}
+                    <code>marathon-certificates</code> storage bucket, and server-side Admin RPCs.
+                    {certSchemaDetail && (
+                      <div style={{ marginTop: 6, fontSize: '0.82rem', fontFamily: 'monospace' }}>
+                        Details: {certSchemaDetail}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btnSecondary btnSm"
+                    onClick={async () => {
+                      await refreshAllData();
+                      showToast('Re-checked Supabase connection.');
+                    }}
+                  >
+                    <RefreshCw size={13} /> Re-check Database
+                  </button>
+                </div>
               </div>
             )}
 

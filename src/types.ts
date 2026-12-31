@@ -144,7 +144,7 @@ export const DEFAULT_SITE: SiteSettings = {
   venue: 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode – 638152, Tamil Nadu',
   district: 'Erode District, Tamil Nadu',
   fee: '499',
-  target: 0,
+  target: 1000,
   about:
     'Organized by Namma Uzhavargal Foundation in celebration of World Environment Day 2027 (6 June 2027), GRAND MARATHON 2027 on 7 June 2027 welcomes men, women, boys, girls, school & college students, working professionals, senior citizens, beginners, and experienced runners to run for fitness, environmental awareness, and community unity — with Top 3 Cash Prizes across all categories!',
   inclusions:
@@ -285,15 +285,34 @@ export function sanitizeSiteFromDb(raw: Record<string, unknown>): SiteSettings {
           const resolvedTimeTa = isUnannouncedTime(entry.timeTa)
             ? def?.timeTa || resolvedTime
             : String(entry.timeTa).trim();
-          const resolvedSubTimings =
+          let resolvedSubTimings =
             Array.isArray(entry.subTimings) && entry.subTimings.length > 0
               ? entry.subTimings
               : def?.subTimings;
 
+          if (resolvedSubTimings && def?.id === 'sch-5') {
+            const hasWalk = resolvedSubTimings.some(
+              (s) => s.label?.toLowerCase().includes('1.5') || s.label?.toLowerCase().includes('awareness walk'),
+            );
+            const walkDef = def.subTimings?.find((s) => s.label.includes('1.5'));
+            if (!hasWalk && walkDef) {
+              resolvedSubTimings = [...resolvedSubTimings, walkDef];
+            }
+          }
+
+          const finalTime =
+            def?.id === 'sch-5' && resolvedTime === '6:40 AM – 7:00 AM'
+              ? def.time
+              : resolvedTime;
+          const finalTimeTa =
+            def?.id === 'sch-5' && resolvedTimeTa === '6:40 AM – 7:00 AM'
+              ? def.timeTa
+              : resolvedTimeTa;
+
           return {
             ...entry,
-            time: resolvedTime,
-            timeTa: resolvedTimeTa,
+            time: finalTime,
+            timeTa: finalTimeTa,
             ...(resolvedSubTimings ? { subTimings: resolvedSubTimings } : {}),
           };
         })
@@ -329,9 +348,40 @@ export function sanitizeSiteFromDb(raw: Record<string, unknown>): SiteSettings {
       c.name === '5 KM Chip Timed Run' ||
       c.name === '10 KM Marathon',
   );
-  const upgradedCategories = isLegacyDefaultCategories
-    ? DEFAULT_MARATHON_CATEGORIES
-    : mergedCategories;
+  const upgradedCategories = (
+    isLegacyDefaultCategories ? DEFAULT_MARATHON_CATEGORIES : mergedCategories
+  ).map((c) => {
+    const isWalk =
+      c.id === 'cat-1-5k' ||
+      c.distance?.includes('1.5') ||
+      c.name?.toLowerCase().includes('awareness walk');
+    if (isWalk) {
+      return {
+        ...c,
+        prizeNote: '',
+        prizeNoteTa: '',
+        prize1: '',
+        prize2: '',
+        prize3: '',
+      };
+    }
+    const usesGenericPrizeLabels =
+      !c.prize1 ||
+      c.prize1 === '1st Cash Prize' ||
+      c.prize2 === '2nd Cash Prize' ||
+      c.prize3 === '3rd Cash Prize';
+    if (usesGenericPrizeLabels) {
+      return {
+        ...c,
+        prizeNote: 'Top 3 Cash Prizes (Men & Women Separately)',
+        prizeNoteTa: 'முதல் 3 ரொக்கப் பரிசுகள் (ஆண்கள் & பெண்கள் தனித்தனியே)',
+        prize1: '₹3,000',
+        prize2: '₹2,000',
+        prize3: '₹1,000',
+      };
+    }
+    return c;
+  });
 
   return {
     ...DEFAULT_SITE,
@@ -347,7 +397,7 @@ export function sanitizeSiteFromDb(raw: Record<string, unknown>): SiteSettings {
     venue: pick('venue', DEFAULT_SITE.venue),
     district: pick('district', DEFAULT_SITE.district),
     fee: String(raw.fee ?? DEFAULT_SITE.fee).trim() || DEFAULT_SITE.fee,
-    target: Number(raw.target ?? 0) || 0,
+    target: Number(raw.target ?? 0) > 0 ? Number(raw.target) : 1000,
     about: pick('about', DEFAULT_SITE.about),
     inclusions: pick('inclusions', DEFAULT_SITE.inclusions),
     eligibility: pick('eligibility', DEFAULT_SITE.eligibility),

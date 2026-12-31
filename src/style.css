@@ -135,12 +135,13 @@ button, input, select, textarea {
 }
 
 .topbarInner {
+  max-width: 1440px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   min-height: 74px;
-  padding: 10px 0;
+  padding: 10px 24px;
 }
 
 .brand {
@@ -148,12 +149,12 @@ button, input, select, textarea {
   align-items: center;
   gap: 12px;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
 }
 
 .brandLogoWrap {
-  width: 56px;
-  height: 56px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   overflow: hidden;
   border: 2.5px solid var(--accent);
@@ -178,15 +179,15 @@ button, input, select, textarea {
 }
 
 .brandText strong {
-  font-size: 1.04rem;
+  font-size: 0.96rem;
   font-weight: 800;
   color: #ffffff;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
   white-space: nowrap;
 }
 
 .brandText span {
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   color: #ff946b;
   font-weight: 700;
   white-space: nowrap;
@@ -247,16 +248,18 @@ button, input, select, textarea {
 .navLinks {
   display: flex;
   align-items: center;
-  gap: 0;
+  justify-content: center;
+  gap: 2px;
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .navLinks a,
 .navLinkBtn {
-  padding: 6px 8px;
+  padding: 6px 7px;
   border-radius: 8px;
-  font-size: 0.84rem;
+  font-size: 0.81rem;
   font-weight: 600;
   color: #e2e8f0;
   background: transparent;
@@ -610,6 +613,193 @@ button, input, select, textarea {
 .heroMetaRow svg {
   color: var(--accent);
   flex-shrink: 0;
+}
+
+@keyframes limitedRainbowBorder {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes limitedPulseGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 90, 31, 0.5), 0 8px 24px rgba(255, 90, 31, 0.25);
+    transform: translateY(0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.14), 0 12px 30px rgba(251, 191, 36, 0.35);
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes dotPing {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.65;
+  }
+}
+
+.heroLimitedBanner {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ff5a1f, #f59e0b, #10b981, #ff5a1f);
+  background-size: 260% 260%;
+  animation: limitedRainbowBorder 4.5s linear infinite, limitedPulseGlow 2.4s ease-in-out infinite;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.92rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  max-width: 100%;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+}
+
+.limitedPulseDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 8px #ffffff;
+  flex-shrink: 0;
+  animation: dotPing 1.3s ease-in-out infinite;
+}
+
+.heroLimitedText {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.heroSlotsBadge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(10, 11, 16, 0.85);
+  color: #fde047;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: 1px solid rgba(253, 224, 71, 0.55);
+}
+
+.heroPricesBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(10, 11, 16, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 90, 31, 0.5);
+  margin-bottom: 16px;
+  max-width: 64ch;
+}
+
+.heroPricesSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.heroPricesHeading {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #ff946b;
+}
+
+.heroPricePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heroFeeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.heroFeeChip:hover {
+  border-color: var(--accent);
+  background: rgba(255, 90, 31, 0.22);
+  transform: translateY(-1px);
+}
+
+.heroFeeChip strong {
+  color: #ff946b;
+  font-size: 0.92rem;
+  font-weight: 900;
+}
+
+.heroPrizeChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.heroPrizeChip--gold {
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+
+.heroPrizeChip--silver {
+  background: rgba(226, 232, 240, 0.14);
+  border: 1px solid rgba(226, 232, 240, 0.45);
+  color: #f8fafc;
+}
+
+.heroPrizeChip--bronze {
+  background: rgba(217, 119, 6, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fdba74;
+}
+
+.heroCapBarWrap {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 90, 31, 0.4);
+}
+
+.heroCapBarMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #fde047;
+  margin-bottom: 8px;
 }
 
 .heroDeadlinePill {
@@ -2249,13 +2439,25 @@ th {
 }
 
 /* Responsive Breakpoints */
-@media (max-width: 1180px) {
+@media (max-width: 1560px) {
+  html[lang='ta'] .navLinks {
+    display: none;
+  }
+  html[lang='ta'] .mobileMenuBtn {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 1280px) {
   .navLinks {
     display: none;
   }
   .mobileMenuBtn {
     display: inline-flex;
   }
+}
+
+@media (max-width: 1180px) {
   .heroGrid,
   .regGrid,
   .grid4 {

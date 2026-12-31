@@ -108,8 +108,8 @@ export default function App() {
     total_count: 0,
     confirmed_count: 0,
     reserved_count: 0,
-    max_capacity: 0,
-    available_slots: -1,
+    max_capacity: 1000,
+    available_slots: 1000,
     highest_registration_code: 'NONE',
     next_registration_code: 'MY27-000001',
   });
@@ -206,6 +206,7 @@ export default function App() {
   const [isAdminUser, setIsAdminUser] = useState(false);
   const [schemaSyncPending, setSchemaSyncPending] = useState(false);
   const [certSchemaPending, setCertSchemaPending] = useState(false);
+  const [certSchemaDetail, setCertSchemaDetail] = useState('');
   const [adminRegs, setAdminRegs] = useState<AdminRegistration[]>([]);
   const [adminCerts, setAdminCerts] = useState<MarathonCertificateRecord[]>([]);
   const [adminSponsors, setAdminSponsors] = useState<Sponsor[]>([]);
@@ -359,10 +360,7 @@ export default function App() {
         supabase.from('registrations').select('*').order('created_at', { ascending: false }),
         supabase.from('sponsors').select('*').order('created_at', { ascending: false }),
         supabase.from('volunteers').select('*').order('created_at', { ascending: false }),
-        supabase
-          .from('marathon_certificates')
-          .select('*')
-          .order('updated_at', { ascending: false }),
+        supabase.from('marathon_certificates').select('*'),
       ]);
 
     if (regs) {
@@ -381,12 +379,19 @@ export default function App() {
     if (spList) setAdminSponsors(spList as Sponsor[]);
     if (vols) setAdminVolunteers(vols as VolunteerRecord[]);
 
-    if (certErr && isSchemaError(certErr)) {
+    if (certErr) {
+      setCertSchemaDetail(certErr.message || 'Unknown database error');
       setCertSchemaPending(true);
       setAdminCerts([]);
     } else if (certs) {
+      setCertSchemaDetail('');
       setCertSchemaPending(false);
-      setAdminCerts(certs as MarathonCertificateRecord[]);
+      const sortedCerts = [...(certs as MarathonCertificateRecord[])].sort((a, b) =>
+        String(b.updated_at || b.generated_at || b.created_at || '').localeCompare(
+          String(a.updated_at || a.generated_at || a.created_at || ''),
+        ),
+      );
+      setAdminCerts(sortedCerts);
     }
   };
 
@@ -1113,6 +1118,7 @@ export default function App() {
           isAdminUser={isAdminUser}
           schemaSyncPending={schemaSyncPending}
           certSchemaPending={certSchemaPending}
+          certSchemaDetail={certSchemaDetail}
           site={site}
           stats={stats}
           adminRegs={adminRegs}
@@ -1209,9 +1215,50 @@ export default function App() {
                     </div>
                   </div>
 
+                  <div className="heroLimitedBanner" role="status">
+                    <span className="limitedPulseDot" aria-hidden="true" />
+                    <span className="heroLimitedText">{t.hero.limitedBanner}</span>
+                    <span className="heroSlotsBadge">
+                      {Math.max(
+                        0,
+                        (stats.max_capacity > 0 ? stats.max_capacity : site.target || 1000) -
+                          stats.total_count,
+                      ).toLocaleString()}{' '}
+                      / {(stats.max_capacity > 0 ? stats.max_capacity : site.target || 1000).toLocaleString()}
+                    </span>
+                  </div>
+
                   <div className="heroDeadlinePill">
                     <Clock size={16} />
                     <span>{t.hero.deadlineLine}</span>
+                  </div>
+
+                  {/* Hero Starting Prices & Cash Prizes Overview */}
+                  <div className="heroPricesBox">
+                    <div className="heroPricesSection">
+                      <span className="heroPricesHeading">{t.hero.feesTitle}</span>
+                      <div className="heroPricePills">
+                        {activeCategories.map((cat) => (
+                          <button
+                            type="button"
+                            key={`hero-fee-${cat.id}`}
+                            className="heroFeeChip"
+                            onClick={() => handleSelectCategoryAndRegister(cat.name)}
+                          >
+                            <span>{cat.distance}</span>
+                            <strong>₹{cat.fee || site.fee}</strong>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="heroPricesSection">
+                      <span className="heroPricesHeading">{t.hero.prizesTitle}</span>
+                      <div className="heroPricePills">
+                        <span className="heroPrizeChip heroPrizeChip--gold">1st: ₹3,000</span>
+                        <span className="heroPrizeChip heroPrizeChip--silver">2nd: ₹2,000</span>
+                        <span className="heroPrizeChip heroPrizeChip--bronze">3rd: ₹1,000</span>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="heroInclusiveBadge">
@@ -1305,6 +1352,34 @@ export default function App() {
                     <div className="heroStatCell">
                       <span>{t.hero.liveStats.categories}</span>
                       <strong>{activeCategories.length}</strong>
+                    </div>
+                  </div>
+
+                  <div className="heroCapBarWrap">
+                    <div className="heroCapBarMeta">
+                      <span>{t.hero.limitedBanner}</span>
+                      <strong>
+                        {stats.total_count} /{' '}
+                        {(stats.max_capacity > 0 ? stats.max_capacity : site.target || 1000).toLocaleString()}
+                      </strong>
+                    </div>
+                    <div className="progressTrack" style={{ background: 'rgba(255,255,255,0.12)' }}>
+                      <div
+                        className="progressFill"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round(
+                              (stats.total_count /
+                                Math.max(
+                                  1,
+                                  stats.max_capacity > 0 ? stats.max_capacity : site.target || 1000,
+                                )) *
+                                100,
+                            ),
+                          )}%`,
+                        }}
+                      />
                     </div>
                   </div>
                 </aside>
@@ -1459,27 +1534,36 @@ export default function App() {
                             {lang === 'ta' ? cat.inclusionsTa || cat.inclusions : cat.inclusions}
                           </span>
                         </div>
-                        <div className="categoryMetaRow">
-                          <small>{t.categories.labels.prizes}</small>
-                          <span style={{ color: 'var(--accent)' }}>
-                            {lang === 'ta' ? cat.prizeNoteTa || cat.prizeNote : cat.prizeNote}
-                          </span>
-                          <div
-                            style={{
-                              marginTop: 6,
-                              padding: '8px 10px',
-                              borderRadius: 8,
-                              background: 'var(--accent-light)',
-                              border: '1px solid var(--accent-border)',
-                              fontSize: '0.8rem',
-                              lineHeight: 1.5,
-                            }}
-                          >
-                            <div>1st: {cat.prize1 || '1st Cash Prize'}</div>
-                            <div>2nd: {cat.prize2 || '2nd Cash Prize'}</div>
-                            <div>3rd: {cat.prize3 || '3rd Cash Prize'}</div>
-                          </div>
-                        </div>
+                        {!(
+                          cat.id === 'cat-1-5k' ||
+                          cat.distance?.includes('1.5') ||
+                          cat.name?.toLowerCase().includes('awareness walk')
+                        ) &&
+                          (cat.prizeNote || cat.prize1 || cat.prize2 || cat.prize3) && (
+                            <div className="categoryMetaRow">
+                              <small>{t.categories.labels.prizes}</small>
+                              {(cat.prizeNoteTa || cat.prizeNote) && (
+                                <span style={{ color: 'var(--accent)' }}>
+                                  {lang === 'ta' ? cat.prizeNoteTa || cat.prizeNote : cat.prizeNote}
+                                </span>
+                              )}
+                              <div
+                                style={{
+                                  marginTop: 6,
+                                  padding: '8px 10px',
+                                  borderRadius: 8,
+                                  background: 'var(--accent-light)',
+                                  border: '1px solid var(--accent-border)',
+                                  fontSize: '0.8rem',
+                                  lineHeight: 1.5,
+                                }}
+                              >
+                                <div>1st: {cat.prize1 || '₹3,000'}</div>
+                                <div>2nd: {cat.prize2 || '₹2,000'}</div>
+                                <div>3rd: {cat.prize3 || '₹1,000'}</div>
+                              </div>
+                            </div>
+                          )}
                       </div>
                     </div>
 

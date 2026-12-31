@@ -74,10 +74,14 @@ export const COPY = {
       venueBanner: 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode – 638152, Tamil Nadu',
       themeBadge: 'WORLD ENVIRONMENT DAY 2027 EDITION (6 JUNE 2027)',
       deadlineLine: 'Registration closes: 1 May 2027',
+      limitedBanner: 'LIMITED REGISTRATIONS – ONLY 1,000 PARTICIPANTS',
+      limitedSlotsLabel: 'Slots Available',
+      feesTitle: 'Registration Fees',
+      prizesTitle: 'Cash Prizes (3 KM, 5 KM & 10 KM — Men & Women Separately)',
       inclusivePill:
-        'OPEN TO EVERYONE • Top 3 Cash Prizes Across All Categories (1.5 KM, 3 KM, 5 KM & 10 KM)',
+        'OPEN TO EVERYONE • 1.5 KM Awareness Walk + Top 3 Cash Prizes for 3 KM, 5 KM & 10 KM',
       marqueeText:
-        'GRAND MARATHON 2027 • WORLD ENVIRONMENT DAY (6 JUNE 2027) • RACE DAY: 7 JUNE 2027 • 1.5 KM AWARENESS WALK (₹299) • 3 KM AWARENESS RUN (₹499) • 5 KM MARATHON RUN (₹499) • 10 KM CASH PRIZE PRO (₹599)',
+        'LIMITED REGISTRATIONS: ONLY 1,000 PARTICIPANTS • GRAND MARATHON 2027 (7 JUNE 2027) • 1.5 KM WALK ₹299 • 3 KM RUN ₹499 • 5 KM MARATHON ₹499 • 10 KM PRO ₹599 • CASH PRIZES ₹3,000 / ₹2,000 / ₹1,000',
       closedBanner: 'ONLINE REGISTRATION IS CURRENTLY CLOSED.',
       ctaRegister: 'REGISTER NOW',
       ctaCategories: 'VIEW RACE CATEGORIES',
@@ -605,10 +609,14 @@ export const COPY = {
       venueBanner: 'ஸ்ரீ அம்மன் கலையரங்கம், கொம்பனைப் புதூர் பேருந்து நிறுத்தம் அருகில், கொளத்துப்பாளையம், ஈரோடு – 638152',
       themeBadge: 'உலக சுற்றுச்சூழல் தினம் 2027 சிறப்பு மாரத்தான் (6 ஜூன் 2027)',
       deadlineLine: 'பதிவு கடைசி நாள்: 1 மே 2027',
+      limitedBanner: 'வரையறுக்கப்பட்ட பதிவுகள் – 1,000 பங்கேற்பாளர்கள் மட்டுமே',
+      limitedSlotsLabel: 'மீதமுள்ள இடங்கள்',
+      feesTitle: 'பதிவுக் கட்டணங்கள்',
+      prizesTitle: 'ரொக்கப் பரிசுகள் (3 கி.மீ, 5 கி.மீ & 10 கி.மீ — ஆண்கள் & பெண்கள் தனித்தனியே)',
       inclusivePill:
-        'அனைவருக்கும் திறந்த நிகழ்வு • 1.5 கி.மீ, 3 கி.மீ, 5 கி.மீ & 10 கி.மீ அனைத்துப் பிரிவுகளிலும் முதல் 3 இடங்களுக்கு ரொக்கப் பரிசு!',
+        'அனைவருக்கும் திறந்த நிகழ்வு • 1.5 கி.மீ விழிப்புணர்வு நடை + 3 கி.மீ, 5 கி.மீ & 10 கி.மீ பிரிவுகளுக்கு முதல் 3 ரொக்கப் பரிசுகள்!',
       marqueeText:
-        'மாபெரும் மாரத்தான் 2027 • உலக சுற்றுச்சூழல் தினம் (6 ஜூன் 2027) • நிகழ்வு: 7 ஜூன் 2027 • 1.5 கி.மீ நடை (₹299) • 3 கி.மீ ஓட்டம் (₹499) • 5 கி.மீ மாரத்தான் (₹499) • 10 கி.மீ புரோ (₹599)',
+        'வரையறுக்கப்பட்ட பதிவுகள்: 1,000 பங்கேற்பாளர்கள் மட்டுமே • மாபெரும் மாரத்தான் 2027 (7 ஜூன் 2027) • 1.5 கி.மீ ₹299 • 3 கி.மீ ₹499 • 5 கி.மீ ₹499 • 10 கி.மீ ₹599 • ரொக்கப் பரிசு ₹3,000 / ₹2,000 / ₹1,000',
       closedBanner: 'ஆன்லைன் பதிவு தற்போது மூடப்பட்டுள்ளது.',
       ctaRegister: 'இப்போது பதிவு செய்க',
       ctaCategories: 'பந்தயப் பிரிவுகளைப் பார்க்க',

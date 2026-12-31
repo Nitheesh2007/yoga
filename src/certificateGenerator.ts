@@ -95,9 +95,74 @@ export function getCertificateStoragePath(pass: RegPass): string {
   return `certificates/${catSlug}/${certNo}.pdf`;
 }
 
+function drawDiamondRule(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  y: number,
+  halfSpan: number,
+  stroke: string | CanvasGradient,
+) {
+  ctx.save();
+  ctx.strokeStyle = stroke;
+  ctx.fillStyle = stroke;
+  ctx.lineWidth = 2.5;
+
+  // Left & right wings stopping just before center diamond
+  ctx.beginPath();
+  ctx.moveTo(centerX - halfSpan, y);
+  ctx.lineTo(centerX - 18, y);
+  ctx.moveTo(centerX + 18, y);
+  ctx.lineTo(centerX + halfSpan, y);
+  ctx.stroke();
+
+  // Center diamond ornament
+  ctx.beginPath();
+  ctx.moveTo(centerX, y - 9);
+  ctx.lineTo(centerX + 9, y);
+  ctx.lineTo(centerX, y + 9);
+  ctx.lineTo(centerX - 9, y);
+  ctx.closePath();
+  ctx.fill();
+
+  // End dots
+  ctx.beginPath();
+  ctx.arc(centerX - halfSpan, y, 4, 0, Math.PI * 2);
+  ctx.arc(centerX + halfSpan, y, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWrappedCenteredText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  startY: number,
+  maxWidth: number,
+  lineHeight: number,
+): number {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  if (words.length === 0) return startY;
+  const lines: string[] = [];
+  let current = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const candidate = `${current} ${words[i]}`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = words[i];
+    }
+  }
+  lines.push(current);
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, x, startY + idx * lineHeight);
+  });
+  return startY + (lines.length - 1) * lineHeight;
+}
+
 /**
  * Generates a high-resolution Landscape A4 PDF (297mm x 210mm) certificate
- * using a premium Black, White & Gold design.
+ * using an executive Obsidian Black, Ivory White & Champagne Gold design.
  */
 export async function generateCertificatePdfBlob(
   pass: RegPass,
@@ -128,264 +193,413 @@ export async function generateCertificatePdfBlob(
   const certNumber = getCertificateNumber(regCode);
   const raceCategory = String(pass.marathon_category || pass.course || '5 KM Marathon').trim();
 
-  // Crisp White & Subtle Ivory Paper Background
-  ctx.fillStyle = '#fcfbf7';
+  // Metallic Champagne Gold Gradient
+  const goldGrad = ctx.createLinearGradient(120, 120, width - 120, height - 120);
+  goldGrad.addColorStop(0, '#8a5d07');
+  goldGrad.addColorStop(0.24, '#f5df86');
+  goldGrad.addColorStop(0.48, '#c99e2c');
+  goldGrad.addColorStop(0.74, '#fae89c');
+  goldGrad.addColorStop(1, '#7a5305');
+
+  const darkGoldText = '#8e6208';
+
+  // 1. Crisp Ivory-White Fine Paper Canvas + Warm Studio Radial Lighting
+  ctx.fillStyle = '#fdfcf8';
   ctx.fillRect(0, 0, width, height);
 
-  const glow = ctx.createRadialGradient(width / 2, height / 2, 180, width / 2, height / 2, 1260);
-  glow.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-  glow.addColorStop(1, 'rgba(212, 175, 55, 0.08)');
-  ctx.fillStyle = glow;
+  const paperGlow = ctx.createRadialGradient(
+    width / 2,
+    height / 2,
+    200,
+    width / 2,
+    height / 2,
+    1320,
+  );
+  paperGlow.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  paperGlow.addColorStop(0.72, 'rgba(252, 249, 240, 0.94)');
+  paperGlow.addColorStop(1, 'rgba(212, 175, 55, 0.11)');
+  ctx.fillStyle = paperGlow;
   ctx.fillRect(0, 0, width, height);
 
-  // Obsidian Black Outer Architectural Border
+  // Subtle Guilloché Rosette Watermark centered behind recipient area
+  ctx.save();
+  ctx.translate(width / 2, 920);
+  ctx.strokeStyle = 'rgba(184, 134, 11, 0.055)';
+  ctx.lineWidth = 1.6;
+  for (let r = 140; r <= 440; r += 38) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let a = 0; a < 24; a++) {
+    const angle = (a * Math.PI) / 12;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * 140, Math.sin(angle) * 140);
+    ctx.lineTo(Math.cos(angle) * 440, Math.sin(angle) * 440);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 2. Architectural Obsidian Matte Border + Dual Metallic Gold Keylines
   ctx.strokeStyle = '#0b0c10';
-  ctx.lineWidth = 26;
-  ctx.strokeRect(48, 48, width - 96, height - 96);
+  ctx.lineWidth = 34;
+  ctx.strokeRect(44, 44, width - 88, height - 88);
 
-  // Metallic Gold Inner Frame Gradient
-  const goldGrad = ctx.createLinearGradient(80, 80, width - 80, height - 80);
-  goldGrad.addColorStop(0, '#9c6e0c');
-  goldGrad.addColorStop(0.28, '#f3d97d');
-  goldGrad.addColorStop(0.5, '#d4af37');
-  goldGrad.addColorStop(0.76, '#f6e27a');
-  goldGrad.addColorStop(1, '#8a5d07');
-
+  // Exterior fine gold edge on outer black frame
   ctx.strokeStyle = goldGrad;
-  ctx.lineWidth = 7;
-  drawRoundedRect(ctx, 84, 84, width - 168, height - 168, 12);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(61, 61, width - 122, height - 122);
+
+  // Interior double champagne-gold mat border
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 6.5;
+  drawRoundedRect(ctx, 88, 88, width - 176, height - 176, 10);
   ctx.stroke();
 
-  // Thin Black Hairline Interior Rule
-  ctx.strokeStyle = 'rgba(11, 12, 16, 0.35)';
-  ctx.lineWidth = 2;
-  drawRoundedRect(ctx, 104, 104, width - 208, height - 208, 8);
+  ctx.strokeStyle = 'rgba(11, 12, 16, 0.24)';
+  ctx.lineWidth = 1.75;
+  drawRoundedRect(ctx, 106, 106, width - 212, height - 212, 6);
   ctx.stroke();
 
-  // Obsidian & Gold Ornamental Corner Accents
+  // Architectural Diagonal Corner Ribbons & L-Brackets
   const corners: Array<[number, number, number, number]> = [
-    [48, 48, 1, 1],
-    [width - 48, 48, -1, 1],
-    [48, height - 48, 1, -1],
-    [width - 48, height - 48, -1, -1],
+    [61, 61, 1, 1],
+    [width - 61, 61, -1, 1],
+    [61, height - 61, 1, -1],
+    [width - 61, height - 61, -1, -1],
   ];
   for (const [cx, cy, dx, dy] of corners) {
     ctx.save();
     ctx.fillStyle = '#0b0c10';
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + dx * 156, cy);
-    ctx.lineTo(cx, cy + dy * 156);
+    ctx.lineTo(cx + dx * 150, cy);
+    ctx.lineTo(cx, cy + dy * 150);
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = '#d4af37';
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = goldGrad;
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.moveTo(cx + dx * 18, cy + dy * 126);
-    ctx.lineTo(cx + dx * 126, cy + dy * 18);
+    ctx.moveTo(cx + dx * 20, cy + dy * 124);
+    ctx.lineTo(cx + dx * 124, cy + dy * 20);
+    ctx.stroke();
+
+    // Inner delicate gold corner L-flourish
+    ctx.strokeStyle = '#c99e2c';
+    ctx.lineWidth = 2.5;
+    const bx = cx + dx * 45;
+    const by = cy + dy * 45;
+    ctx.beginPath();
+    ctx.moveTo(bx + dx * 56, by);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(bx, by + dy * 56);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Top Header Dark Crest Band
-  drawRoundedRect(ctx, 210, 134, width - 420, 218, 18);
+  // 3. Symmetrical Executive Obsidian Header Crest Band
+  drawRoundedRect(ctx, 184, 134, width - 368, 224, 16);
   ctx.fillStyle = '#0b0c10';
   ctx.fill();
   ctx.strokeStyle = goldGrad;
   ctx.lineWidth = 3.5;
   ctx.stroke();
 
-  // Circular Foundation Logo Framed in Gold
+  // Inner dark subtle hairline inside crest
+  drawRoundedRect(ctx, 196, 146, width - 392, 200, 11);
+  ctx.strokeStyle = 'rgba(243, 217, 125, 0.28)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Left Medallion: Official Foundation Logo framed in double Champagne Gold bezel
   const logoImg = await loadImage(meta.logoUrl || '/logo.jpg');
+  const leftMedalX = 312;
+  const medalY = 246;
+  const medalR = 72;
   if (logoImg) {
-    const lx = 338;
-    const ly = 243;
-    const lr = 74;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+    ctx.arc(leftMedalX, medalY, medalR, 0, Math.PI * 2);
     ctx.closePath();
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.clip();
-    ctx.drawImage(logoImg, lx - lr, ly - lr, lr * 2, lr * 2);
+    ctx.drawImage(logoImg, leftMedalX - medalR, medalY - medalR, medalR * 2, medalR * 2);
     ctx.restore();
 
     ctx.strokeStyle = goldGrad;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+    ctx.arc(leftMedalX, medalY, medalR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(leftMedalX, medalY, medalR + 7, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Header Typography inside Dark Crest
+  // Right Symmetrical Medallion: Minimalist 2027 Commemorative Crest
+  const rightMedalX = width - 312;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(rightMedalX, medalY, medalR, 0, Math.PI * 2);
+  ctx.fillStyle = '#14161e';
+  ctx.fill();
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(rightMedalX, medalY, medalR - 11, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(243, 217, 125, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f3d97d';
-  ctx.font = '700 28px Georgia, serif';
-  ctx.fillText(organiserName.toUpperCase(), width / 2 + 42, 206);
+  ctx.font = '800 18px sans-serif';
+  ctx.fillText('OFFICIAL', rightMedalX, medalY - 18);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 34px Georgia, serif';
+  ctx.fillText('2027', rightMedalX, medalY + 18);
+  ctx.fillStyle = '#d4af37';
+  ctx.font = '700 16px sans-serif';
+  ctx.fillText('EDITION', rightMedalX, medalY + 44);
+  ctx.restore();
+
+  // Centered Header Typography (dead-center symmetry between medallions)
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f5df86';
+  ctx.font = '700 26px Georgia, serif';
+  ctx.fillText(organiserName.toUpperCase(), width / 2, 200);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 62px Georgia, serif';
-  ctx.fillText(truncateText(ctx, eventTitle.toUpperCase(), 1440), width / 2 + 42, 278);
+  ctx.fillText(truncateText(ctx, eventTitle.toUpperCase(), 1320), width / 2, 274);
 
   ctx.fillStyle = '#d4af37';
-  ctx.font = '600 24px sans-serif';
-  ctx.fillText('RUN FOR FITNESS  •  RUN FOR UNITY  •  RUN FOR A BETTER TOMORROW', width / 2 + 42, 322);
+  ctx.font = '700 22px sans-serif';
+  ctx.fillText('RUN FOR FITNESS   •   RUN FOR UNITY   •   RUN FOR A BETTER TOMORROW', width / 2, 322);
 
-  // Ornamental Gold Horizontal Rule
-  ctx.strokeStyle = goldGrad;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 420, 404);
-  ctx.lineTo(width / 2 + 420, 404);
-  ctx.stroke();
+  // 4. Primary Certificate Title & Presentation Section
+  drawDiamondRule(ctx, width / 2, 404, 460, goldGrad);
 
-  // Primary Certificate Heading
   ctx.fillStyle = '#0b0c10';
-  ctx.font = '800 72px Georgia, serif';
+  ctx.font = '800 76px Georgia, serif';
   ctx.fillText('CERTIFICATE OF PARTICIPATION', width / 2, 488);
 
-  ctx.fillStyle = '#9c6e0c';
-  ctx.font = 'italic 34px Georgia, serif';
-  ctx.fillText('This certificate is proudly presented to', width / 2, 570);
+  ctx.fillStyle = darkGoldText;
+  ctx.font = '700 21px sans-serif';
+  ctx.fillText('IN RECOGNITION OF ATHLETIC SPIRIT, DEDICATION & PARTICIPATION', width / 2, 532);
 
-  // Participant's Actual Full Name (auto-scaled)
-  let nameSize = 96;
+  ctx.fillStyle = '#5c4610';
+  ctx.font = 'italic 34px Georgia, serif';
+  ctx.fillText('This certificate is proudly presented to', width / 2, 598);
+
+  // Participant's Actual Full Name (auto-scaled, obsidian ink)
+  let nameSize = 102;
   const displayName = String(pass.name || 'Participant Name').trim();
   ctx.font = `800 ${nameSize}px Georgia, serif`;
-  while (nameSize > 48 && ctx.measureText(displayName).width > 1860) {
+  while (nameSize > 48 && ctx.measureText(displayName).width > 1800) {
     nameSize -= 4;
     ctx.font = `800 ${nameSize}px Georgia, serif`;
   }
   ctx.fillStyle = '#0b0c10';
-  ctx.fillText(displayName, width / 2, 682);
+  ctx.fillText(displayName, width / 2, 704);
 
-  // Metallic Gold Name Underline
-  ctx.strokeStyle = goldGrad;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 580, 718);
-  ctx.lineTo(width / 2 + 580, 718);
-  ctx.stroke();
+  drawDiamondRule(ctx, width / 2, 742, 620, goldGrad);
 
-  // Race Category Pill Badge (Black & Gold)
-  drawRoundedRect(ctx, width / 2 - 390, 756, 780, 68, 34);
+  // 5. Race Category Architectural Pill (Black & Champagne Gold)
+  drawRoundedRect(ctx, width / 2 - 410, 778, 820, 68, 34);
   ctx.fillStyle = '#0b0c10';
   ctx.fill();
   ctx.strokeStyle = goldGrad;
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.fillStyle = '#f3d97d';
-  ctx.font = '800 30px sans-serif';
+  ctx.fillStyle = '#f5df86';
+  ctx.font = '800 29px sans-serif';
   ctx.fillText(
-    truncateText(ctx, `RACE CATEGORY: ${raceCategory.toUpperCase()}`, 720),
+    truncateText(ctx, `RACE CATEGORY  •  ${raceCategory.toUpperCase()}`, 760),
     width / 2,
-    801,
+    822,
   );
 
-  // Recognition Body with Event Date & Venue
+  // 6. Citation Text with Clean Multi-Line Venue Support (never truncated with "...")
   ctx.fillStyle = '#1e293b';
-  ctx.font = '500 33px Georgia, serif';
-  ctx.fillText(
-    `for participating in ${eventTitle} held on ${eventDate}`,
-    width / 2,
-    892,
-  );
+  ctx.font = '500 32px Georgia, serif';
+  ctx.fillText(`For actively participating in ${eventTitle} held on ${eventDate}`, width / 2, 906);
+
   ctx.fillStyle = '#334155';
-  ctx.font = '600 29px Georgia, serif';
-  ctx.fillText(truncateText(ctx, `Venue: ${eventVenue}`, 1940), width / 2, 944);
-
-  // Registration ID & Certificate Number Badge Strip
-  drawRoundedRect(ctx, width / 2 - 530, 992, 1060, 74, 14);
-  ctx.fillStyle = '#f8f5ec';
-  ctx.fill();
-  ctx.strokeStyle = '#d4af37';
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
-  ctx.fillStyle = '#0b0c10';
-  ctx.font = '800 26px sans-serif';
-  ctx.fillText(
-    `REGISTRATION ID: ${regCode}     |     CERTIFICATE NO: ${certNumber}`,
+  ctx.font = '600 27px Georgia, serif';
+  const venueEndY = drawWrappedCenteredText(
+    ctx,
+    `Venue: ${eventVenue}`,
     width / 2,
-    1039,
+    954,
+    1820,
+    38,
   );
 
-  // Bottom Seal & Signature Zone
-  const sealY = 1422;
-
-  // Left: Issued Info
-  ctx.strokeStyle = '#0b0c10';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(270, 1468);
-  ctx.lineTo(790, 1468);
-  ctx.stroke();
-
-  ctx.fillStyle = '#0b0c10';
-  ctx.font = '700 28px sans-serif';
-  ctx.fillText(eventDate, 530, 1446);
-  ctx.fillStyle = '#475569';
-  ctx.font = '700 23px sans-serif';
-  ctx.fillText('Event Date & Verified Attendance Record', 530, 1510);
-
-  // Center: Gold & Black Official Seal Emblem
-  ctx.beginPath();
-  ctx.arc(width / 2, sealY, 106, 0, Math.PI * 2);
-  ctx.fillStyle = '#0b0c10';
+  // 7. Executive Dual-Cell Registration ID & Certificate Number Plaque
+  const plaqueY = Math.max(1010, venueEndY + 46);
+  const plaqueW = 1140;
+  const plaqueH = 88;
+  drawRoundedRect(ctx, width / 2 - plaqueW / 2, plaqueY, plaqueW, plaqueH, 14);
+  ctx.fillStyle = '#f9f6ed';
   ctx.fill();
   ctx.strokeStyle = goldGrad;
-  ctx.lineWidth = 8;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(width / 2, sealY, 86, 0, Math.PI * 2);
-  ctx.strokeStyle = '#f3d97d';
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  ctx.fillStyle = '#f3d97d';
-  ctx.font = '800 20px sans-serif';
-  ctx.fillText('OFFICIAL', width / 2, sealY - 22);
+  // Center vertical divider inside plaque
+  ctx.strokeStyle = 'rgba(138, 93, 7, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(width / 2, plaqueY + 14);
+  ctx.lineTo(width / 2, plaqueY + plaqueH - 14);
+  ctx.stroke();
+
+  // Left Cell: Registration ID
+  ctx.fillStyle = darkGoldText;
+  ctx.font = '800 17px sans-serif';
+  ctx.fillText('REGISTRATION ID', width / 2 - plaqueW / 4, plaqueY + 32);
+  ctx.fillStyle = '#0b0c10';
+  ctx.font = '800 30px sans-serif';
+  ctx.fillText(regCode, width / 2 - plaqueW / 4, plaqueY + 68);
+
+  // Right Cell: Certificate Number
+  ctx.fillStyle = darkGoldText;
+  ctx.font = '800 17px sans-serif';
+  ctx.fillText('CERTIFICATE NUMBER', width / 2 + plaqueW / 4, plaqueY + 32);
+  ctx.fillStyle = '#0b0c10';
+  ctx.font = '800 30px sans-serif';
+  ctx.fillText(certNumber, width / 2 + plaqueW / 4, plaqueY + 68);
+
+  // 8. Footer Triad: Left Committee Block, Center Serrated Gold Seal + Ribbon, Right Signature
+  const lineY = 1484;
+  const sealY = 1420;
+
+  // Left Signature Block: Event Date & Organising Committee
+  ctx.fillStyle = '#0b0c10';
+  ctx.font = '700 28px Georgia, serif';
+  ctx.fillText(eventDate, 510, lineY - 28);
+
+  ctx.strokeStyle = '#0b0c10';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(250, lineY);
+  ctx.lineTo(770, lineY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#0b0c10';
+  ctx.font = '800 24px sans-serif';
+  ctx.fillText('Organising Committee', 510, lineY + 38);
+  ctx.fillStyle = darkGoldText;
+  ctx.font = '700 20px sans-serif';
+  ctx.fillText('Verified Attendance Record', 510, lineY + 70);
+
+  // Center Ribbon Tails below Seal
+  ctx.save();
+  ctx.fillStyle = '#0b0c10';
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 2.5;
+  // Left ribbon tail
+  ctx.beginPath();
+  ctx.moveTo(width / 2 - 48, sealY + 74);
+  ctx.lineTo(width / 2 - 84, sealY + 188);
+  ctx.lineTo(width / 2 - 42, sealY + 162);
+  ctx.lineTo(width / 2 - 6, sealY + 188);
+  ctx.lineTo(width / 2 - 4, sealY + 78);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Right ribbon tail
+  ctx.beginPath();
+  ctx.moveTo(width / 2 + 48, sealY + 74);
+  ctx.lineTo(width / 2 + 84, sealY + 188);
+  ctx.lineTo(width / 2 + 42, sealY + 162);
+  ctx.lineTo(width / 2 + 6, sealY + 188);
+  ctx.lineTo(width / 2 + 4, sealY + 78);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Serrated Gold Seal Starburst Edge
+  const spikes = 32;
+  ctx.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const rad = i % 2 === 0 ? 116 : 104;
+    const ang = (i * Math.PI) / spikes;
+    const sx = width / 2 + Math.cos(ang) * rad;
+    const sy = sealY + Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(sx, sy);
+    else ctx.lineTo(sx, sy);
+  }
+  ctx.closePath();
+  ctx.fillStyle = goldGrad;
+  ctx.fill();
+
+  // Inner Black Seal Face
+  ctx.beginPath();
+  ctx.arc(width / 2, sealY, 94, 0, Math.PI * 2);
+  ctx.fillStyle = '#0b0c10';
+  ctx.fill();
+  ctx.strokeStyle = '#f5df86';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(width / 2, sealY, 80, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(245, 223, 134, 0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#f5df86';
+  ctx.font = '800 18px sans-serif';
+  ctx.fillText('OFFICIAL', width / 2, sealY - 24);
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 24px Georgia, serif';
-  ctx.fillText('MARATHON', width / 2, sealY + 12);
-  ctx.fillStyle = '#f3d97d';
+  ctx.fillText('MARATHON', width / 2, sealY + 10);
+  ctx.fillStyle = '#f5df86';
   ctx.font = '800 22px sans-serif';
-  ctx.fillText('2027', width / 2, sealY + 46);
+  ctx.fillText('2027', width / 2, sealY + 44);
+  ctx.restore();
 
-  // Right: Organiser's Authorised Signature Flourish & Block
+  // Right Block: Calligraphic Vector Signature Flourish + Authorised Signatory
   ctx.save();
-  ctx.strokeStyle = '#111827';
+  ctx.strokeStyle = '#0b0c10';
   ctx.lineWidth = 4.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(width - 700, 1428);
-  ctx.bezierCurveTo(width - 660, 1345, width - 605, 1362, width - 595, 1425);
-  ctx.bezierCurveTo(width - 570, 1378, width - 515, 1375, width - 485, 1422);
-  ctx.bezierCurveTo(width - 455, 1388, width - 405, 1394, width - 355, 1418);
+  ctx.moveTo(width - 690, lineY - 38);
+  ctx.bezierCurveTo(width - 646, lineY - 126, width - 586, lineY - 110, width - 576, lineY - 40);
+  ctx.bezierCurveTo(width - 552, lineY - 88, width - 498, lineY - 94, width - 466, lineY - 44);
+  ctx.bezierCurveTo(width - 434, lineY - 78, width - 384, lineY - 68, width - 332, lineY - 42);
+  ctx.moveTo(width - 650, lineY - 24);
+  ctx.quadraticCurveTo(width - 490, lineY - 14, width - 348, lineY - 30);
   ctx.stroke();
   ctx.restore();
 
   ctx.strokeStyle = '#0b0c10';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(width - 790, 1468);
-  ctx.lineTo(width - 270, 1468);
+  ctx.moveTo(width - 770, lineY);
+  ctx.lineTo(width - 250, lineY);
   ctx.stroke();
 
   ctx.fillStyle = '#0b0c10';
-  ctx.font = '800 27px sans-serif';
-  ctx.fillText(signatoryTitle, width - 530, 1510);
-  ctx.fillStyle = '#9c6e0c';
-  ctx.font = '700 22px sans-serif';
-  ctx.fillText(truncateText(ctx, `Organiser — ${organiserName}`, 520), width - 530, 1546);
+  ctx.font = '800 24px sans-serif';
+  ctx.fillText(signatoryTitle, width - 510, lineY + 38);
+  ctx.fillStyle = darkGoldText;
+  ctx.font = '700 20px sans-serif';
+  ctx.fillText(truncateText(ctx, `Organiser — ${organiserName}`, 520), width - 510, lineY + 70);
 
-  // Convert High-DPI Canvas into True Landscape A4 PDF (297mm x 210mm)
-  const imgData = canvas.toDataURL('image/jpeg', 0.94);
+  // Convert High-DPI Canvas into Crisp Lossless Landscape A4 PDF (297mm x 210mm)
+  const imgData = canvas.toDataURL('image/png');
   const pdf = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -400,7 +614,7 @@ export async function generateCertificatePdfBlob(
     creator: 'Namma Uzhavargal Foundation Admin Certificate System',
   });
 
-  pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
+  pdf.addImage(imgData, 'PNG', 0, 0, 297, 210, undefined, 'FAST');
 
   const blob = pdf.output('blob');
   const fileName = `${regCode}-${sanitizeFileSegment(displayName)}.pdf`;

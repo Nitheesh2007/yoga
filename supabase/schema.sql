@@ -199,7 +199,7 @@ insert into public.site_settings(id,data) values (
     'venue', 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode – 638152, Tamil Nadu',
     'district', 'Erode District, Tamil Nadu',
     'fee', '499',
-    'target', '0',
+    'target', '1000',
     'about', 'Organized by Namma Uzhavargal Foundation in celebration of World Environment Day 2027 (6 June 2027), GRAND MARATHON 2027 on 7 June 2027 brings men, women, boys, girls, students, working professionals, and senior citizens together — 1.5 KM Awareness Walk (₹299), 3 KM Awareness Run (₹499), 5 KM Marathon Run (₹499) & 10 KM Cash Prize Pro (₹599) with Top 3 Cash Prizes!',
     'inclusions', 'Official Event T-Shirt • Finisher Certificate • Refreshments / Food • Marathon Participation Benefits',
     'eligibility', 'Open to EVERYONE! Men, women, boys, girls, school & college students, working professionals, senior citizens, beginners and experienced runners. Parent/guardian consent is required for participants under 18 years.',
@@ -238,7 +238,7 @@ set data = data
       'reporting_time', 'To be announced by Organiser',
       'flagoff_time', 'To be announced by Organiser',
       'time', 'To be announced by Organiser',
-      'target', '0',
+      'target', '1000',
       'about', 'Organized by Namma Uzhavargal Foundation in celebration of World Environment Day 2027 (6 June 2027), GRAND MARATHON 2027 on 7 June 2027 brings men, women, boys, girls, students, working professionals, and senior citizens together — 1.5 KM Awareness Walk (₹299), 3 KM Awareness Run (₹499), 5 KM Marathon Run (₹499) & 10 KM Cash Prize Pro (₹599) with Top 3 Cash Prizes!',
       'inclusions', 'Official Event T-Shirt • Finisher Certificate • Refreshments / Food • Marathon Participation Benefits',
       'eligibility', 'Open to EVERYONE! Men, women, boys, girls, school & college students, working professionals, senior citizens, beginners and experienced runners. Parent/guardian consent is required for participants under 18 years.',
@@ -814,6 +814,21 @@ create table if not exists public.marathon_certificates (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Upgrade columns non-destructively if marathon_certificates already existed previously
+alter table public.marathon_certificates add column if not exists registration_id uuid references public.registrations(id) on delete cascade;
+alter table public.marathon_certificates add column if not exists registration_code text;
+alter table public.marathon_certificates add column if not exists participant_name text not null default '';
+alter table public.marathon_certificates add column if not exists race_category text not null default '5 KM Marathon';
+alter table public.marathon_certificates add column if not exists certificate_number text;
+alter table public.marathon_certificates add column if not exists attendance_verified boolean not null default false;
+alter table public.marathon_certificates add column if not exists attendance_verified_at timestamptz;
+alter table public.marathon_certificates add column if not exists attendance_verified_by uuid references auth.users(id);
+alter table public.marathon_certificates add column if not exists generated_at timestamptz;
+alter table public.marathon_certificates add column if not exists storage_path text not null default '';
+alter table public.marathon_certificates add column if not exists generated_by uuid references auth.users(id);
+alter table public.marathon_certificates add column if not exists created_at timestamptz not null default now();
+alter table public.marathon_certificates add column if not exists updated_at timestamptz not null default now();
 
 create index if not exists marathon_certificates_category_idx
   on public.marathon_certificates (race_category);
