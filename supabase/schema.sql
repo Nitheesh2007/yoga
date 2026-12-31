@@ -403,17 +403,11 @@ begin
     raise exception 'REGISTRATION CLOSED – ALL 1000 SLOTS HAVE BEEN FILLED.';
   end if;
 
-  if coalesce(trim(p_course), '') = '' then
-    raise exception 'Select a valid class or enter your college department.';
-  end if;
   if p_t_shirt_size not in ('S','M','L','XL','XXL') then
     raise exception 'Select a valid T-shirt size (S, M, L, XL, XXL).';
   end if;
   if coalesce(trim(p_name),'') = '' or coalesce(trim(p_phone),'') = '' or coalesce(trim(p_guardian),'') = '' or coalesce(trim(p_emergency),'') = '' or coalesce(trim(p_payment_ref),'') = '' then
     raise exception 'Please complete all required participant, contact and UPI payment reference details.';
-  end if;
-  if coalesce(p_institution_type, 'Public') in ('School', 'College') and coalesce(trim(p_institution), '') = '' then
-    raise exception 'Please enter your School or College name.';
   end if;
   if coalesce(p_parent_consent, false) is not true then
     raise exception 'Parent/guardian consent is required to submit registration.';
@@ -445,7 +439,7 @@ begin
   ) values (
     trim(p_name),p_dob,coalesce(p_gender,''),trim(p_phone),coalesce(p_email,''),
     case when coalesce(p_institution_type,'Public') in ('School','College','Public') then coalesce(p_institution_type,'Public') else 'Public' end,
-    coalesce(nullif(trim(p_institution), ''), 'General Public'),p_course,coalesce(p_district,''),trim(p_guardian),trim(p_emergency),trim(p_payment_ref),
+    coalesce(nullif(trim(p_institution), ''), 'General Public'),coalesce(nullif(trim(p_course), ''), 'General Public'),coalesce(p_district,''),trim(p_guardian),trim(p_emergency),trim(p_payment_ref),
     false,'pending',p_t_shirt_size,true,false,false
   ) returning coalesce(registration_code, '') into new_code;
 

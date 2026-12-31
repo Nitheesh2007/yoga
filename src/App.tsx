@@ -269,9 +269,9 @@ export default function App() {
     gender: 'Male',
     phone: '',
     email: '',
-    institution_type: 'School',
+    institution_type: 'Public',
     institution: '',
-    course: CLASS_OPTIONS[0],
+    course: '',
     district: DISTRICT_OPTIONS[0],
     t_shirt_size: 'M',
     emergency_contact: '',
@@ -722,12 +722,7 @@ export default function App() {
     setRegForm((prev) => ({
       ...prev,
       institution_type: nextType,
-      course:
-        nextType === 'School'
-          ? CLASS_OPTIONS[0]
-          : nextType === 'College'
-            ? COLLEGE_DEPARTMENTS[0]
-            : PUBLIC_CATEGORIES[0],
+      course: '',
     }));
   };
 
@@ -765,19 +760,8 @@ export default function App() {
       setRegError('Please enter a valid email address.');
       return;
     }
-    if (
-      (regForm.institution_type === 'School' || regForm.institution_type === 'College') &&
-      regForm.institution.trim().length < 2
-    ) {
-      setRegError('Please enter school or college name.');
-      return;
-    }
     if (emergencyDigits.length < 10) {
       setRegError('Please enter a valid 10-digit emergency contact number.');
-      return;
-    }
-    if (regForm.institution_type === 'School' && guardianVal.length < 2) {
-      setRegError('Parent / Guardian name is required for school students.');
       return;
     }
     if (!regForm.parent_consent) {
@@ -790,6 +774,7 @@ export default function App() {
     }
 
     const resolvedInstitution = regForm.institution.trim() || 'General Public';
+    const resolvedCourse = regForm.course.trim() || 'General Public';
 
     setSubmitting(true);
     const baseRpcPayload = {
@@ -799,7 +784,7 @@ export default function App() {
       p_phone: phoneDigits,
       p_email: regForm.email.trim() || null,
       p_institution: resolvedInstitution,
-      p_course: regForm.course,
+      p_course: resolvedCourse,
       p_district: regForm.district,
       p_guardian: guardianVal || emergencyDigits,
       p_emergency: emergencyDigits,
@@ -839,7 +824,7 @@ export default function App() {
       phone: phoneDigits,
       institution_type: regForm.institution_type,
       institution: resolvedInstitution,
-      course: regForm.course,
+      course: resolvedCourse,
       district: regForm.district,
       guardian: guardianVal || emergencyDigits,
       t_shirt_size: regForm.t_shirt_size,
@@ -855,9 +840,9 @@ export default function App() {
       gender: 'Male',
       phone: '',
       email: '',
-      institution_type: 'School',
+      institution_type: 'Public',
       institution: '',
-      course: CLASS_OPTIONS[0],
+      course: '',
       district: DISTRICT_OPTIONS[0],
       t_shirt_size: 'M',
       emergency_contact: '',
@@ -2155,7 +2140,6 @@ export default function App() {
                               : t.register.fields.publicOrgName}
                         </label>
                         <input
-                          required={regForm.institution_type !== 'Public'}
                           value={regForm.institution}
                           onChange={(e) =>
                             setRegForm({ ...regForm, institution: e.target.value })
@@ -2182,6 +2166,7 @@ export default function App() {
                           value={regForm.course}
                           onChange={(e) => setRegForm({ ...regForm, course: e.target.value })}
                         >
+                          <option value="">{t.register.fields.optionalSelect}</option>
                           {courseOptions.map((opt) => (
                             <option key={opt} value={opt}>
                               {lang === 'ta'
@@ -2244,7 +2229,6 @@ export default function App() {
                         <label>{t.register.fields.guardian}</label>
                         <input
                           value={regForm.guardian}
-                          required={regForm.institution_type === 'School'}
                           onChange={(e) => setRegForm({ ...regForm, guardian: e.target.value })}
                           placeholder={t.register.fields.guardianPh}
                         />
