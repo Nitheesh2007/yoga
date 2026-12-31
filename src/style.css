@@ -93,6 +93,7 @@ body {
 [lang='ta'] .eyebrow,
 [lang='ta'] .heroOrg,
 [lang='ta'] .limitBanner,
+[lang='ta'] .deadlineBanner,
 [lang='ta'] .heroDateLine,
 [lang='ta'] .statusPill,
 [lang='ta'] .capacityMetric span,
@@ -450,7 +451,44 @@ button, input, select, textarea {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  margin-bottom: 22px;
+  margin-bottom: 12px;
+}
+
+.deadlineBanner {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 9px 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #991b1b 0%,
+    #d97706 25%,
+    #b8892b 50%,
+    #0f766e 75%,
+    #991b1b 100%
+  );
+  background-size: 300% 100%;
+  animation: limitGradientShift 7s linear infinite reverse;
+  border: 2px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 6px 20px rgba(153, 27, 27, 0.22);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 24px;
+}
+
+.deadlineBanner:hover .deadlineMarqueeTrack {
+  animation-play-state: paused;
+}
+
+.deadlineMarqueeTrack {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: limitMarqueeRtl 18s linear infinite;
 }
 
 .limitBanner:hover .limitMarqueeTrack {
@@ -597,6 +635,82 @@ button, input, select, textarea {
   margin-bottom: 22px;
 }
 
+@keyframes deadlinePulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(184, 137, 43, 0.35), 0 4px 14px rgba(180, 35, 24, 0.14);
+    transform: translateY(0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(184, 137, 43, 0), 0 8px 20px rgba(180, 35, 24, 0.24);
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes deadlineDotPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.55;
+  }
+}
+
+.deadlineAlert {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #991b1b 0%, #b45309 50%, #144a24 100%);
+  background-size: 200% 100%;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  border: 1.5px solid rgba(253, 224, 71, 0.7);
+  animation: deadlinePulseGlow 2.4s ease-in-out infinite, limitGradientShift 6s linear infinite;
+  margin-bottom: 16px;
+  max-width: 100%;
+}
+
+.deadlinePulseDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fde047;
+  flex-shrink: 0;
+  animation: deadlineDotPulse 1.4s ease-in-out infinite;
+}
+
+.nextIdBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  background: var(--accent-light);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--gold);
+  margin-bottom: 22px;
+}
+
+.nextIdBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+
 .shareRow {
   display: flex;
   flex-wrap: wrap;
@@ -665,13 +779,38 @@ button, input, select, textarea {
   transition: width 0.5s ease;
 }
 
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.heroGrid > * {
+  animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.heroGrid > *:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
 /* Hero Summary Card */
 .heroCard {
   background: var(--surface);
   border: 1px solid var(--border-strong);
+  border-top: 4px solid var(--gold);
   border-radius: 20px;
   padding: 28px;
   box-shadow: var(--shadow-lg);
+  transition: transform 0.28s ease, box-shadow 0.28s ease;
+}
+
+.heroCard:hover {
+  transform: translateY(-2px);
 }
 
 .heroCardEmblem {
@@ -797,6 +936,16 @@ button, input, select, textarea {
   margin-bottom: 12px;
 }
 
+.sectionHead h2::after {
+  content: '';
+  display: block;
+  width: 60px;
+  height: 3px;
+  margin: 12px auto 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+}
+
 .sectionHead p {
   color: var(--muted);
   font-size: 1.02rem;
@@ -917,6 +1066,23 @@ button, input, select, textarea {
   border-radius: 16px;
   padding: 26px;
   box-shadow: var(--shadow-sm);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.grid3 > .card,
+.grid2 > .card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.grid3 > .card:hover,
+.grid2 > .card:hover,
+.sponsorCard:hover,
+.statCard:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+  border-color: var(--gold);
 }
 
 .card h3 {

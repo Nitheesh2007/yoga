@@ -111,7 +111,26 @@ type RegistrationStats = {
   reserved_count: number;
   max_capacity: number;
   available_slots: number;
+  next_registration_code: string;
 };
+
+function computeNextRegCode(rows: Array<{ registration_code?: string | null }>): string {
+  const used = new Set<number>();
+  for (const r of rows) {
+    const code = String(r.registration_code || '').trim().toUpperCase();
+    const match = /^MY27-([0-9]+)$/.exec(code);
+    if (match) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n >= 1 && n <= 1000) used.add(n);
+    }
+  }
+  for (let n = 1; n <= 1000; n++) {
+    if (!used.has(n)) {
+      return `MY27-${String(n).padStart(6, '0')}`;
+    }
+  }
+  return 'FULL';
+}
 
 type VerifyResult = {
   valid: boolean;
@@ -229,6 +248,7 @@ export default function App() {
     reserved_count: 0,
     max_capacity: 1000,
     available_slots: 1000,
+    next_registration_code: 'MY27-000001',
   });
   const [sponsors, setSponsors] = useState<Sponsor[]>([]);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -375,6 +395,8 @@ export default function App() {
           reserved_count: Number(row.reserved_count ?? 0),
           max_capacity: Number(row.max_capacity ?? 1000),
           available_slots: Number(row.available_slots ?? 1000),
+          next_registration_code:
+            String(row.next_registration_code || '').trim() || 'MY27-000001',
         });
       }
     }
@@ -480,6 +502,7 @@ export default function App() {
         reserved_count: pending,
         max_capacity: 1000,
         available_slots: Math.max(0, 1000 - confirmed - pending),
+        next_registration_code: computeNextRegCode(typed),
       });
     }
     if (spList) setAdminSponsors(spList as Sponsor[]);
@@ -620,7 +643,7 @@ export default function App() {
     if (
       !submittedPass ||
       !submittedPass.registration_code ||
-      normalizeStatus(submittedPass) !== 'confirmed'
+      normalizeStatus(submittedPass) === 'failed'
     ) {
       setSubmittedQr('');
       return;
@@ -629,15 +652,15 @@ export default function App() {
   }, [submittedPass]);
 
   useEffect(() => {
-    const confirmedPasses = lookupPasses.filter(
-      (p) => p.registration_code && normalizeStatus(p) === 'confirmed',
+    const activePasses = lookupPasses.filter(
+      (p) => p.registration_code && normalizeStatus(p) !== 'failed',
     );
-    if (confirmedPasses.length === 0) {
+    if (activePasses.length === 0) {
       setLookupQrs({});
       return;
     }
     Promise.all(
-      confirmedPasses.map(async (p) => [
+      activePasses.map(async (p) => [
         p.registration_code,
         await generateQrDataUrl(getVerificationUrl(p.registration_code)),
       ]),
@@ -777,8 +800,8 @@ export default function App() {
       guardian: guardianVal || emergencyDigits,
       t_shirt_size: regForm.t_shirt_size,
       payment_ref: utrClean,
-      upi_paid: Boolean(regCode),
-      payment_status: regCode ? 'confirmed' : 'pending',
+      upi_paid: false,
+      payment_status: 'pending',
       created_at: new Date().toISOString(),
     };
     setSubmittedPass(newPass);
@@ -1014,6 +1037,7 @@ export default function App() {
       reserved_count: pending,
       max_capacity: 1000,
       available_slots: Math.max(0, 1000 - confirmed - pending),
+      next_registration_code: computeNextRegCode(nextRegs),
     });
     if (detailModalReg?.id === reg.id) setDetailModalReg(null);
     if (submittedPass && submittedPass.payment_ref === reg.payment_ref) setSubmittedPass(null);
@@ -1321,7 +1345,7 @@ export default function App() {
   const renderPassCard = (pass: RegPass, qrDataUrl: string) => {
     const st = normalizeStatus(pass);
     const hasId = Boolean(pass.registration_code && pass.registration_code.trim());
-    const showConfirmedId = st === 'confirmed' && hasId;
+    const showAssignedId = st !== 'failed' && hasId;
     return (
       <div className="passCard" key={pass.registration_code || pass.payment_ref || pass.phone}>
         <div className="passHeader">
@@ -1334,7 +1358,7 @@ export default function App() {
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent)' }}>
-              {showConfirmedId
+              {showAssignedId
                 ? pass.registration_code
                 : st === 'failed'
                   ? 'NOT ISSUED'
@@ -1380,7 +1404,7 @@ export default function App() {
             </div>
           </div>
 
-          {showConfirmedId && qrDataUrl && (
+          {showAssignedId && qrDataUrl && (
             <div className="passQrWrap">
               <img src={qrDataUrl} alt={`QR ${pass.registration_code}`} className="passQrImg" />
               <small>{t.nav.verify}</small>
@@ -1389,15 +1413,15 @@ export default function App() {
         </div>
 
         <div className="passThankYou">
-          {showConfirmedId
+          {showAssignedId
             ? t.register.thankYou
             : st === 'failed'
               ? 'Payment verification failed. No Registration ID was issued.'
-              : 'Payment submitted. Your official Registration ID (MY27-000001+) and verification QR code will be generated once our team verifies your UPI payment.'}
+              : 'Registration submitted. Your first Registration ID (MY27-000001) will be issued once confirmed by Admin.'}
         </div>
 
         <div className="heroActions noPrint" style={{ marginTop: 16, marginBottom: 0 }}>
-          {showConfirmedId && (
+          {showAssignedId && (
             <>
               <button
                 type="button"
@@ -1415,14 +1439,16 @@ export default function App() {
                 <Printer size={16} />
                 {t.register.pass.printOne}
               </button>
-              <button
-                type="button"
-                className="btn btnGold btnSm"
-                onClick={() => downloadCertificatePng(pass, passMeta)}
-              >
-                <Award size={16} />
-                {t.admin.btn.genCert}
-              </button>
+              {st === 'confirmed' && (
+                <button
+                  type="button"
+                  className="btn btnGold btnSm"
+                  onClick={() => downloadCertificatePng(pass, passMeta)}
+                >
+                  <Award size={16} />
+                  {t.admin.btn.genCert}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -1587,6 +1613,30 @@ export default function App() {
                     ))}
                   </div>
                 )}
+              </div>
+
+              <div
+                className="deadlineBanner"
+                role="status"
+                aria-label={t.hero.deadlineHighlight}
+              >
+                <div className="deadlineMarqueeTrack">
+                  {[0, 1].map((loopIdx) => (
+                    <div
+                      className="limitMarqueeGroup"
+                      key={loopIdx}
+                      aria-hidden={loopIdx === 1}
+                    >
+                      {[0, 1, 2, 3].map((itemIdx) => (
+                        <span className="limitMarqueeItem" key={itemIdx}>
+                          <Clock size={15} className="limitSparkle" />
+                          <span>{t.hero.deadlineHighlight}</span>
+                          <span className={`limitDot limitDot--${(itemIdx + 2) % 4}`} />
+                        </span>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="heroGrid">
@@ -1910,11 +1960,32 @@ export default function App() {
                   {t.register.introPrefix} <strong>₹{effectiveSite.fee}</strong> —{' '}
                   {t.register.introInclusions}
                 </p>
+                <div style={{ marginTop: 14 }}>
+                  <div className="deadlineAlert" style={{ marginBottom: 0 }}>
+                    <span className="deadlinePulseDot" aria-hidden="true" />
+                    <Clock size={16} style={{ flexShrink: 0 }} />
+                    <span>{t.hero.deadlineHighlight}</span>
+                  </div>
+                </div>
               </div>
 
               {isCapacityFull && (
                 <div className="alertBox alertError" style={{ textAlign: 'center' }}>
                   {t.register.closedBanner}
+                </div>
+              )}
+
+              {!isCapacityFull && (
+                <div className="nextIdBanner">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <strong style={{ color: 'var(--text-strong)' }}>
+                      {t.register.nextIdLabel}
+                    </strong>
+                    <span className="nextIdBadge">{stats.next_registration_code}</span>
+                  </div>
+                  <span style={{ fontSize: '0.86rem', color: 'var(--muted)', fontWeight: 600 }}>
+                    {t.register.nextIdHint}
+                  </span>
                 </div>
               )}
 
@@ -2199,6 +2270,11 @@ export default function App() {
                       >
                         <Copy size={13} />
                       </button>
+                    </div>
+
+                    <div className="upiMetaRow">
+                      <span>{t.register.nextIdLabel}</span>
+                      <strong>{stats.next_registration_code}</strong>
                     </div>
 
                     <div className="upiMetaRow">

@@ -151,15 +151,15 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   ctx.font = '700 11px sans-serif';
   ctx.fillText('OFFICIAL PASS ID', width - 274, 80);
 
-  const isConfirmed =
-    (pass.payment_status === 'confirmed' || pass.upi_paid) &&
-    Boolean(pass.registration_code && pass.registration_code.trim());
+  const isConfirmed = pass.payment_status === 'confirmed' || pass.upi_paid;
   const isFailed = pass.payment_status === 'failed';
+  const hasAssignedId =
+    !isFailed && Boolean(pass.registration_code && pass.registration_code.trim());
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = isConfirmed ? '800 26px sans-serif' : '700 19px sans-serif';
+  ctx.font = hasAssignedId ? '800 26px sans-serif' : '700 19px sans-serif';
   ctx.fillText(
-    isConfirmed ? pass.registration_code : isFailed ? 'NOT ISSUED' : 'PENDING VERIFY',
+    hasAssignedId ? pass.registration_code : isFailed ? 'NOT ISSUED' : 'ID PENDING',
     width - 274,
     118,
   );
@@ -190,7 +190,7 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   ctx.font = '700 11.5px sans-serif';
   ctx.fillText(statusLabel, 76, 286);
 
-  // Verification QR code on right side (only once confirmed & ID issued)
+  // Verification QR code on right side (shown whenever Registration ID is assigned)
   drawRoundedRect(ctx, width - 238, 198, 184, 216, 14);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
@@ -198,7 +198,7 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  if (isConfirmed) {
+  if (hasAssignedId) {
     const verifyUrl = getVerificationUrl(pass.registration_code);
     const qrDataUrl = await generateQrDataUrl(verifyUrl);
     const qrImg = await loadImage(qrDataUrl);

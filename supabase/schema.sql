@@ -181,33 +181,63 @@ select setval(
   exists(select 1 from public.registrations where registration_code ~ '^MY27-[0-9]+$')
 );
 
--- Atomic database-side Registration ID generator:
--- 1) Never generates IDs for pending or failed payments.
--- 2) Assigns MY27-000001+ sequentially only upon confirmed payment.
--- 3) Preserves existing valid registration IDs.
--- 4) Automatically restarts from MY27-000001 ONLY when zero registration records remain in the database.
+-- Atomic database-side Registration ID generator (strictly 1,000 slots: MY27-000001 .. MY27-001000):
+-- 1) First registration stays pending (NULL registration_code) until confirmed by Admin.
+-- 2) Once at least one confirmed registration exists, subsequent submissions receive an ID immediately on INSERT.
+-- 3) Always picks the lowest unused slot in 1..1000 (so deleting MY27-000003 reuses MY27-000003 next).
+-- 4) Failed payments release any assigned ID (registration_code = NULL).
+-- 5) When all records are deleted, restarts cleanly from MY27-000001 (requiring 1st confirmation again).
 create or replace function public.assign_registration_code()
 returns trigger language plpgsql security definer set search_path = public
 as $$
 declare
+  has_confirmed_base boolean;
   is_confirmed boolean;
-  next_num bigint;
+  is_failed boolean;
+  next_num integer;
 begin
   is_confirmed := (coalesce(new.upi_paid, false) = true or coalesce(new.payment_status, 'pending') = 'confirmed');
+  is_failed := (coalesce(new.payment_status, 'pending') = 'failed' and coalesce(new.upi_paid, false) = false);
 
-  if is_confirmed then
+  if is_failed then
+    new.registration_code := null;
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    perform pg_advisory_xact_lock(20270207);
+    select exists(
+      select 1 from public.registrations
+      where (payment_status = 'confirmed' or upi_paid = true)
+        and coalesce(trim(registration_code), '') <> ''
+    ) into has_confirmed_base;
+
+    if not is_confirmed and not has_confirmed_base then
+      new.registration_code := null;
+      return new;
+    end if;
+  end if;
+
+  if is_confirmed or tg_op = 'INSERT' then
     if new.registration_code is null or trim(new.registration_code) = '' then
       perform pg_advisory_xact_lock(20270207);
-      select coalesce(max(substring(registration_code from 6)::bigint), 0) + 1
+      select gs.n
         into next_num
-        from public.registrations
-        where registration_code ~ '^MY27-[0-9]+$';
+        from generate_series(1, 1000) as gs(n)
+        where not exists (
+          select 1
+          from public.registrations r
+          where r.registration_code = 'MY27-' || lpad(gs.n::text, 6, '0')
+        )
+        order by gs.n
+        limit 1;
+
+      if next_num is null then
+        raise exception 'REGISTRATION CLOSED – ALL 1000 SLOTS HAVE BEEN FILLED.';
+      end if;
+
       perform setval('public.registration_code_seq', next_num, true);
       new.registration_code := 'MY27-' || lpad(next_num::text, 6, '0');
-    end if;
-  else
-    if tg_op = 'INSERT' then
-      new.registration_code := null;
     end if;
   end if;
 
@@ -249,6 +279,7 @@ declare
   confirmed_cnt bigint;
   reserved_cnt bigint;
   max_cap integer := 1000;
+  next_reg_code text;
 begin
   -- Release any expired unpaid slot holds automatically
   update public.registrations
@@ -268,11 +299,23 @@ begin
   into confirmed_cnt, reserved_cnt
   from public.registrations;
 
+  select 'MY27-' || lpad(gs.n::text, 6, '0')
+    into next_reg_code
+    from generate_series(1, 1000) as gs(n)
+    where not exists (
+      select 1
+      from public.registrations r
+      where r.registration_code = 'MY27-' || lpad(gs.n::text, 6, '0')
+    )
+    order by gs.n
+    limit 1;
+
   return jsonb_build_object(
     'confirmed_count', confirmed_cnt,
     'reserved_count', reserved_cnt,
     'max_capacity', max_cap,
-    'available_slots', greatest(0, max_cap - confirmed_cnt - reserved_cnt)
+    'available_slots', greatest(0, max_cap - confirmed_cnt - reserved_cnt),
+    'next_registration_code', coalesce(next_reg_code, 'FULL')
   );
 end;
 $$;
