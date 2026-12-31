@@ -151,9 +151,18 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   ctx.font = '700 11px sans-serif';
   ctx.fillText('OFFICIAL PASS ID', width - 274, 80);
 
+  const isConfirmed =
+    (pass.payment_status === 'confirmed' || pass.upi_paid) &&
+    Boolean(pass.registration_code && pass.registration_code.trim());
+  const isFailed = pass.payment_status === 'failed';
+
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 26px sans-serif';
-  ctx.fillText(pass.registration_code || 'MY27-PENDING', width - 274, 118);
+  ctx.font = isConfirmed ? '800 26px sans-serif' : '700 19px sans-serif';
+  ctx.fillText(
+    isConfirmed ? pass.registration_code : isFailed ? 'NOT ISSUED' : 'PENDING VERIFY',
+    width - 274,
+    118,
+  );
 
   // Participant name & status
   ctx.fillStyle = '#5c665d';
@@ -164,8 +173,6 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   ctx.font = '800 30px sans-serif';
   ctx.fillText(truncateText(ctx, pass.name, 540), 58, 248);
 
-  const isConfirmed = pass.payment_status === 'confirmed' || pass.upi_paid;
-  const isFailed = pass.payment_status === 'failed';
   const statusLabel = isConfirmed
     ? 'PAYMENT CONFIRMED'
     : isFailed
@@ -183,11 +190,7 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   ctx.font = '700 11.5px sans-serif';
   ctx.fillText(statusLabel, 76, 286);
 
-  // Verification QR code on right side
-  const verifyUrl = getVerificationUrl(pass.registration_code);
-  const qrDataUrl = await generateQrDataUrl(verifyUrl);
-  const qrImg = await loadImage(qrDataUrl);
-
+  // Verification QR code on right side (only once confirmed & ID issued)
   drawRoundedRect(ctx, width - 238, 198, 184, 216, 14);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
@@ -195,12 +198,23 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  if (qrImg) {
-    ctx.drawImage(qrImg, width - 222, 214, 152, 152);
+  if (isConfirmed) {
+    const verifyUrl = getVerificationUrl(pass.registration_code);
+    const qrDataUrl = await generateQrDataUrl(verifyUrl);
+    const qrImg = await loadImage(qrDataUrl);
+    if (qrImg) {
+      ctx.drawImage(qrImg, width - 222, 214, 152, 152);
+    }
+    ctx.fillStyle = '#144a24';
+    ctx.font = '700 11px sans-serif';
+    ctx.fillText('SCAN TO VERIFY PASS', width - 208, 394);
+  } else {
+    ctx.fillStyle = '#805b10';
+    ctx.font = '700 12px sans-serif';
+    ctx.fillText('ID & QR GENERATED', width - 210, 290);
+    ctx.fillText('AFTER PAYMENT', width - 198, 310);
+    ctx.fillText('VERIFICATION', width - 192, 330);
   }
-  ctx.fillStyle = '#144a24';
-  ctx.font = '700 11px sans-serif';
-  ctx.fillText('SCAN TO VERIFY PASS', width - 208, 394);
 
   // Details grid (left 3 columns beside QR)
   const fields: Array<[string, string]> = [
@@ -257,7 +271,7 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   ctx.fillText('Thank you for registering for the Grand Mass Yoga Event 2027. We look forward to welcoming you!', 58, 646);
 
   const link = document.createElement('a');
-  link.download = `${pass.registration_code || 'mass-yoga-pass'}.png`;
+  link.download = `${pass.registration_code || pass.payment_ref || 'pending-registration'}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }

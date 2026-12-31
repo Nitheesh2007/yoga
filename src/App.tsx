@@ -21,6 +21,7 @@ import {
   Phone,
   Printer,
   QrCode,
+  RefreshCw,
   Search,
   Share2,
   ShieldCheck,
@@ -616,7 +617,11 @@ export default function App() {
   }, [session]);
 
   useEffect(() => {
-    if (!submittedPass) {
+    if (
+      !submittedPass ||
+      !submittedPass.registration_code ||
+      normalizeStatus(submittedPass) !== 'confirmed'
+    ) {
       setSubmittedQr('');
       return;
     }
@@ -624,12 +629,15 @@ export default function App() {
   }, [submittedPass]);
 
   useEffect(() => {
-    if (lookupPasses.length === 0) {
+    const confirmedPasses = lookupPasses.filter(
+      (p) => p.registration_code && normalizeStatus(p) === 'confirmed',
+    );
+    if (confirmedPasses.length === 0) {
       setLookupQrs({});
       return;
     }
     Promise.all(
-      lookupPasses.map(async (p) => [
+      confirmedPasses.map(async (p) => [
         p.registration_code,
         await generateQrDataUrl(getVerificationUrl(p.registration_code)),
       ]),
@@ -754,7 +762,8 @@ export default function App() {
       return;
     }
 
-    const regCode = String(data);
+    const rawCode = data ? String(data).trim() : '';
+    const regCode = rawCode.startsWith('MY27-') ? rawCode : '';
     const newPass: RegPass = {
       registration_code: regCode,
       name: regForm.name.trim(),
@@ -768,8 +777,8 @@ export default function App() {
       guardian: guardianVal || emergencyDigits,
       t_shirt_size: regForm.t_shirt_size,
       payment_ref: utrClean,
-      upi_paid: false,
-      payment_status: 'pending',
+      upi_paid: Boolean(regCode),
+      payment_status: regCode ? 'confirmed' : 'pending',
       created_at: new Date().toISOString(),
     };
     setSubmittedPass(newPass);
@@ -793,7 +802,11 @@ export default function App() {
       loadPublicData(),
       session ? loadAdminData(session) : Promise.resolve(),
     ]);
-    showToast(`${t.register.successTitle}: ${regCode}`);
+    showToast(
+      regCode
+        ? `${t.register.successTitle}: ${regCode}`
+        : `Registration submitted (UTR: ${utrClean}). ID assigned after UPI verification.`,
+    );
   };
 
   const handleLookupPass = async (e: React.FormEvent) => {
@@ -929,14 +942,30 @@ export default function App() {
       showToast(error.message);
       return;
     }
+    const { data: freshRow } = await supabase
+      .from('registrations')
+      .select('*')
+      .eq('id', reg.id)
+      .maybeSingle();
     await Promise.all([loadAdminData(), loadPublicData()]);
+    const updatedReg = (freshRow as AdminRegistration | null) ?? {
+      ...reg,
+      payment_status: status,
+      upi_paid: status === 'confirmed',
+    };
     if (detailModalReg?.id === reg.id) {
-      setDetailModalReg({ ...reg, payment_status: status, upi_paid: status === 'confirmed' });
+      setDetailModalReg(updatedReg);
     }
-    if (verifyChecked && verifyCodeInput.trim().toUpperCase() === reg.registration_code) {
-      runVerificationLookup(reg.registration_code);
+    if (
+      verifyChecked &&
+      updatedReg.registration_code &&
+      verifyCodeInput.trim().toUpperCase() === updatedReg.registration_code
+    ) {
+      runVerificationLookup(updatedReg.registration_code);
     }
-    showToast(`${reg.registration_code} ${t.admin.notices.regUpdated}`);
+    showToast(
+      `${updatedReg.registration_code || updatedReg.payment_ref} ${t.admin.notices.regUpdated}`,
+    );
   };
 
   const handleToggleTshirt = async (reg: AdminRegistration) => {
@@ -953,7 +982,7 @@ export default function App() {
       setDetailModalReg({ ...reg, t_shirt_distributed: nextVal });
     }
     await Promise.all([loadAdminData(), loadPublicData()]);
-    showToast(`${reg.registration_code} ${t.admin.notices.flagUpdated}`);
+    showToast(`${reg.registration_code || reg.payment_ref} ${t.admin.notices.flagUpdated}`);
   };
 
   const handleIssueCertificate = async (reg: AdminRegistration) => {
@@ -967,11 +996,8 @@ export default function App() {
   };
 
   const handleDeleteReg = async (reg: AdminRegistration) => {
-    if (
-      !window.confirm(
-        `Delete registration ${reg.registration_code} (${reg.name})? This cannot be undone.`,
-      )
-    ) {
+    const label = reg.registration_code || reg.payment_ref || reg.phone;
+    if (!window.confirm(`Delete registration ${label} (${reg.name})? This cannot be undone.`)) {
       return;
     }
     const { error } = await supabase.from('registrations').delete().eq('id', reg.id);
@@ -990,15 +1016,19 @@ export default function App() {
       available_slots: Math.max(0, 1000 - confirmed - pending),
     });
     if (detailModalReg?.id === reg.id) setDetailModalReg(null);
-    if (submittedPass?.registration_code === reg.registration_code) setSubmittedPass(null);
-    if (adminVerifyResult?.registration_code === reg.registration_code) {
+    if (submittedPass && submittedPass.payment_ref === reg.payment_ref) setSubmittedPass(null);
+    if (
+      adminVerifyResult &&
+      reg.registration_code &&
+      adminVerifyResult.registration_code === reg.registration_code
+    ) {
       setAdminVerifyResult(null);
     }
     setLookupPasses((prev) =>
-      prev.filter((item) => item.registration_code !== reg.registration_code),
+      prev.filter((item) => item.payment_ref !== reg.payment_ref),
     );
     await Promise.all([loadAdminData(), loadPublicData()]);
-    showToast(`${reg.registration_code} ${t.admin.notices.regDeleted}`);
+    showToast(`${label} ${t.admin.notices.regDeleted}`);
   };
 
   const handleSaveEditReg = async (e: React.FormEvent) => {
@@ -1290,8 +1320,10 @@ export default function App() {
 
   const renderPassCard = (pass: RegPass, qrDataUrl: string) => {
     const st = normalizeStatus(pass);
+    const hasId = Boolean(pass.registration_code && pass.registration_code.trim());
+    const showConfirmedId = st === 'confirmed' && hasId;
     return (
-      <div className="passCard" key={pass.registration_code}>
+      <div className="passCard" key={pass.registration_code || pass.payment_ref || pass.phone}>
         <div className="passHeader">
           <div>
             <span className="eyebrow">{effectiveSite.organiser}</span>
@@ -1301,8 +1333,12 @@ export default function App() {
             </p>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent)' }}>
-              {pass.registration_code}
+            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent)' }}>
+              {showConfirmedId
+                ? pass.registration_code
+                : st === 'failed'
+                  ? 'NOT ISSUED'
+                  : 'ID PENDING'}
             </div>
             {renderStatusPill(st)}
           </div>
@@ -1344,7 +1380,7 @@ export default function App() {
             </div>
           </div>
 
-          {qrDataUrl && (
+          {showConfirmedId && qrDataUrl && (
             <div className="passQrWrap">
               <img src={qrDataUrl} alt={`QR ${pass.registration_code}`} className="passQrImg" />
               <small>{t.nav.verify}</small>
@@ -1352,34 +1388,42 @@ export default function App() {
           )}
         </div>
 
-        <div className="passThankYou">{t.register.thankYou}</div>
+        <div className="passThankYou">
+          {showConfirmedId
+            ? t.register.thankYou
+            : st === 'failed'
+              ? 'Payment verification failed. No Registration ID was issued.'
+              : 'Payment submitted. Your official Registration ID (MY27-000001+) and verification QR code will be generated once our team verifies your UPI payment.'}
+        </div>
 
         <div className="heroActions noPrint" style={{ marginTop: 16, marginBottom: 0 }}>
-          <button
-            type="button"
-            className="btn btnPrimary btnSm"
-            onClick={() => downloadPassPng(pass, passMeta)}
-          >
-            <Download size={16} />
-            {t.register.pass.downloadOne}
-          </button>
-          <button
-            type="button"
-            className="btn btnSecondary btnSm"
-            onClick={() => window.print()}
-          >
-            <Printer size={16} />
-            {t.register.pass.printOne}
-          </button>
-          {st === 'confirmed' && (
-            <button
-              type="button"
-              className="btn btnGold btnSm"
-              onClick={() => downloadCertificatePng(pass, passMeta)}
-            >
-              <Award size={16} />
-              {t.admin.btn.genCert}
-            </button>
+          {showConfirmedId && (
+            <>
+              <button
+                type="button"
+                className="btn btnPrimary btnSm"
+                onClick={() => downloadPassPng(pass, passMeta)}
+              >
+                <Download size={16} />
+                {t.register.pass.downloadOne}
+              </button>
+              <button
+                type="button"
+                className="btn btnSecondary btnSm"
+                onClick={() => window.print()}
+              >
+                <Printer size={16} />
+                {t.register.pass.printOne}
+              </button>
+              <button
+                type="button"
+                className="btn btnGold btnSm"
+                onClick={() => downloadCertificatePng(pass, passMeta)}
+              >
+                <Award size={16} />
+                {t.admin.btn.genCert}
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1457,7 +1501,7 @@ export default function App() {
             </button>
 
             {view === 'public' && (
-              <a href="#register" className="btn btnPrimary btnSm">
+              <a href="#register" className="btn btnPrimary btnSm topbarRegBtn">
                 {t.nav.register}
               </a>
             )}
@@ -1497,6 +1541,13 @@ export default function App() {
             </a>
             <a href="#pass" onClick={() => setMobileMenuOpen(false)}>
               {t.register.pass.title}
+            </a>
+            <a
+              href="#register"
+              className="mobileNavCta"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              {t.nav.register}
             </a>
           </div>
         )}
@@ -1870,8 +1921,17 @@ export default function App() {
               {submittedPass ? (
                 <div>
                   <div className="alertBox alertSuccess">
-                    {t.register.thankYou} —{' '}
-                    <strong>{submittedPass.registration_code}</strong>
+                    {submittedPass.registration_code ? (
+                      <>
+                        {t.register.thankYou} —{' '}
+                        <strong>{submittedPass.registration_code}</strong>
+                      </>
+                    ) : (
+                      <>
+                        Registration submitted for verification — UTR:{' '}
+                        <strong>{submittedPass.payment_ref}</strong>
+                      </>
+                    )}
                   </div>
                   {renderPassCard(submittedPass, submittedQr)}
                   <div style={{ marginTop: 18 }}>
@@ -2505,6 +2565,16 @@ export default function App() {
                     <button
                       type="button"
                       className="btn btnSecondary btnSm"
+                      onClick={async () => {
+                        await Promise.all([loadAdminData(), loadPublicData()]);
+                        showToast('Dashboard refreshed.');
+                      }}
+                    >
+                      <RefreshCw size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSecondary btnSm"
                       onClick={() => supabase.auth.signOut()}
                     >
                       <LogOut size={15} />
@@ -2516,9 +2586,17 @@ export default function App() {
                 {schemaSyncPending && (
                   <div className="alertBox alertError" style={{ marginBottom: 18 }}>
                     Database update pending: Run <strong>supabase/schema.sql</strong> in{' '}
-                    <strong>Supabase Dashboard → SQL Editor</strong> so public Verify ID, Pass
-                    Downloads (Find Passes), <code>payment_status</code>, <code>MY27-000000</code>{' '}
-                    IDs, and live 1,000-slot counting work for all visitors.
+                    <a
+                      href="https://supabase.com/dashboard/project/fhhkuhlrfajkynymvley/sql/new"
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ textDecoration: 'underline', fontWeight: 800 }}
+                    >
+                      Supabase Dashboard → SQL Editor
+                    </a>{' '}
+                    so public Verify ID, Pass Downloads (Find Passes),{' '}
+                    <code>payment_status</code>, <code>MY27-000001</code> IDs, and live
+                    1,000-slot counting work for all visitors.
                   </div>
                 )}
 
@@ -2726,7 +2804,10 @@ export default function App() {
                             return (
                               <tr key={r.id}>
                                 <td>
-                                  <strong>{r.registration_code}</strong>
+                                  <strong>
+                                    {r.registration_code ||
+                                      (st === 'failed' ? 'Not Issued' : 'Pending ID')}
+                                  </strong>
                                 </td>
                                 <td>{r.name}</td>
                                 <td>{r.institution}</td>
@@ -2739,6 +2820,12 @@ export default function App() {
                                   <button
                                     type="button"
                                     className="btn btnGold btnSm"
+                                    disabled={st !== 'confirmed' || !r.registration_code}
+                                    title={
+                                      st !== 'confirmed' || !r.registration_code
+                                        ? 'Confirm payment first to generate Registration ID'
+                                        : t.admin.btn.genCert
+                                    }
                                     onClick={() => handleIssueCertificate(r)}
                                   >
                                     <Award size={14} />
@@ -3108,7 +3195,9 @@ export default function App() {
               }}
             >
               <div>
-                <span className="eyebrow">{detailModalReg.registration_code}</span>
+                <span className="eyebrow">
+                  {detailModalReg.registration_code || 'Pending Payment Verification'}
+                </span>
                 <h3 style={{ fontSize: '1.5rem' }}>{detailModalReg.name}</h3>
               </div>
               <button
@@ -3206,6 +3295,10 @@ export default function App() {
               <button
                 type="button"
                 className="btn btnGold btnSm"
+                disabled={
+                  normalizeStatus(detailModalReg) !== 'confirmed' ||
+                  !detailModalReg.registration_code
+                }
                 onClick={() => handleIssueCertificate(detailModalReg)}
               >
                 <Award size={14} />
@@ -3233,7 +3326,8 @@ export default function App() {
               }}
             >
               <h3>
-                {t.admin.editParticipant} {editModalReg.registration_code}
+                {t.admin.editParticipant}{' '}
+                {editModalReg.registration_code || editModalReg.payment_ref}
               </h3>
               <button
                 type="button"

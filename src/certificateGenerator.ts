@@ -150,7 +150,7 @@ export async function downloadCertificatePng(pass: RegPass, meta: PassEventMeta)
   );
 
   // Certificate Number & Registration ID Pill
-  const certNumber = `CERT-${pass.registration_code || 'MY27-000000'}`;
+  const certNumber = pass.registration_code ? `CERT-${pass.registration_code}` : 'CERT-PENDING';
   drawRoundedRect(ctx, width / 2 - 210, 818, 420, 48, 24);
   ctx.fillStyle = 'rgba(184, 137, 43, 0.12)';
   ctx.fill();

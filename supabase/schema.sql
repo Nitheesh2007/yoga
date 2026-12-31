@@ -122,64 +122,85 @@ create unique index if not exists registrations_unique_payment_ref_idx
 on public.registrations (lower(trim(payment_ref)))
 where coalesce(trim(payment_ref), '') <> '' and payment_status <> 'failed';
 
--- Drop any stale column default so assign_registration_code() always controls numbering cleanly.
+-- Drop any stale column default or NOT NULL constraint so pending/failed rows hold NULL registration_code
+-- until payment is verified & confirmed, preserving all existing valid Registration IDs.
+alter table public.registrations alter column registration_code drop not null;
 alter table public.registrations alter column registration_code drop default;
 
-create sequence if not exists public.registration_code_seq minvalue 0 start 0;
-alter sequence public.registration_code_seq minvalue 0;
+create sequence if not exists public.registration_code_seq minvalue 1 start 1;
+alter sequence public.registration_code_seq minvalue 1;
 
-with numbered as (
-  select id, row_number() over (order by created_at, id) - 1 as rn
+with max_existing as (
+  select coalesce(max(substring(registration_code from 6)::bigint), 0) as base_num
+  from public.registrations
+  where registration_code ~ '^MY27-[0-9]+$'
+),
+numbered as (
+  select id, row_number() over (order by created_at, id) as rn
   from public.registrations
   where registration_code is null
+    and (payment_status = 'confirmed' or upi_paid = true)
 )
 update public.registrations r
-set registration_code = 'MY27-' || lpad(numbered.rn::text, 6, '0')
-from numbered
+set registration_code = 'MY27-' || lpad((max_existing.base_num + numbered.rn)::text, 6, '0')
+from numbered, max_existing
 where r.id = numbered.id;
 
 select setval(
   'public.registration_code_seq',
-  coalesce((select max(substring(registration_code from 6)::bigint) from public.registrations where registration_code ~ '^MY27-[0-9]+$'), 0),
+  greatest(coalesce((select max(substring(registration_code from 6)::bigint) from public.registrations where registration_code ~ '^MY27-[0-9]+$'), 0), 1),
   exists(select 1 from public.registrations where registration_code ~ '^MY27-[0-9]+$')
 );
 
+-- Atomic database-side Registration ID generator:
+-- 1) Never generates IDs for pending or failed payments.
+-- 2) Assigns MY27-000001+ sequentially only upon confirmed payment.
+-- 3) Preserves existing valid registration IDs.
+-- 4) Automatically restarts from MY27-000001 ONLY when zero registration records remain in the database.
 create or replace function public.assign_registration_code()
 returns trigger language plpgsql security definer set search_path = public
 as $$
 declare
+  is_confirmed boolean;
   next_num bigint;
 begin
-  if new.registration_code is null or new.registration_code = '' then
-    perform pg_advisory_xact_lock(20270207);
-    select coalesce(max(substring(registration_code from 6)::bigint) + 1, 0)
-      into next_num
-      from public.registrations
-      where registration_code ~ '^MY27-[0-9]+$';
-    perform setval('public.registration_code_seq', next_num, true);
-    new.registration_code := 'MY27-' || lpad(next_num::text, 6, '0');
+  is_confirmed := (coalesce(new.upi_paid, false) = true or coalesce(new.payment_status, 'pending') = 'confirmed');
+
+  if is_confirmed then
+    if new.registration_code is null or trim(new.registration_code) = '' then
+      perform pg_advisory_xact_lock(20270207);
+      select coalesce(max(substring(registration_code from 6)::bigint), 0) + 1
+        into next_num
+        from public.registrations
+        where registration_code ~ '^MY27-[0-9]+$';
+      perform setval('public.registration_code_seq', next_num, true);
+      new.registration_code := 'MY27-' || lpad(next_num::text, 6, '0');
+    end if;
+  else
+    if tg_op = 'INSERT' then
+      new.registration_code := null;
+    end if;
   end if;
+
   return new;
 end;
 $$;
 drop trigger if exists registrations_assign_code on public.registrations;
 create trigger registrations_assign_code
-before insert on public.registrations
+before insert or update on public.registrations
 for each row execute function public.assign_registration_code();
 
 create or replace function public.sync_registration_code_seq_on_delete()
 returns trigger language plpgsql security definer set search_path = public
 as $$
 declare
-  has_rows boolean;
   max_num bigint;
 begin
-  select exists(select 1 from public.registrations where registration_code ~ '^MY27-[0-9]+$'),
-         coalesce(max(substring(registration_code from 6)::bigint), 0)
-    into has_rows, max_num
+  select coalesce(max(substring(registration_code from 6)::bigint), 0)
+    into max_num
     from public.registrations
     where registration_code ~ '^MY27-[0-9]+$';
-  perform setval('public.registration_code_seq', case when has_rows then max_num else 0 end, has_rows);
+  perform setval('public.registration_code_seq', greatest(max_num, 1), max_num > 0);
   return null;
 end;
 $$;
@@ -348,7 +369,7 @@ begin
     case when coalesce(p_institution_type,'School') in ('School','College') then coalesce(p_institution_type,'School') else 'School' end,
     trim(p_institution),p_course,coalesce(p_district,''),trim(p_guardian),trim(p_emergency),trim(p_payment_ref),
     false,'pending',p_t_shirt_size,true,false,false
-  ) returning registration_code into new_code;
+  ) returning coalesce(registration_code, '') into new_code;
 
   return new_code;
 end;
@@ -429,7 +450,7 @@ begin
 
   return query
   select
-    r.registration_code,
+    coalesce(r.registration_code, '')::text,
     r.name,
     r.dob,
     r.gender,
@@ -483,7 +504,8 @@ begin
     created_at
   into rec
   from public.registrations
-  where upper(trim(registration_code)) = clean_code
+  where upper(trim(coalesce(registration_code, ''))) = clean_code
+    and coalesce(trim(registration_code), '') <> ''
   limit 1;
 
   if not found then
