@@ -68,6 +68,7 @@ import {
   normalizeStatus,
   sanitizeSiteFromDb,
   type AdminRegistration,
+  type MarathonCertificateRecord,
   type RegistrationStats,
   type SiteSettings,
   type Sponsor,
@@ -122,10 +123,10 @@ export default function App() {
   } | null>(null);
   const [toast, setToast] = useState('');
 
-  // Countdown to 7 February 2027 (06:00 AM IST)
+  // Countdown to 7 June 2027 (06:00 AM IST)
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
   useEffect(() => {
-    const targetMs = new Date('2027-02-07T06:00:00+05:30').getTime();
+    const targetMs = new Date('2027-06-07T06:00:00+05:30').getTime();
     const tick = () => {
       const diff = Math.max(0, targetMs - Date.now());
       setCountdown({
@@ -140,10 +141,11 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Registration Form State
-  const [selectedCategory, setSelectedCategory] = useState<string>('5 KM Marathon');
+  // Registration Form State (Kaapom Kalingarayan–style fieldsets + Checkout Modal)
+  const [selectedCategory, setSelectedCategory] = useState<string>('5 KM Marathon Run');
   const [regForm, setRegForm] = useState({
-    name: '',
+    firstName: '',
+    lastName: '',
     dob: '',
     age: '',
     gender: 'Male',
@@ -153,16 +155,21 @@ export default function App() {
     district: DISTRICT_OPTIONS[0] as string,
     customDistrict: '',
     state: 'Tamil Nadu',
+    pincode: '',
     address: '',
     institution_type: INSTITUTION_TYPES[0] as string,
     institution: '',
-    t_shirt_size: 'M',
+    t_shirt_size: '',
     emergency_person: '',
     emergency_contact: '',
     guardian: '',
-    payment_ref: '',
     parent_consent: false,
   });
+  const [showTermsPanel, setShowTermsPanel] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutUtr, setCheckoutUtr] = useState('');
+  const [checkoutError, setCheckoutError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [regError, setRegError] = useState('');
   const [submittedPass, setSubmittedPass] = useState<RegPass | null>(null);
@@ -196,9 +203,11 @@ export default function App() {
 
   // Admin State
   const [session, setSession] = useState<Session | null>(null);
-  const [isAdminUser, setIsAdminUser] = useState(true);
+  const [isAdminUser, setIsAdminUser] = useState(false);
   const [schemaSyncPending, setSchemaSyncPending] = useState(false);
+  const [certSchemaPending, setCertSchemaPending] = useState(false);
   const [adminRegs, setAdminRegs] = useState<AdminRegistration[]>([]);
+  const [adminCerts, setAdminCerts] = useState<MarathonCertificateRecord[]>([]);
   const [adminSponsors, setAdminSponsors] = useState<Sponsor[]>([]);
   const [adminVolunteers, setAdminVolunteers] = useState<VolunteerRecord[]>([]);
 
@@ -321,7 +330,14 @@ export default function App() {
   };
 
   const loadAdminData = async (currentSession: Session | null) => {
-    if (!configured || !currentSession) return;
+    if (!configured || !currentSession) {
+      setIsAdminUser(false);
+      setAdminRegs([]);
+      setAdminCerts([]);
+      setAdminSponsors([]);
+      setAdminVolunteers([]);
+      return;
+    }
     const { data: prof } = await supabase
       .from('profiles')
       .select('role')
@@ -330,13 +346,24 @@ export default function App() {
 
     const adminOk = prof?.role === 'admin';
     setIsAdminUser(adminOk);
-    if (!adminOk) return;
+    if (!adminOk) {
+      setAdminRegs([]);
+      setAdminCerts([]);
+      setAdminSponsors([]);
+      setAdminVolunteers([]);
+      return;
+    }
 
-    const [{ data: regs }, { data: spList }, { data: vols }] = await Promise.all([
-      supabase.from('registrations').select('*').order('created_at', { ascending: false }),
-      supabase.from('sponsors').select('*').order('created_at', { ascending: false }),
-      supabase.from('volunteers').select('*').order('created_at', { ascending: false }),
-    ]);
+    const [{ data: regs }, { data: spList }, { data: vols }, { data: certs, error: certErr }] =
+      await Promise.all([
+        supabase.from('registrations').select('*').order('created_at', { ascending: false }),
+        supabase.from('sponsors').select('*').order('created_at', { ascending: false }),
+        supabase.from('volunteers').select('*').order('created_at', { ascending: false }),
+        supabase
+          .from('marathon_certificates')
+          .select('*')
+          .order('updated_at', { ascending: false }),
+      ]);
 
     if (regs) {
       const typed = regs as AdminRegistration[];
@@ -353,6 +380,14 @@ export default function App() {
     }
     if (spList) setAdminSponsors(spList as Sponsor[]);
     if (vols) setAdminVolunteers(vols as VolunteerRecord[]);
+
+    if (certErr && isSchemaError(certErr)) {
+      setCertSchemaPending(true);
+      setAdminCerts([]);
+    } else if (certs) {
+      setCertSchemaPending(false);
+      setAdminCerts(certs as MarathonCertificateRecord[]);
+    }
   };
 
   const refreshAllData = async () => {
@@ -376,7 +411,7 @@ export default function App() {
     }
     const { data: sub } = supabase.auth.onAuthStateChange((_ev, s) => {
       setSession(s);
-      if (s) loadAdminData(s);
+      loadAdminData(s);
     });
     return () => {
       sub.subscription.unsubscribe();
@@ -410,7 +445,7 @@ export default function App() {
   const isRegistrationClosed =
     !site.registration_open ||
     (stats.max_capacity > 0 && stats.available_slots === 0) ||
-    new Date().toISOString().slice(0, 10) > (site.tshirt_deadline || '2027-01-20');
+    new Date().toISOString().slice(0, 10) > (site.tshirt_deadline || '2027-05-01');
 
   const derivedAgeFromDob = useMemo(
     () => (regForm.dob ? Number.parseInt(computeAgeFromDob(regForm.dob) || '0', 10) : 0),
@@ -460,70 +495,120 @@ export default function App() {
     setVerifyLoading(false);
   };
 
-  const handleRegisterSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setRegError('');
+  const selectedFee = useMemo(() => {
+    const f = selectedCategoryObj?.fee?.trim();
+    return f && f !== '0' ? f : site.fee || '499';
+  }, [selectedCategoryObj, site.fee]);
 
-    if (isRegistrationClosed) {
-      setRegError(t.register.closedBanner);
+  const activeUpiId = useMemo(
+    () => selectedCategoryObj?.upiId?.trim() || site.upi_id,
+    [selectedCategoryObj, site.upi_id],
+  );
+
+  const upiPayUri = useMemo(
+    () =>
+      `upi://pay?pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent(
+        site.organiser,
+      )}&am=${encodeURIComponent(selectedFee)}&cu=INR&tn=${encodeURIComponent(
+        `Grand Marathon 2027 - ${selectedCategory}`,
+      )}`,
+    [activeUpiId, site.organiser, selectedFee, selectedCategory],
+  );
+
+  const [dynamicUpiQr, setDynamicUpiQr] = useState('');
+  const [categoryQrMap, setCategoryQrMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!site.payment_enabled || !activeUpiId) {
+      setDynamicUpiQr('');
       return;
     }
-    if (!configured) {
-      setRegError('Database is not configured in .env yet.');
+    generateQrDataUrl(upiPayUri)
+      .then(setDynamicUpiQr)
+      .catch(() => setDynamicUpiQr(''));
+  }, [upiPayUri, site.payment_enabled, activeUpiId]);
+
+  useEffect(() => {
+    if (!site.payment_enabled || !site.upi_id) {
+      setCategoryQrMap({});
       return;
     }
+    Promise.all(
+      activeCategories.map(async (c) => {
+        const feeVal = c.fee && c.fee !== '0' ? c.fee : site.fee || '499';
+        const catUpi = c.upiId?.trim() || site.upi_id;
+        const uri = `upi://pay?pa=${encodeURIComponent(catUpi)}&pn=${encodeURIComponent(
+          site.organiser,
+        )}&am=${encodeURIComponent(feeVal)}&cu=INR&tn=${encodeURIComponent(
+          `Grand Marathon 2027 - ${c.name}`,
+        )}`;
+        const qr = await generateQrDataUrl(uri).catch(() => '');
+        return [c.id, qr] as const;
+      }),
+    ).then((entries) => setCategoryQrMap(Object.fromEntries(entries)));
+  }, [activeCategories, site.payment_enabled, site.upi_id, site.organiser, site.fee]);
 
+  const validateMarathonForm = (): Record<string, string> => {
+    const errs: Record<string, string> = {};
     const phoneDigits = regForm.phone.replace(/\D/g, '');
     const emergencyDigits = regForm.emergency_contact.replace(/\D/g, '');
+    const pinDigits = regForm.pincode.replace(/\D/g, '');
     const districtVal =
       regForm.district === 'Other' ? regForm.customDistrict.trim() : regForm.district;
-    const utrClean = regForm.payment_ref.trim().toUpperCase();
+    const todayStr = new Date().toISOString().slice(0, 10);
 
-    if (regForm.name.trim().length < 2) {
-      setRegError('Please enter participant full name.');
-      return;
+    if (!regForm.firstName.trim()) errs.firstName = 'Please enter your first name.';
+    if (!regForm.lastName.trim()) errs.lastName = 'Please enter your last name.';
+    if (!regForm.dob) errs.dob = 'Please enter Date of Birth.';
+    else if (regForm.dob > todayStr) errs.dob = 'Date of Birth cannot be in the future.';
+    if (!regForm.gender) errs.gender = 'Please choose a gender.';
+    if (!regForm.blood_group) errs.blood_group = 'Please select a blood group.';
+    if (!regForm.t_shirt_size) errs.t_shirt_size = 'Please select a T-shirt size.';
+    if (!regForm.address.trim()) errs.address = 'Please enter your postal address.';
+    if (!districtVal) errs.district = 'Please specify your district.';
+    if (!regForm.state) errs.state = 'Please select a state.';
+    if (!/^[1-9][0-9]{5}$/.test(pinDigits)) {
+      errs.pincode = 'Pincode must be a valid 6-digit Indian pincode.';
     }
-    if (!regForm.dob) {
-      setRegError('Please enter Date of Birth.');
-      return;
+    if (!/^[6-9][0-9]{9}$/.test(phoneDigits)) {
+      errs.phone = 'Enter a valid 10-digit WhatsApp / mobile number.';
     }
-    if (phoneDigits.length !== 10) {
-      setRegError('Please enter a valid 10-digit mobile number.');
-      return;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(regForm.email.trim())) {
+      errs.email = 'Please enter a valid email ID.';
     }
-    if (!districtVal) {
-      setRegError('Please specify your district.');
-      return;
+    if (!regForm.emergency_person.trim()) {
+      errs.emergency_person = 'Please enter emergency contact name.';
     }
-    if (!regForm.address.trim()) {
-      setRegError('Please enter your postal address.');
-      return;
-    }
-    if (!regForm.emergency_person.trim() || emergencyDigits.length < 10) {
-      setRegError('Please enter emergency contact person name and 10-digit number.');
-      return;
+    if (!/^[0-9]{10}$/.test(emergencyDigits)) {
+      errs.emergency_contact = 'Emergency contact number must be 10 digits.';
     }
     if (isMinor && !regForm.guardian.trim()) {
-      setRegError('Parent / Guardian name is required for participants under 18 years.');
-      return;
+      errs.guardian = 'Parent / Guardian name is required for participants under 18.';
     }
     if (!regForm.parent_consent) {
-      setRegError('Please confirm the marathon declaration and consent checkbox.');
-      return;
+      errs.parent_consent = 'Please agree to the Terms and Conditions.';
     }
-    if (!/^[A-Z0-9]{8,40}$/.test(utrClean)) {
-      setRegError('Please enter a valid 8–40 character Payment Reference / UTR.');
-      return;
-    }
+    return errs;
+  };
+
+  const completeRegistrationSubmission = async (utrClean: string) => {
+    const fullName = `${regForm.firstName.trim()} ${regForm.lastName.trim()}`.trim();
+    const phoneDigits = regForm.phone.replace(/\D/g, '');
+    const emergencyDigits = regForm.emergency_contact.replace(/\D/g, '');
+    const pinDigits = regForm.pincode.replace(/\D/g, '');
+    const districtVal =
+      regForm.district === 'Other' ? regForm.customDistrict.trim() : regForm.district;
 
     setSubmitting(true);
+    setRegError('');
+    setCheckoutError('');
 
     const legacyPayload = {
-      p_name: regForm.name.trim(),
+      p_name: fullName,
       p_dob: regForm.dob,
       p_gender: regForm.gender,
       p_phone: phoneDigits,
-      p_email: regForm.email.trim() || null,
+      p_email: regForm.email.trim(),
       p_institution: regForm.institution.trim() || 'Open Participant',
       p_course: selectedCategory,
       p_district: districtVal,
@@ -543,9 +628,25 @@ export default function App() {
       p_emergency_person: regForm.emergency_person.trim(),
       p_blood_group: regForm.blood_group,
       p_category: selectedCategory,
+      p_pincode: pinDigits,
     };
 
     let { data, error } = await supabase.rpc('submit_registration', fullPayload);
+    if (error && isSchemaError(error)) {
+      const midPayload = {
+        ...legacyPayload,
+        p_institution_type: regForm.institution_type,
+        p_age: currentAgeNum > 0 ? currentAgeNum : null,
+        p_state: regForm.state,
+        p_address: regForm.address.trim(),
+        p_emergency_person: regForm.emergency_person.trim(),
+        p_blood_group: regForm.blood_group,
+        p_category: selectedCategory,
+      };
+      const midRetry = await supabase.rpc('submit_registration', midPayload);
+      data = midRetry.data;
+      error = midRetry.error;
+    }
     if (error && isSchemaError(error)) {
       const legacyRetry = await supabase.rpc('submit_registration', legacyPayload);
       data = legacyRetry.data;
@@ -555,14 +656,15 @@ export default function App() {
     setSubmitting(false);
 
     if (error) {
-      setRegError(error.message);
+      if (checkoutOpen) setCheckoutError(error.message);
+      else setRegError(error.message);
       return;
     }
 
     const regCode = String(data || '').trim();
     const passObj: RegPass = {
       registration_code: regCode,
-      name: regForm.name.trim(),
+      name: fullName,
       dob: regForm.dob,
       age: currentAgeNum > 0 ? currentAgeNum : null,
       gender: regForm.gender,
@@ -573,6 +675,7 @@ export default function App() {
       marathon_category: selectedCategory,
       district: districtVal,
       state: regForm.state,
+      pincode: pinDigits,
       address: regForm.address.trim(),
       guardian: regForm.guardian.trim() || regForm.emergency_person.trim(),
       emergency: emergencyDigits,
@@ -581,12 +684,16 @@ export default function App() {
       t_shirt_size: regForm.t_shirt_size,
       payment_ref: utrClean,
       upi_paid: false,
-      payment_status: 'pending',
+      payment_status: site.payment_enabled ? 'pending' : 'confirmed',
       created_at: new Date().toISOString(),
     };
+    setCheckoutOpen(false);
+    setCheckoutUtr('');
     setSubmittedPass(passObj);
+    setFieldErrors({});
     setRegForm({
-      name: '',
+      firstName: '',
+      lastName: '',
       dob: '',
       age: '',
       gender: 'Male',
@@ -596,18 +703,63 @@ export default function App() {
       district: DISTRICT_OPTIONS[0],
       customDistrict: '',
       state: 'Tamil Nadu',
+      pincode: '',
       address: '',
       institution_type: INSTITUTION_TYPES[0],
       institution: '',
-      t_shirt_size: 'M',
+      t_shirt_size: '',
       emergency_person: '',
       emergency_contact: '',
       guardian: '',
-      payment_ref: '',
       parent_consent: false,
     });
     await refreshAllData();
     showToast(`Registered! Your ID: ${regCode || 'Saved'}`);
+  };
+
+  const handleRegisterSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setRegError('');
+
+    if (isRegistrationClosed) {
+      setRegError(t.register.closedBanner);
+      return;
+    }
+    if (!configured) {
+      setRegError('Database is not configured in .env yet.');
+      return;
+    }
+
+    const errs = validateMarathonForm();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setRegError(t.register.fixHighlightErr);
+      window.setTimeout(() => {
+        const firstBad = document.querySelector('#register .field.invalid, #register .termsError');
+        if (firstBad) firstBad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 40);
+      return;
+    }
+
+    if (site.payment_enabled) {
+      setCheckoutError('');
+      setCheckoutOpen(true);
+      return;
+    }
+
+    const directRef = `FREE-${Date.now().toString(36).toUpperCase()}`;
+    await completeRegistrationSubmission(directRef);
+  };
+
+  const handleCheckoutConfirm = async (e: FormEvent) => {
+    e.preventDefault();
+    setCheckoutError('');
+    const utrClean = checkoutUtr.trim().toUpperCase();
+    if (!/^[A-Z0-9]{8,40}$/.test(utrClean)) {
+      setCheckoutError('Please enter a valid 8–40 character UPI Transaction ID / UTR reference.');
+      return;
+    }
+    await completeRegistrationSubmission(utrClean);
   };
 
   const handleVolunteerSubmit = async (e: FormEvent) => {
@@ -809,8 +961,7 @@ export default function App() {
               href={`mailto:${validEmailHref}?subject=${encodeURIComponent(
                 `Grand Marathon 2027 Confirmation — ${pass.registration_code}`,
               )}&body=${encodeURIComponent(
-                `Runner: ${pass.name}\nRegistration ID: ${pass.registration_code}\nCategory: ${
-                  pass.marathon_category || pass.course
+                `Runner: ${pass.name}\nRegistration ID: ${pass.registration_code}\nCategory: ${pass.marathon_category || pass.course
                 }\nPayment Ref: ${pass.payment_ref}\nStatus: ${st}`,
               )}`}
             >
@@ -961,9 +1112,11 @@ export default function App() {
           session={session}
           isAdminUser={isAdminUser}
           schemaSyncPending={schemaSyncPending}
+          certSchemaPending={certSchemaPending}
           site={site}
           stats={stats}
           adminRegs={adminRegs}
+          adminCerts={adminCerts}
           adminSponsors={adminSponsors}
           adminVolunteers={adminVolunteers}
           passMeta={passMeta}
@@ -993,8 +1146,56 @@ export default function App() {
             <div className="wrap">
               <div className="heroGrid">
                 <div>
-                  <div className="heroPresents">{t.hero.presents}</div>
+                  <div className="heroBrandLockup">
+                    <div
+                      className="heroBrandCrest"
+                      onClick={() =>
+                        setLightbox({
+                          src: site.logo_url || '/logo.jpg',
+                          title: effectiveSite.organiser,
+                          caption: effectiveSite.title,
+                        })
+                      }
+                      title={effectiveSite.organiser}
+                    >
+                      <img
+                        src={site.logo_url || '/logo.jpg'}
+                        alt={effectiveSite.organiser}
+                      />
+                    </div>
+                    <div>
+                      <div
+                        style={{
+                          fontSize: 'clamp(0.95rem, 1.5vw, 1.2rem)',
+                          fontWeight: 900,
+                          color: '#ffffff',
+                          letterSpacing: '0.04em',
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        {effectiveSite.organiser}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.78rem',
+                          fontWeight: 800,
+                          color: '#ff946b',
+                          letterSpacing: '0.1em',
+                          textTransform: 'uppercase',
+                          marginTop: 2,
+                        }}
+                      >
+                        {t.hero.presents}
+                      </div>
+                    </div>
+                  </div>
                   <h1 className="heroTitle">{t.hero.title}</h1>
+                  <div
+                    className="statusPill statusPill--confirmed"
+                    style={{ marginBottom: 12, fontSize: '0.8rem', letterSpacing: '0.06em' }}
+                  >
+                    {t.hero.themeBadge}
+                  </div>
                   <p className="heroTagline">{t.hero.tagline}</p>
 
                   <div className="heroMetaBadges">
@@ -1154,9 +1355,8 @@ export default function App() {
                     <div className="categoryMetaRow">
                       <small>{t.info.labels.status}</small>
                       <span
-                        className={`statusPill statusPill--${
-                          isRegistrationClosed ? 'failed' : 'confirmed'
-                        }`}
+                        className={`statusPill statusPill--${isRegistrationClosed ? 'failed' : 'confirmed'
+                          }`}
                         style={{ width: 'fit-content', marginTop: 4 }}
                       >
                         {isRegistrationClosed ? t.info.labels.closed : t.info.labels.open}
@@ -1167,10 +1367,30 @@ export default function App() {
 
                 <div className="card" style={{ justifyContent: 'space-between' }}>
                   <div>
-                    <div className="cardIcon">
-                      <Flag size={22} />
+                    <div className="orgIdentityRow">
+                      <img
+                        src={site.logo_url || '/logo.jpg'}
+                        alt={effectiveSite.organiser}
+                        className="orgIdentityLogo"
+                      />
+                      <div>
+                        <span className="eyebrow" style={{ marginBottom: 2 }}>
+                          {effectiveSite.organiser}
+                        </span>
+                        <h3 style={{ fontSize: '1.45rem', marginBottom: 0 }}>
+                          <Flag
+                            size={18}
+                            style={{
+                              color: 'var(--accent)',
+                              display: 'inline',
+                              verticalAlign: 'text-bottom',
+                              marginRight: 6,
+                            }}
+                          />
+                          {t.info.aboutTitle}
+                        </h3>
+                      </div>
                     </div>
-                    <h3 style={{ fontSize: '1.45rem', marginBottom: 10 }}>{t.info.aboutTitle}</h3>
                     <p style={{ color: 'var(--muted)', marginBottom: 18 }}>{effectiveSite.about}</p>
                     <h4 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: 8 }}>
                       {t.info.eligibleGroupsTitle}
@@ -1198,13 +1418,17 @@ export default function App() {
                 <p>{t.categories.lead}</p>
               </div>
 
-              <div className="grid3">
+              <div className="grid4">
                 {activeCategories.map((cat) => (
                   <article className="categoryCard" key={cat.id}>
                     <div>
                       <div className="distanceBadge">{cat.distance}</div>
-                      <h3 style={{ fontSize: '1.65rem', marginTop: 12 }}>
-                        {lang === 'ta' ? cat.nameTa || cat.name : cat.name}
+                      <h3 style={{ fontSize: '1.55rem', marginTop: 12 }}>
+                        {lang === 'ta'
+                          ? cat.nameTa || cat.name
+                          : cat.name.startsWith(cat.distance)
+                            ? cat.name.slice(cat.distance.length).trim()
+                            : cat.name}
                       </h3>
                       <div className="categoryFeeTag" style={{ marginTop: 6 }}>
                         {cat.fee && cat.fee !== '0'
@@ -1237,9 +1461,24 @@ export default function App() {
                         </div>
                         <div className="categoryMetaRow">
                           <small>{t.categories.labels.prizes}</small>
-                          <span>
+                          <span style={{ color: 'var(--accent)' }}>
                             {lang === 'ta' ? cat.prizeNoteTa || cat.prizeNote : cat.prizeNote}
                           </span>
+                          <div
+                            style={{
+                              marginTop: 6,
+                              padding: '8px 10px',
+                              borderRadius: 8,
+                              background: 'var(--accent-light)',
+                              border: '1px solid var(--accent-border)',
+                              fontSize: '0.8rem',
+                              lineHeight: 1.5,
+                            }}
+                          >
+                            <div>1st: {cat.prize1 || '1st Cash Prize'}</div>
+                            <div>2nd: {cat.prize2 || '2nd Cash Prize'}</div>
+                            <div>3rd: {cat.prize3 || '3rd Cash Prize'}</div>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1330,23 +1569,45 @@ export default function App() {
               </div>
 
               <div className="scheduleCard">
-                {site.schedule.map((item) => (
-                  <div className="scheduleRow" key={item.id}>
-                    <div className="scheduleTime">
-                      {lang === 'ta' ? item.timeTa || item.time : item.time}
+                {site.schedule.map((item) => {
+                  const hasSubTimings =
+                    Array.isArray(item.subTimings) && item.subTimings.length > 0;
+                  return (
+                    <div
+                      className={`scheduleRow ${hasSubTimings ? 'scheduleRow--highlight' : ''}`}
+                      key={item.id}
+                    >
+                      <div className="scheduleTime">
+                        <Clock size={14} aria-hidden="true" />
+                        <span>{lang === 'ta' ? item.timeTa || item.time : item.time}</span>
+                      </div>
+                      <div>
+                        <h4 style={{ fontSize: '1.08rem', fontWeight: 800, marginBottom: 4 }}>
+                          {lang === 'ta' ? item.titleTa || item.title : item.title}
+                        </h4>
+                        <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
+                          {lang === 'ta'
+                            ? item.descriptionTa || item.description
+                            : item.description}
+                        </p>
+                        {hasSubTimings && item.subTimings && (
+                          <div className="flagoffChips" role="list">
+                            {item.subTimings.map((slot) => (
+                              <div className="flagoffChip" role="listitem" key={slot.label}>
+                                <Flag size={13} aria-hidden="true" />
+                                <span>
+                                  {lang === 'ta' ? slot.labelTa || slot.label : slot.label}
+                                </span>
+                                <span aria-hidden="true">–</span>
+                                <strong className="flagoffChipTime">{slot.time}</strong>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <h4 style={{ fontSize: '1.08rem', fontWeight: 800, marginBottom: 4 }}>
-                        {lang === 'ta' ? item.titleTa || item.title : item.title}
-                      </h4>
-                      <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
-                        {lang === 'ta'
-                          ? item.descriptionTa || item.description
-                          : item.description}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -1383,30 +1644,155 @@ export default function App() {
                 <p>{t.awards.lead}</p>
               </div>
 
-              <div className="grid3">
-                {site.prizes.map((prz) => (
-                  <div
-                    className="card"
-                    key={prz.id}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      borderColor: 'rgba(255, 90, 31, 0.35)',
-                    }}
-                  >
-                    <div className="cardIcon">
-                      <Trophy size={22} />
-                    </div>
-                    <h3 style={{ fontSize: '1.3rem', marginBottom: 6 }}>
-                      {lang === 'ta' ? prz.tierTa || prz.tier : prz.tier}
-                    </h3>
-                    <strong style={{ color: '#ff8c61', fontSize: '0.88rem', marginBottom: 8 }}>
-                      {lang === 'ta' ? prz.divisionTa || prz.division : prz.division}
-                    </strong>
-                    <p style={{ color: '#cbd5e1', fontSize: '0.92rem' }}>
-                      {lang === 'ta' ? prz.detailsTa || prz.details : prz.details}
-                    </p>
+              {/* Common Prize Structure Banner */}
+              <div className="commonPrizeStrip" aria-label={t.awards.commonTitle}>
+                <div className="commonPrizeHeader">
+                  <Trophy size={16} aria-hidden="true" />
+                  <span>{t.awards.commonTitle}</span>
+                </div>
+                <div className="commonPrizeTiers">
+                  <div className="commonPrizeBadge commonPrizeBadge--gold">
+                    <span className="rankDot">1st</span>
+                    <span>{t.awards.firstPrize}</span>
+                    <strong>₹3,000</strong>
                   </div>
-                ))}
+                  <div className="commonPrizeBadge commonPrizeBadge--silver">
+                    <span className="rankDot">2nd</span>
+                    <span>{t.awards.secondPrize}</span>
+                    <strong>₹2,000</strong>
+                  </div>
+                  <div className="commonPrizeBadge commonPrizeBadge--bronze">
+                    <span className="rankDot">3rd</span>
+                    <span>{t.awards.thirdPrize}</span>
+                    <strong>₹1,000</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid3">
+                {site.prizes.map((prz) => {
+                  const firstAmt = prz.firstPrize || '₹3,000';
+                  const secondAmt = prz.secondPrize || '₹2,000';
+                  const thirdAmt = prz.thirdPrize || '₹1,000';
+                  const cardTitle = lang === 'ta' ? prz.tierTa || prz.tier : prz.tier;
+                  const distanceLabel =
+                    prz.distance || cardTitle.match(/^\d+(\.\d+)?\s*KM/i)?.[0] || '';
+
+                  return (
+                    <article className="prizeCategoryCard" key={prz.id}>
+                      <div className="prizeCardTop">
+                        <div>
+                          {distanceLabel && (
+                            <span className="prizeDistancePill">{distanceLabel}</span>
+                          )}
+                          <h3>{cardTitle}</h3>
+                        </div>
+                        <div className="prizeTrophyEmblem" aria-hidden="true">
+                          <svg viewBox="0 0 48 48" width="38" height="38" fill="none">
+                            <path
+                              d="M15 9h18v11c0 5-4 9-9 9s-9-4-9-9V9Z"
+                              fill={`url(#trophyGold-${prz.id})`}
+                              stroke="#fde047"
+                              strokeWidth="1.6"
+                            />
+                            <path
+                              d="M15 12h-4.5c-.8 0-1.5.7-1.5 1.5V16c0 3.2 2.4 5.8 5.5 6M33 12h4.5c.8 0 1.5.7 1.5 1.5V16c0 3.2-2.4 5.8-5.5 6"
+                              stroke="#fbbf24"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                            />
+                            <path
+                              d="M24 29v7M17 39h14M19 36h10"
+                              stroke="#fbbf24"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                            />
+                            <defs>
+                              <linearGradient
+                                id={`trophyGold-${prz.id}`}
+                                x1="15"
+                                y1="9"
+                                x2="33"
+                                y2="29"
+                                gradientUnits="userSpaceOnUse"
+                              >
+                                <stop stopColor="#fef08a" />
+                                <stop offset="0.55" stopColor="#f59e0b" />
+                                <stop offset="1" stopColor="#b45309" />
+                              </linearGradient>
+                            </defs>
+                          </svg>
+                        </div>
+                      </div>
+
+                      <div className="prizeDivisionsStack">
+                        {/* Men's Category */}
+                        <div className="prizeDivisionBox">
+                          <div className="prizeDivisionHead">
+                            <Users size={14} aria-hidden="true" />
+                            <span>{t.awards.mensCategory}</span>
+                          </div>
+                          <ul className="prizeTierList">
+                            <li className="prizeTierRow prizeTierRow--gold">
+                              <span className="prizeRankLabel">
+                                <Award size={15} aria-hidden="true" />
+                                {t.awards.firstPrize}
+                              </span>
+                              <strong className="prizeAmount">{firstAmt}</strong>
+                            </li>
+                            <li className="prizeTierRow prizeTierRow--silver">
+                              <span className="prizeRankLabel">
+                                <Award size={15} aria-hidden="true" />
+                                {t.awards.secondPrize}
+                              </span>
+                              <strong className="prizeAmount">{secondAmt}</strong>
+                            </li>
+                            <li className="prizeTierRow prizeTierRow--bronze">
+                              <span className="prizeRankLabel">
+                                <Award size={15} aria-hidden="true" />
+                                {t.awards.thirdPrize}
+                              </span>
+                              <strong className="prizeAmount">{thirdAmt}</strong>
+                            </li>
+                          </ul>
+                        </div>
+
+                        {/* Women's Category */}
+                        <div className="prizeDivisionBox prizeDivisionBox--women">
+                          <div className="prizeDivisionHead">
+                            <Users size={14} aria-hidden="true" />
+                            <span>{t.awards.womensCategory}</span>
+                          </div>
+                          <ul className="prizeTierList">
+                            <li className="prizeTierRow prizeTierRow--gold">
+                              <span className="prizeRankLabel">
+                                <Award size={15} aria-hidden="true" />
+                                {t.awards.firstPrize}
+                              </span>
+                              <strong className="prizeAmount">{firstAmt}</strong>
+                            </li>
+                            <li className="prizeTierRow prizeTierRow--silver">
+                              <span className="prizeRankLabel">
+                                <Award size={15} aria-hidden="true" />
+                                {t.awards.secondPrize}
+                              </span>
+                              <strong className="prizeAmount">{secondAmt}</strong>
+                            </li>
+                            <li className="prizeTierRow prizeTierRow--bronze">
+                              <span className="prizeRankLabel">
+                                <Award size={15} aria-hidden="true" />
+                                {t.awards.thirdPrize}
+                              </span>
+                              <strong className="prizeAmount">{thirdAmt}</strong>
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
+
+                      <p className="prizeCardFoot">{t.awards.separateNote}</p>
+                    </article>
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -1541,320 +1927,738 @@ export default function App() {
                 <span className="nextIdBadge">{stats.next_registration_code}</span>
               </div>
 
-              {isRegistrationClosed && (
+              {isRegistrationClosed && !submittedPass && (
                 <div className="alertBox alertError">{t.register.closedBanner}</div>
               )}
 
-              <div className="regGrid">
-                <form className="card" onSubmit={handleRegisterSubmit}>
-                  {regError && <div className="alertBox alertError">{regError}</div>}
+              {/* Success Screen (hides form, Kaapom Kalingarayan style) */}
+              {submittedPass ? (
+                <div style={{ maxWidth: 820, margin: '0 auto' }}>
+                  <div className="card" style={{ borderTop: '5px solid var(--success)' }}>
+                    <span className="eyebrow" style={{ color: 'var(--success)' }}>
+                      {t.register.successTitle}: {submittedPass.registration_code}
+                    </span>
+                    <h3 style={{ fontSize: '1.9rem', marginBottom: 8 }}>
+                      {t.register.successHeading}
+                    </h3>
+                    <p style={{ fontSize: '1.05rem', marginBottom: 6 }}>
+                      Thank you, <strong>{submittedPass.name}</strong>. You are registered for the{' '}
+                      <strong style={{ color: 'var(--accent)' }}>
+                        {submittedPass.marathon_category || submittedPass.course}
+                      </strong>
+                      .
+                    </p>
+                    <p style={{ color: 'var(--muted)', fontSize: '0.94rem' }}>
+                      {t.register.successSavedNote}
+                    </p>
 
-                  <h3 style={{ fontSize: '1.25rem', marginBottom: 14 }}>{t.register.sec1}</h3>
-                  <div className="formGrid" style={{ marginBottom: 22 }}>
-                    <div className="field fieldFull">
-                      <label>{t.register.fields.name}</label>
-                      <input
-                        required
-                        value={regForm.name}
-                        onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
-                        placeholder={t.register.fields.namePh}
-                      />
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.dob}</label>
-                      <input
-                        type="date"
-                        required
-                        value={regForm.dob}
-                        onChange={(e) => {
-                          const dob = e.target.value;
-                          setRegForm((prev) => ({
-                            ...prev,
-                            dob,
-                            age: computeAgeFromDob(dob) || prev.age,
-                          }));
+                    {site.community_links?.[
+                      submittedPass.marathon_category || submittedPass.course || ''
+                    ] &&
+                      /^https?:\/\//i.test(
+                        site.community_links[
+                        submittedPass.marathon_category || submittedPass.course || ''
+                        ],
+                      ) && (
+                        <div className="communityBox">
+                          <span>{t.register.successCommunityPrompt}</span>
+                          <a
+                            href={
+                              site.community_links[
+                              submittedPass.marathon_category || submittedPass.course || ''
+                              ]
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btnPrimary btnSm"
+                          >
+                            <MessageCircle size={15} /> {t.register.successCommunityBtn}
+                          </a>
+                        </div>
+                      )}
+
+                    <div style={{ marginTop: 18 }}>
+                      <button
+                        type="button"
+                        className="btn btnSecondary btnSm"
+                        onClick={() => {
+                          setSubmittedPass(null);
+                          setRegError('');
+                          const el = document.getElementById('register');
+                          if (el) el.scrollIntoView({ behavior: 'smooth' });
                         }}
-                      />
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.gender}</label>
-                      <select
-                        value={regForm.gender}
-                        onChange={(e) => setRegForm({ ...regForm, gender: e.target.value })}
                       >
-                        {GENDER_LABELS[lang].map((g) => (
-                          <option key={g.value} value={g.value}>
-                            {g.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.phone}</label>
-                      <input
-                        type="tel"
-                        required
-                        value={regForm.phone}
-                        onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
-                        placeholder={t.register.fields.phonePh}
-                      />
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.email}</label>
-                      <input
-                        type="email"
-                        value={regForm.email}
-                        onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                        placeholder={t.register.fields.emailPh}
-                      />
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.bloodGroup}</label>
-                      <select
-                        value={regForm.blood_group}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, blood_group: e.target.value })
-                        }
-                      >
-                        <option value="">{t.register.fields.bloodGroupSelect}</option>
-                        {BLOOD_GROUPS.map((bg) => (
-                          <option key={bg} value={bg}>
-                            {bg}
-                          </option>
-                        ))}
-                      </select>
+                        {t.register.registerAnotherBtn}
+                      </button>
                     </div>
                   </div>
 
-                  <h3 style={{ fontSize: '1.25rem', marginBottom: 14 }}>{t.register.sec2}</h3>
-                  <div className="formGrid" style={{ marginBottom: 22 }}>
-                    <div className="field">
-                      <label>{t.register.fields.district}</label>
-                      <select
-                        value={regForm.district}
-                        onChange={(e) => setRegForm({ ...regForm, district: e.target.value })}
-                      >
-                        {DISTRICT_OPTIONS.map((d) => (
-                          <option key={d} value={d}>
-                            {lang === 'ta' ? DISTRICT_LABELS_TA[d] || d : d}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {regForm.district === 'Other' && (
+                  {renderPassCard(submittedPass, submittedQr)}
+                </div>
+              ) : (
+                <div className="regGrid">
+                  <form className="card" noValidate onSubmit={handleRegisterSubmit}>
+                    {regError && <div className="alertBox alertError">{regError}</div>}
+
+                    {/* Fieldset 1: Race Category (Kaapom Kalingarayan pattern) */}
+                    <fieldset className="raceFieldset">
+                      <legend className="raceLegend">{t.register.raceLegend}</legend>
                       <div className="field">
-                        <label>{t.register.fields.customDistrict}</label>
-                        <input
-                          required
-                          value={regForm.customDistrict}
-                          onChange={(e) =>
-                            setRegForm({ ...regForm, customDistrict: e.target.value })
-                          }
-                          placeholder={t.register.fields.customDistrictPh}
-                        />
+                        <label>{t.register.fields.category}</label>
+                        <div className="choicePills">
+                          {activeCategories.map((c) => {
+                            const isSel = selectedCategory === c.name;
+                            const catFee = c.fee && c.fee !== '0' ? c.fee : site.fee || '450';
+                            return (
+                              <label
+                                key={c.id}
+                                className={`choicePill ${isSel ? 'selected' : ''}`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="marathonCategory"
+                                  checked={isSel}
+                                  onChange={() => setSelectedCategory(c.name)}
+                                />
+                                <span>{lang === 'ta' ? c.nameTa || c.name : c.name}</span>
+                                {site.payment_enabled && (
+                                  <span className="feeBadge">— ₹{catFee}</span>
+                                )}
+                              </label>
+                            );
+                          })}
+                        </div>
                       </div>
-                    )}
-                    <div className="field">
-                      <label>{t.register.fields.state}</label>
-                      <select
-                        value={regForm.state}
-                        onChange={(e) => setRegForm({ ...regForm, state: e.target.value })}
-                      >
-                        {INDIAN_STATES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field fieldFull">
-                      <label>{t.register.fields.address}</label>
-                      <input
-                        required
-                        value={regForm.address}
-                        onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
-                        placeholder={t.register.fields.addressPh}
-                      />
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.institutionType}</label>
-                      <select
-                        value={regForm.institution_type}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, institution_type: e.target.value })
-                        }
-                      >
-                        {INSTITUTION_TYPES.map((it) => (
-                          <option key={it} value={it}>
-                            {it}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.institution}</label>
-                      <input
-                        value={regForm.institution}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, institution: e.target.value })
-                        }
-                        placeholder={t.register.fields.institutionPh}
-                      />
-                    </div>
-                  </div>
+                    </fieldset>
 
-                  <h3 style={{ fontSize: '1.25rem', marginBottom: 14 }}>{t.register.sec3}</h3>
-                  <div className="formGrid">
-                    <div className="field">
-                      <label>{t.register.fields.category}</label>
-                      <select
-                        value={selectedCategory}
-                        onChange={(e) => setSelectedCategory(e.target.value)}
-                      >
-                        {activeCategories.map((c) => (
-                          <option key={c.id} value={c.name}>
-                            {lang === 'ta' ? `${c.nameTa || c.name} (${c.distance})` : `${c.name} (${c.distance})`}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.tshirt}</label>
-                      <select
-                        value={regForm.t_shirt_size}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, t_shirt_size: e.target.value })
-                        }
-                      >
-                        {TSHIRT_SIZES.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.emergencyPerson}</label>
-                      <input
-                        required
-                        value={regForm.emergency_person}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, emergency_person: e.target.value })
-                        }
-                        placeholder={t.register.fields.emergencyPersonPh}
-                      />
-                    </div>
-                    <div className="field">
-                      <label>{t.register.fields.emergency}</label>
-                      <input
-                        type="tel"
-                        required
-                        value={regForm.emergency_contact}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, emergency_contact: e.target.value })
-                        }
-                        placeholder={t.register.fields.emergencyPh}
-                      />
-                    </div>
-                    <div className="field fieldFull">
-                      <label>
-                        {t.register.fields.guardian}
-                        {isMinor ? ' *' : ''}
-                      </label>
-                      <input
-                        required={isMinor}
-                        value={regForm.guardian}
-                        onChange={(e) => setRegForm({ ...regForm, guardian: e.target.value })}
-                        placeholder={t.register.fields.guardianPh}
-                      />
-                    </div>
-                    {isMinor && (
-                      <div className="fieldFull alertBox alertWarn" style={{ marginBottom: 0 }}>
-                        {t.register.minorAlert}
+                    {/* Fieldset 2: Personal Details */}
+                    <fieldset className="raceFieldset">
+                      <legend className="raceLegend">{t.register.personalLegend}</legend>
+                      <div className="formGrid">
+                        <div className={`field ${fieldErrors.firstName ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.firstName}</label>
+                          <input
+                            maxLength={50}
+                            value={regForm.firstName}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, firstName: e.target.value });
+                              setFieldErrors((p) => ({ ...p, firstName: '' }));
+                            }}
+                            placeholder={t.register.fields.firstNamePh}
+                          />
+                          {fieldErrors.firstName && (
+                            <span className="errorText">{fieldErrors.firstName}</span>
+                          )}
+                        </div>
+                        <div className={`field ${fieldErrors.lastName ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.lastName}</label>
+                          <input
+                            maxLength={50}
+                            value={regForm.lastName}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, lastName: e.target.value });
+                              setFieldErrors((p) => ({ ...p, lastName: '' }));
+                            }}
+                            placeholder={t.register.fields.lastNamePh}
+                          />
+                          {fieldErrors.lastName && (
+                            <span className="errorText">{fieldErrors.lastName}</span>
+                          )}
+                        </div>
+                        <div className={`field ${fieldErrors.dob ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.dob}</label>
+                          <input
+                            type="date"
+                            value={regForm.dob}
+                            onChange={(e) => {
+                              const dob = e.target.value;
+                              setRegForm((prev) => ({
+                                ...prev,
+                                dob,
+                                age: computeAgeFromDob(dob) || prev.age,
+                              }));
+                              setFieldErrors((p) => ({ ...p, dob: '' }));
+                            }}
+                          />
+                          {fieldErrors.dob && <span className="errorText">{fieldErrors.dob}</span>}
+                        </div>
+                        <div className={`field ${fieldErrors.gender ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.gender}</label>
+                          <div className="choicePills">
+                            {GENDER_LABELS[lang].map((g) => (
+                              <label
+                                key={g.value}
+                                className={`choicePill ${regForm.gender === g.value ? 'selected' : ''
+                                  }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="gender"
+                                  checked={regForm.gender === g.value}
+                                  onChange={() =>
+                                    setRegForm({ ...regForm, gender: g.value })
+                                  }
+                                />
+                                <span>{g.label}</span>
+                              </label>
+                            ))}
+                          </div>
+                          {fieldErrors.gender && (
+                            <span className="errorText">{fieldErrors.gender}</span>
+                          )}
+                        </div>
+                        <div className={`field ${fieldErrors.blood_group ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.bloodGroup}</label>
+                          <select
+                            value={regForm.blood_group}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, blood_group: e.target.value });
+                              setFieldErrors((p) => ({ ...p, blood_group: '' }));
+                            }}
+                          >
+                            <option value="">{t.register.fields.bloodGroupSelect}</option>
+                            {BLOOD_GROUPS.map((bg) => (
+                              <option key={bg} value={bg}>
+                                {bg}
+                              </option>
+                            ))}
+                          </select>
+                          {fieldErrors.blood_group && (
+                            <span className="errorText">{fieldErrors.blood_group}</span>
+                          )}
+                        </div>
+                        <div className={`field ${fieldErrors.t_shirt_size ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.tshirt}</label>
+                          <select
+                            value={regForm.t_shirt_size}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, t_shirt_size: e.target.value });
+                              setFieldErrors((p) => ({ ...p, t_shirt_size: '' }));
+                            }}
+                          >
+                            <option value="">Select T-shirt size</option>
+                            {TSHIRT_SIZES.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                          {fieldErrors.t_shirt_size && (
+                            <span className="errorText">{fieldErrors.t_shirt_size}</span>
+                          )}
+                        </div>
+                        <div className="field">
+                          <label>{t.register.fields.institutionType}</label>
+                          <select
+                            value={regForm.institution_type}
+                            onChange={(e) =>
+                              setRegForm({ ...regForm, institution_type: e.target.value })
+                            }
+                          >
+                            {INSTITUTION_TYPES.map((it) => (
+                              <option key={it} value={it}>
+                                {it}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label>{t.register.fields.institution}</label>
+                          <input
+                            value={regForm.institution}
+                            onChange={(e) =>
+                              setRegForm({ ...regForm, institution: e.target.value })
+                            }
+                            placeholder={t.register.fields.institutionPh}
+                          />
+                        </div>
                       </div>
-                    )}
-                    <div className="field fieldFull">
-                      <label>{t.register.fields.utr}</label>
-                      <input
-                        required
-                        value={regForm.payment_ref}
-                        onChange={(e) =>
-                          setRegForm({ ...regForm, payment_ref: e.target.value.toUpperCase() })
-                        }
-                        placeholder={t.register.fields.utrPh}
-                      />
-                    </div>
-                    <div className="field fieldFull">
+                    </fieldset>
+
+                    {/* Fieldset 3: Address */}
+                    <fieldset className="raceFieldset">
+                      <legend className="raceLegend">{t.register.addressLegend}</legend>
+                      <div className="formGrid">
+                        <div
+                          className={`field fieldFull ${fieldErrors.address ? 'invalid' : ''}`}
+                        >
+                          <label>{t.register.fields.address}</label>
+                          <textarea
+                            rows={2}
+                            maxLength={300}
+                            value={regForm.address}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, address: e.target.value });
+                              setFieldErrors((p) => ({ ...p, address: '' }));
+                            }}
+                            placeholder={t.register.fields.addressPh}
+                          />
+                          {fieldErrors.address && (
+                            <span className="errorText">{fieldErrors.address}</span>
+                          )}
+                        </div>
+                        <div className={`field ${fieldErrors.district ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.district}</label>
+                          <select
+                            value={regForm.district}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, district: e.target.value });
+                              setFieldErrors((p) => ({ ...p, district: '' }));
+                            }}
+                          >
+                            {DISTRICT_OPTIONS.map((d) => (
+                              <option key={d} value={d}>
+                                {lang === 'ta' ? DISTRICT_LABELS_TA[d] || d : d}
+                              </option>
+                            ))}
+                          </select>
+                          {fieldErrors.district && (
+                            <span className="errorText">{fieldErrors.district}</span>
+                          )}
+                        </div>
+                        {regForm.district === 'Other' && (
+                          <div className={`field ${fieldErrors.district ? 'invalid' : ''}`}>
+                            <label>{t.register.fields.customDistrict}</label>
+                            <input
+                              value={regForm.customDistrict}
+                              onChange={(e) => {
+                                setRegForm({ ...regForm, customDistrict: e.target.value });
+                                setFieldErrors((p) => ({ ...p, district: '' }));
+                              }}
+                              placeholder={t.register.fields.customDistrictPh}
+                            />
+                          </div>
+                        )}
+                        <div className={`field ${fieldErrors.state ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.state}</label>
+                          <select
+                            value={regForm.state}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, state: e.target.value });
+                              setFieldErrors((p) => ({ ...p, state: '' }));
+                            }}
+                          >
+                            {INDIAN_STATES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                          {fieldErrors.state && (
+                            <span className="errorText">{fieldErrors.state}</span>
+                          )}
+                        </div>
+                        <div className={`field ${fieldErrors.pincode ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.pincode}</label>
+                          <input
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={regForm.pincode}
+                            onChange={(e) => {
+                              setRegForm({
+                                ...regForm,
+                                pincode: e.target.value.replace(/\D/g, ''),
+                              });
+                              setFieldErrors((p) => ({ ...p, pincode: '' }));
+                            }}
+                            placeholder={t.register.fields.pincodePh}
+                          />
+                          {fieldErrors.pincode && (
+                            <span className="errorText">{fieldErrors.pincode}</span>
+                          )}
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    {/* Fieldset 4: Contact */}
+                    <fieldset className="raceFieldset">
+                      <legend className="raceLegend">{t.register.contactLegend}</legend>
+                      <div className="formGrid">
+                        <div className={`field ${fieldErrors.phone ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.phone}</label>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            value={regForm.phone}
+                            onChange={(e) => {
+                              setRegForm({
+                                ...regForm,
+                                phone: e.target.value.replace(/\D/g, ''),
+                              });
+                              setFieldErrors((p) => ({ ...p, phone: '' }));
+                            }}
+                            placeholder={t.register.fields.phonePh}
+                          />
+                          {fieldErrors.phone && (
+                            <span className="errorText">{fieldErrors.phone}</span>
+                          )}
+                        </div>
+                        <div className={`field ${fieldErrors.email ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.email}</label>
+                          <input
+                            type="email"
+                            value={regForm.email}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, email: e.target.value });
+                              setFieldErrors((p) => ({ ...p, email: '' }));
+                            }}
+                            placeholder={t.register.fields.emailPh}
+                          />
+                          {fieldErrors.email && (
+                            <span className="errorText">{fieldErrors.email}</span>
+                          )}
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    {/* Fieldset 5: Emergency Contact */}
+                    <fieldset className="raceFieldset">
+                      <legend className="raceLegend">{t.register.emergencyLegend}</legend>
+                      <div className="formGrid">
+                        <div className={`field ${fieldErrors.emergency_person ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.emergencyPerson}</label>
+                          <input
+                            value={regForm.emergency_person}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, emergency_person: e.target.value });
+                              setFieldErrors((p) => ({ ...p, emergency_person: '' }));
+                            }}
+                            placeholder={t.register.fields.emergencyPersonPh}
+                          />
+                          {fieldErrors.emergency_person && (
+                            <span className="errorText">{fieldErrors.emergency_person}</span>
+                          )}
+                        </div>
+                        <div className={`field ${fieldErrors.emergency_contact ? 'invalid' : ''}`}>
+                          <label>{t.register.fields.emergency}</label>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            value={regForm.emergency_contact}
+                            onChange={(e) => {
+                              setRegForm({
+                                ...regForm,
+                                emergency_contact: e.target.value.replace(/\D/g, ''),
+                              });
+                              setFieldErrors((p) => ({ ...p, emergency_contact: '' }));
+                            }}
+                            placeholder={t.register.fields.emergencyPh}
+                          />
+                          {fieldErrors.emergency_contact && (
+                            <span className="errorText">{fieldErrors.emergency_contact}</span>
+                          )}
+                        </div>
+                        <div
+                          className={`field fieldFull ${fieldErrors.guardian ? 'invalid' : ''}`}
+                        >
+                          <label>
+                            {t.register.fields.guardian}
+                            {isMinor ? ' *' : ''}
+                          </label>
+                          <input
+                            value={regForm.guardian}
+                            onChange={(e) => {
+                              setRegForm({ ...regForm, guardian: e.target.value });
+                              setFieldErrors((p) => ({ ...p, guardian: '' }));
+                            }}
+                            placeholder={t.register.fields.guardianPh}
+                          />
+                          {fieldErrors.guardian && (
+                            <span className="errorText">{fieldErrors.guardian}</span>
+                          )}
+                        </div>
+                        {isMinor && (
+                          <div className="fieldFull alertBox alertWarn" style={{ marginBottom: 0 }}>
+                            {t.register.minorAlert}
+                          </div>
+                        )}
+                      </div>
+                    </fieldset>
+
+                    {/* Expandable Inline Terms & Conditions Panel */}
+                    <div
+                      className={fieldErrors.parent_consent ? 'termsError' : ''}
+                      style={{ marginBottom: 18 }}
+                    >
                       <label className="consentBox">
                         <input
                           type="checkbox"
                           checked={regForm.parent_consent}
-                          onChange={(e) =>
-                            setRegForm({ ...regForm, parent_consent: e.target.checked })
-                          }
+                          onChange={(e) => {
+                            setRegForm({ ...regForm, parent_consent: e.target.checked });
+                            setFieldErrors((p) => ({ ...p, parent_consent: '' }));
+                          }}
                         />
-                        <span>{t.register.consent}</span>
+                        <span>
+                          {t.register.termsLabel}{' '}
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.preventDefault();
+                              setShowTermsPanel((o) => !o);
+                            }}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: 'var(--accent)',
+                              fontWeight: 800,
+                              textDecoration: 'underline',
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            {t.register.termsLink}
+                          </button>
+                        </span>
                       </label>
+                      {fieldErrors.parent_consent && (
+                        <span className="errorText" style={{ display: 'block', marginTop: 4 }}>
+                          {fieldErrors.parent_consent}
+                        </span>
+                      )}
+
+                      {showTermsPanel && (
+                        <div className="termsPanel">
+                          <div className="termsText">
+                            <h3 style={{ fontSize: '1.15rem', marginBottom: 8 }}>
+                              {t.register.termsTitle}
+                            </h3>
+                            {t.register.termsSections.map((sec) => (
+                              <div key={sec.heading}>
+                                <h4>{sec.heading}</h4>
+                                <ul>
+                                  {sec.bullets.map((b) => (
+                                    <li key={b}>{b}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+                            <button
+                              type="button"
+                              className="btn btnPrimary btnSm"
+                              onClick={() => {
+                                setRegForm((p) => ({ ...p, parent_consent: true }));
+                                setFieldErrors((p) => ({ ...p, parent_consent: '' }));
+                                setShowTermsPanel(false);
+                              }}
+                            >
+                              {t.register.termsAgreeBtn}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btnSecondary btnSm"
+                              onClick={() => setShowTermsPanel(false)}
+                            >
+                              {t.register.termsHideBtn}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="field fieldFull">
+
+                    <button
+                      type="submit"
+                      className="btn btnPrimary"
+                      style={{ width: '100%' }}
+                      disabled={submitting || isRegistrationClosed}
+                    >
+                      {isRegistrationClosed
+                        ? t.register.submitClosed
+                        : submitting
+                          ? 'Processing…'
+                          : site.payment_enabled
+                            ? `${t.register.submitPay} — ₹${selectedFee}`
+                            : t.register.submitFree}
+                    </button>
+                  </form>
+
+                  {/* Sticky Order & Payment Preview Sidebar */}
+                  <aside className="upiBox">
+                    <span className="eyebrow">{t.register.upiTitle}</span>
+                    <h3 style={{ fontSize: '1.35rem', marginBottom: 4 }}>{selectedCategory}</h3>
+                    <div className="upiMetaRow">
+                      <span>{t.register.upiFeeLabel}</span>
+                      <strong style={{ color: 'var(--accent)', fontSize: '1.1rem' }}>
+                        {site.payment_enabled ? `₹${selectedFee}` : 'Free / Direct'}
+                      </strong>
+                    </div>
+                    {site.payment_enabled && (
+                      <>
+                        <div className="upiQrFrame">
+                          <img
+                            src={dynamicUpiQr || site.qr_url || '/upi-qr.png'}
+                            alt={`UPI QR for ₹${selectedFee}`}
+                          />
+                        </div>
+                        <div className="upiMetaRow">
+                          <span>{t.register.upiIdLabel}</span>
+                          <strong>{activeUpiId}</strong>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btnSecondary btnSm"
+                          style={{ width: '100%', marginTop: 12 }}
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(activeUpiId);
+                            showToast(t.register.copiedUpi);
+                          }}
+                        >
+                          <Copy size={14} /> {t.register.copyUpi}
+                        </button>
+
+                        <div style={{ marginTop: 16 }}>
+                          <small
+                            style={{
+                              display: 'block',
+                              fontWeight: 800,
+                              fontSize: '0.74rem',
+                              textTransform: 'uppercase',
+                              color: 'var(--muted)',
+                              letterSpacing: '0.06em',
+                            }}
+                          >
+                            {lang === 'ta'
+                              ? 'பிரிவு வாரியான தனித்தனி UPI QR'
+                              : 'Separate UPI QR per Category'}
+                          </small>
+                          <div className="catQrGrid">
+                            {activeCategories.map((c) => {
+                              const feeVal = c.fee && c.fee !== '0' ? c.fee : site.fee || '499';
+                              const isActiveCat = selectedCategory === c.name;
+                              return (
+                                <button
+                                  type="button"
+                                  key={c.id}
+                                  className={`catQrCard ${isActiveCat ? 'active' : ''}`}
+                                  onClick={() => setSelectedCategory(c.name)}
+                                >
+                                  <strong style={{ fontSize: '0.78rem', color: 'var(--accent)' }}>
+                                    {c.distance} • ₹{feeVal}
+                                  </strong>
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 700 }}>
+                                    {c.name.startsWith(c.distance)
+                                      ? c.name.slice(c.distance.length).trim()
+                                      : c.name}
+                                  </span>
+                                  <img
+                                    src={categoryQrMap[c.id] || site.qr_url || '/upi-qr.png'}
+                                    alt={`${c.name} UPI QR ₹${feeVal}`}
+                                  />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                    <p style={{ color: 'var(--muted)', fontSize: '0.84rem', marginTop: 12 }}>
+                      {t.register.upiNote}
+                    </p>
+                  </aside>
+                </div>
+              )}
+
+              {/* CHECKOUT PAYMENT MODAL (Kaapom Kalingarayan 2-step payment popup experience) */}
+              {checkoutOpen && (
+                <div
+                  className="modalOverlay"
+                  onClick={() => {
+                    if (!submitting) {
+                      setCheckoutOpen(false);
+                      setRegError(t.register.checkoutCancelledErr);
+                    }
+                  }}
+                >
+                  <div className="modalCard" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+                    <div className="checkoutHeader">
+                      <div>
+                        <span className="eyebrow" style={{ marginBottom: 2 }}>
+                          {effectiveSite.organiser}
+                        </span>
+                        <h3 style={{ color: '#ffffff', fontSize: '1.35rem' }}>
+                          {t.register.checkoutTitle}
+                        </h3>
+                      </div>
+                      <strong style={{ color: 'var(--accent)', fontSize: '1.45rem' }}>
+                        ₹{selectedFee}
+                      </strong>
+                    </div>
+
+                    <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: 14 }}>
+                      {t.register.checkoutSub}
+                    </p>
+
+                    <div className="upiMetaRow" style={{ marginTop: 0, marginBottom: 14 }}>
+                      <span>
+                        {regForm.firstName} {regForm.lastName}
+                      </span>
+                      <strong style={{ color: 'var(--accent)' }}>{selectedCategory}</strong>
+                    </div>
+
+                    <div className="upiQrFrame" style={{ maxWidth: 210, margin: '10px auto 14px' }}>
+                      <img
+                        src={dynamicUpiQr || site.qr_url || '/upi-qr.png'}
+                        alt={`UPI QR for ₹${selectedFee}`}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+                      <a className="btn btnSecondary btnSm" style={{ flex: 1 }} href={upiPayUri}>
+                        <ExternalLink size={14} /> {t.register.openUpiBtn}
+                      </a>
                       <button
-                        type="submit"
-                        className="btn btnPrimary"
-                        disabled={submitting || isRegistrationClosed}
+                        type="button"
+                        className="btn btnSecondary btnSm"
+                        style={{ flex: 1 }}
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(activeUpiId);
+                          showToast(t.register.copiedUpi);
+                        }}
                       >
-                        {isRegistrationClosed
-                          ? t.register.submitClosed
-                          : submitting
-                            ? 'Submitting…'
-                            : t.register.submitOpen}
+                        <Copy size={14} /> {activeUpiId}
                       </button>
                     </div>
-                  </div>
-                </form>
 
-                {/* Sticky UPI Payment Box */}
-                <aside className="upiBox">
-                  <span className="eyebrow">{t.register.upiTitle}</span>
-                  <h3 style={{ fontSize: '1.4rem', marginBottom: 4 }}>{selectedCategory}</h3>
-                  <div className="upiMetaRow">
-                    <span>{t.register.upiFeeLabel}</span>
-                    <strong style={{ color: 'var(--accent)', fontSize: '1.05rem' }}>
-                      {selectedCategoryObj?.fee && selectedCategoryObj.fee !== '0'
-                        ? `₹${selectedCategoryObj.fee}`
-                        : `₹${site.fee}`}
-                    </strong>
-                  </div>
-                  <div className="upiQrFrame">
-                    <img src={site.qr_url || '/upi-qr.png'} alt="Official UPI QR Code" />
-                  </div>
-                  <div className="upiMetaRow">
-                    <span>{t.register.upiIdLabel}</span>
-                    <strong>{site.upi_id}</strong>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btnSecondary btnSm"
-                    style={{ width: '100%', marginTop: 12 }}
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(site.upi_id);
-                      showToast(t.register.copiedUpi);
-                    }}
-                  >
-                    <Copy size={14} /> {t.register.copyUpi}
-                  </button>
-                  <p style={{ color: 'var(--muted)', fontSize: '0.84rem', marginTop: 12 }}>
-                    {t.register.upiNote}
-                  </p>
-                </aside>
-              </div>
+                    {checkoutError && <div className="alertBox alertError">{checkoutError}</div>}
 
-              {/* Instant Registration Confirmation */}
-              {submittedPass && (
-                <div style={{ marginTop: 28 }}>
-                  <div className="alertBox alertSuccess">
-                    {t.register.thankYou} — <strong>{submittedPass.registration_code}</strong>
+                    <form onSubmit={handleCheckoutConfirm}>
+                      <div className="field" style={{ marginBottom: 14 }}>
+                        <label>{t.register.fields.utr}</label>
+                        <input
+                          required
+                          autoFocus
+                          value={checkoutUtr}
+                          onChange={(e) => setCheckoutUtr(e.target.value.toUpperCase())}
+                          placeholder={t.register.fields.utrPh}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                        <button
+                          type="submit"
+                          className="btn btnPrimary"
+                          style={{ flex: 1 }}
+                          disabled={submitting}
+                        >
+                          {submitting ? 'Confirming…' : t.register.checkoutConfirmBtn}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btnSecondary"
+                          disabled={submitting}
+                          onClick={() => {
+                            setCheckoutOpen(false);
+                            setRegError(t.register.checkoutCancelledErr);
+                          }}
+                        >
+                          {t.register.checkoutCancelBtn}
+                        </button>
+                      </div>
+                    </form>
                   </div>
-                  {renderPassCard(submittedPass, submittedQr)}
                 </div>
               )}
 
@@ -1900,13 +2704,12 @@ export default function App() {
                       ) : (
                         <div>
                           <span
-                            className={`verifyStatusBadge verifyStatusBadge--${
-                              verifyResult.payment_status === 'confirmed'
-                                ? 'valid'
-                                : verifyResult.payment_status === 'failed'
-                                  ? 'failed'
-                                  : 'pending'
-                            }`}
+                            className={`verifyStatusBadge verifyStatusBadge--${verifyResult.payment_status === 'confirmed'
+                              ? 'valid'
+                              : verifyResult.payment_status === 'failed'
+                                ? 'failed'
+                                : 'pending'
+                              }`}
                           >
                             {verifyResult.payment_status === 'confirmed'
                               ? t.verify.validTitle
@@ -2138,8 +2941,19 @@ export default function App() {
 
               <div className="grid2">
                 <div className="card">
-                  <span className="eyebrow">{t.contact.org}</span>
-                  <h3 style={{ fontSize: '1.6rem', marginBottom: 14 }}>{t.contact.event}</h3>
+                  <div className="orgIdentityRow">
+                    <img
+                      src={site.logo_url || '/logo.jpg'}
+                      alt={effectiveSite.organiser}
+                      className="orgIdentityLogo"
+                    />
+                    <div>
+                      <span className="eyebrow" style={{ marginBottom: 2 }}>
+                        {t.contact.org}
+                      </span>
+                      <h3 style={{ fontSize: '1.5rem', marginBottom: 0 }}>{t.contact.event}</h3>
+                    </div>
+                  </div>
                   <div className="categoryMetaList" style={{ borderTop: 'none', paddingTop: 0 }}>
                     <div className="categoryMetaRow">
                       <small>{t.contact.venueLabel}</small>
@@ -2232,10 +3046,20 @@ export default function App() {
         <div className="wrap">
           <div className="footerGrid">
             <div>
-              <h4>{effectiveSite.organiser}</h4>
+              <div className="orgIdentityRow">
+                <img
+                  src={site.logo_url || '/logo.jpg'}
+                  alt={effectiveSite.organiser}
+                  className="orgIdentityLogo"
+                />
+                <div>
+                  <h4 style={{ marginBottom: 2, fontSize: '1rem' }}>{effectiveSite.organiser}</h4>
+                  <strong style={{ color: '#ffffff', fontSize: '1.05rem' }}>
+                    {effectiveSite.title}
+                  </strong>
+                </div>
+              </div>
               <p>
-                <strong>{effectiveSite.title}</strong>
-                <br />
                 {effectiveSite.tagline}
               </p>
               <p style={{ marginTop: 10 }}>

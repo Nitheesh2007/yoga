@@ -49,6 +49,7 @@ create table if not exists public.registrations (
   course text not null default '',
   district text not null,
   state text not null default 'Tamil Nadu',
+  pincode text default '',
   address text not null default '',
   guardian text default '',
   emergency text default '',
@@ -99,6 +100,7 @@ alter table public.registrations add column if not exists institution_type text 
 alter table public.registrations add column if not exists institution text not null default '';
 alter table public.registrations add column if not exists course text not null default '';
 alter table public.registrations add column if not exists state text not null default 'Tamil Nadu';
+alter table public.registrations add column if not exists pincode text default '';
 alter table public.registrations add column if not exists address text not null default '';
 alter table public.registrations add column if not exists emergency text default '';
 alter table public.registrations add column if not exists emergency_person text default '';
@@ -190,22 +192,22 @@ insert into public.site_settings(id,data) values (
     'title', 'GRAND MARATHON 2027',
     'tagline', 'RUN FOR FITNESS. RUN FOR UNITY. RUN FOR A BETTER TOMORROW.',
     'organiser', 'Namma Uzhavargal Foundation',
-    'date', 'Sunday, 7 February 2027',
+    'date', 'Monday, 7 June 2027',
     'reporting_time', 'To be announced by Organiser',
     'flagoff_time', 'To be announced by Organiser',
     'time', 'To be announced by Organiser',
-    'venue', 'Thamarai Matric Higher Secondary School, Thamaraipalayam',
+    'venue', 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode – 638152, Tamil Nadu',
     'district', 'Erode District, Tamil Nadu',
-    'fee', '450',
+    'fee', '499',
     'target', '0',
-    'about', 'Organized by Namma Uzhavargal Foundation, GRAND MARATHON 2027 brings men, women, boys, girls, students, working professionals, and senior citizens together on one road to celebrate health, community unity, and active living.',
+    'about', 'Organized by Namma Uzhavargal Foundation in celebration of World Environment Day 2027 (6 June 2027), GRAND MARATHON 2027 on 7 June 2027 brings men, women, boys, girls, students, working professionals, and senior citizens together — 1.5 KM Awareness Walk (₹299), 3 KM Awareness Run (₹499), 5 KM Marathon Run (₹499) & 10 KM Cash Prize Pro (₹599) with Top 3 Cash Prizes!',
     'inclusions', 'Official Event T-Shirt • Finisher Certificate • Refreshments / Food • Marathon Participation Benefits',
     'eligibility', 'Open to EVERYONE! Men, women, boys, girls, school & college students, working professionals, senior citizens, beginners and experienced runners. Parent/guardian consent is required for participants under 18 years.',
     'contact_email', 'contact@nammauzhavargalfoundation.org',
     'contact_phone', '+91 93448 28072',
     'whatsapp_number', '+91 93448 28072',
     'instagram_url', '',
-    'maps_url', '',
+    'maps_url', 'https://www.google.com/search?kgmid=%2Fg%2F1q62gzt3j',
     'founder_name', 'Founder – Namma Uzhavargal Foundation',
     'founder_contact', '+91 93448 28072',
     'lead_coordinator_name', 'Lead Coordinator – Grand Marathon 2027',
@@ -213,28 +215,35 @@ insert into public.site_settings(id,data) values (
     'upi_id', 'nitheeshyuvaraj0@okhdfcbank',
     'qr_url', '/upi-qr.png',
     'registration_open', 'true',
-    'tshirt_deadline', '2027-01-20'
+    'payment_enabled', 'true',
+    'tshirt_deadline', '2027-05-01'
   )
 ) on conflict (id) do nothing;
 
 update public.site_settings
 set data = data
   || case
-    when coalesce(data->>'title', '') ilike '%YOGA%' or coalesce(data->>'title', '') = ''
+    when coalesce(data->>'title', '') ilike '%YOGA%'
+      or coalesce(data->>'venue', '') ilike '%Thamarai%'
+      or coalesce(data->>'venue', '') ilike '%GRK Mahal%'
+      or coalesce(data->>'date', '') ilike '%February%'
+      or coalesce(data->>'title', '') = ''
     then jsonb_build_object(
       'title', 'GRAND MARATHON 2027',
       'tagline', 'RUN FOR FITNESS. RUN FOR UNITY. RUN FOR A BETTER TOMORROW.',
       'hero_image_url', '/hero-marathon.jpg',
-      'venue', 'Thamarai Matric Higher Secondary School, Thamaraipalayam',
+      'date', 'Monday, 7 June 2027',
+      'venue', 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode – 638152, Tamil Nadu',
+      'maps_url', 'https://www.google.com/search?kgmid=%2Fg%2F1q62gzt3j',
       'reporting_time', 'To be announced by Organiser',
       'flagoff_time', 'To be announced by Organiser',
       'time', 'To be announced by Organiser',
       'target', '0',
-      'about', 'Organized by Namma Uzhavargal Foundation, GRAND MARATHON 2027 brings men, women, boys, girls, students, working professionals, and senior citizens together on one road to celebrate health, community unity, and active living.',
+      'about', 'Organized by Namma Uzhavargal Foundation in celebration of World Environment Day 2027 (6 June 2027), GRAND MARATHON 2027 on 7 June 2027 brings men, women, boys, girls, students, working professionals, and senior citizens together — 1.5 KM Awareness Walk (₹299), 3 KM Awareness Run (₹499), 5 KM Marathon Run (₹499) & 10 KM Cash Prize Pro (₹599) with Top 3 Cash Prizes!',
       'inclusions', 'Official Event T-Shirt • Finisher Certificate • Refreshments / Food • Marathon Participation Benefits',
       'eligibility', 'Open to EVERYONE! Men, women, boys, girls, school & college students, working professionals, senior citizens, beginners and experienced runners. Parent/guardian consent is required for participants under 18 years.',
       'lead_coordinator_name', 'Lead Coordinator – Grand Marathon 2027',
-      'tshirt_deadline', '2027-01-20'
+      'tshirt_deadline', '2027-05-01'
     )
     else '{}'::jsonb
   end
@@ -433,7 +442,8 @@ create or replace function public.submit_registration(
   p_address text default '',
   p_emergency_person text default '',
   p_blood_group text default '',
-  p_category text default '5 KM Marathon'
+  p_category text default '5 KM Marathon Run',
+  p_pincode text default ''
 )
 returns text
 language plpgsql
@@ -443,6 +453,7 @@ as $$
 declare
   new_code text;
   is_open text;
+  pay_on text;
   deadline_date date;
   max_cap integer := 0;
   active_cnt bigint;
@@ -454,15 +465,16 @@ begin
 
   select
     data->>'registration_open',
-    coalesce((data->>'tshirt_deadline')::date, date '2027-01-20'),
+    coalesce(data->>'payment_enabled', 'true'),
+    coalesce((data->>'tshirt_deadline')::date, date '2027-05-01'),
     case when coalesce(data->>'target', '') ~ '^[0-9]+$' then (data->>'target')::integer else 0 end
-  into is_open, deadline_date, max_cap
+  into is_open, pay_on, deadline_date, max_cap
   from public.site_settings where id = 1;
 
   if coalesce(is_open, 'true') <> 'true' then
     raise exception 'Registrations are currently closed.';
   end if;
-  if current_date > coalesce(deadline_date, date '2027-01-20') then
+  if current_date > coalesce(deadline_date, date '2027-05-01') then
     raise exception 'The registration deadline has passed.';
   end if;
 
@@ -473,14 +485,17 @@ begin
     end if;
   end if;
 
-  if p_t_shirt_size not in ('S','M','L','XL','XXL') then
-    raise exception 'Select a valid T-shirt size (S, M, L, XL, XXL).';
+  if p_t_shirt_size not in ('XS','S','M','L','XL','XXL') then
+    raise exception 'Select a valid T-shirt size (XS, S, M, L, XL, XXL).';
   end if;
-  if coalesce(trim(p_name),'') = '' or coalesce(trim(p_phone),'') = '' or coalesce(trim(p_emergency),'') = '' or coalesce(trim(p_payment_ref),'') = '' or coalesce(trim(p_category),'') = '' then
-    raise exception 'Please complete all required participant, category, emergency contact, and payment reference details.';
+  if coalesce(trim(p_name),'') = '' or coalesce(trim(p_phone),'') = '' or coalesce(trim(p_emergency),'') = '' or coalesce(trim(p_category),'') = '' then
+    raise exception 'Please complete all required participant, category, and emergency contact details.';
+  end if;
+  if pay_on = 'true' and coalesce(trim(p_payment_ref),'') = '' then
+    raise exception 'Please complete payment and enter your payment reference / UTR.';
   end if;
 
-  calc_age := coalesce(p_age, case when p_dob is not null then extract(year from age(date '2027-02-07', p_dob))::integer else null end);
+  calc_age := coalesce(p_age, case when p_dob is not null then extract(year from age(date '2027-06-07', p_dob))::integer else null end);
   if calc_age is not null and calc_age < 18 and coalesce(p_parent_consent, false) is not true then
     raise exception 'Parent or guardian consent is required for participants under 18 years.';
   end if;
@@ -488,8 +503,8 @@ begin
     raise exception 'Please confirm the marathon declaration and waiver.';
   end if;
 
-  clean_utr := lower(trim(p_payment_ref));
-  if exists (
+  clean_utr := lower(trim(coalesce(p_payment_ref, '')));
+  if clean_utr <> '' and clean_utr not like 'free-%' and exists (
     select 1 from public.registrations
     where lower(trim(payment_ref)) = clean_utr
       and payment_status <> 'failed'
@@ -511,7 +526,7 @@ begin
   insert into public.registrations(
     name, dob, age, gender, phone, email,
     institution_type, institution, course,
-    district, state, address,
+    district, state, pincode, address,
     guardian, emergency, emergency_person, blood_group,
     marathon_category, payment_ref, upi_paid, payment_status,
     t_shirt_size, parent_consent, t_shirt_distributed, certificate_issued
@@ -527,15 +542,16 @@ begin
     coalesce(nullif(trim(p_course), ''), trim(p_category)),
     coalesce(trim(p_district), ''),
     coalesce(nullif(trim(p_state), ''), 'Tamil Nadu'),
+    coalesce(trim(p_pincode), ''),
     coalesce(trim(p_address), ''),
     coalesce(nullif(trim(p_guardian), ''), nullif(trim(p_emergency_person), ''), trim(p_emergency)),
     trim(p_emergency),
     coalesce(nullif(trim(p_emergency_person), ''), nullif(trim(p_guardian), ''), ''),
     coalesce(trim(p_blood_group), ''),
     trim(p_category),
-    trim(p_payment_ref),
+    coalesce(nullif(trim(p_payment_ref), ''), 'DIRECT-' || upper(substr(gen_random_uuid()::text, 1, 8))),
     false,
-    'pending',
+    case when pay_on = 'true' then 'pending' else 'confirmed' end,
     p_t_shirt_size,
     true,
     false,
@@ -545,8 +561,8 @@ begin
   return new_code;
 end;
 $$;
-revoke all on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text,integer,text,text,text,text,text) from public;
-grant execute on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text,integer,text,text,text,text,text) to anon, authenticated;
+revoke all on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text,integer,text,text,text,text,text,text) from public;
+grant execute on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text,integer,text,text,text,text,text,text) to anon, authenticated;
 
 -- 9. Public volunteer registration RPC
 do $$
@@ -644,6 +660,7 @@ returns table (
   course text,
   district text,
   state text,
+  pincode text,
   address text,
   guardian text,
   emergency text,
@@ -688,6 +705,7 @@ begin
     r.course,
     r.district,
     r.state,
+    r.pincode,
     r.address,
     r.guardian,
     r.emergency,
@@ -771,6 +789,288 @@ end;
 $$;
 revoke all on function public.verify_registration_code(text) from public;
 grant execute on function public.verify_registration_code(text) to anon, authenticated;
+
+-- 12. Admin-only Digital Certificate Management & Private Storage
+alter table public.registrations add column if not exists attendance_verified boolean not null default false;
+alter table public.registrations add column if not exists attendance_verified_at timestamptz;
+alter table public.registrations add column if not exists attendance_verified_by uuid references auth.users(id);
+
+create index if not exists registrations_attendance_verified_idx
+  on public.registrations (attendance_verified);
+
+create table if not exists public.marathon_certificates (
+  id uuid primary key default gen_random_uuid(),
+  registration_id uuid not null unique references public.registrations(id) on delete cascade,
+  registration_code text not null unique,
+  participant_name text not null,
+  race_category text not null,
+  certificate_number text not null unique,
+  attendance_verified boolean not null default false,
+  attendance_verified_at timestamptz,
+  attendance_verified_by uuid references auth.users(id),
+  generated_at timestamptz,
+  storage_path text not null default '',
+  generated_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists marathon_certificates_category_idx
+  on public.marathon_certificates (race_category);
+create index if not exists marathon_certificates_attendance_idx
+  on public.marathon_certificates (attendance_verified);
+
+revoke all on table public.marathon_certificates from anon, public;
+grant select, insert, update, delete on table public.marathon_certificates to authenticated;
+
+alter table public.marathon_certificates enable row level security;
+
+drop policy if exists "admin select marathon certificates" on public.marathon_certificates;
+drop policy if exists "admin insert marathon certificates" on public.marathon_certificates;
+drop policy if exists "admin update marathon certificates" on public.marathon_certificates;
+drop policy if exists "admin delete marathon certificates" on public.marathon_certificates;
+
+create policy "admin select marathon certificates"
+  on public.marathon_certificates for select
+  to authenticated
+  using (public.is_admin());
+
+create policy "admin insert marathon certificates"
+  on public.marathon_certificates for insert
+  to authenticated
+  with check (public.is_admin());
+
+create policy "admin update marathon certificates"
+  on public.marathon_certificates for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+create policy "admin delete marathon certificates"
+  on public.marathon_certificates for delete
+  to authenticated
+  using (public.is_admin());
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'marathon-certificates',
+  'marathon-certificates',
+  false,
+  10485760,
+  array['application/pdf']
+)
+on conflict (id) do update
+  set public = false,
+      file_size_limit = 10485760,
+      allowed_mime_types = array['application/pdf'];
+
+drop policy if exists "admin select marathon certificates objects" on storage.objects;
+drop policy if exists "admin insert marathon certificates objects" on storage.objects;
+drop policy if exists "admin update marathon certificates objects" on storage.objects;
+drop policy if exists "admin delete marathon certificates objects" on storage.objects;
+
+create policy "admin select marathon certificates objects"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'marathon-certificates' and public.is_admin());
+
+create policy "admin insert marathon certificates objects"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'marathon-certificates' and public.is_admin());
+
+create policy "admin update marathon certificates objects"
+  on storage.objects for update
+  to authenticated
+  using (bucket_id = 'marathon-certificates' and public.is_admin())
+  with check (bucket_id = 'marathon-certificates' and public.is_admin());
+
+create policy "admin delete marathon certificates objects"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'marathon-certificates' and public.is_admin());
+
+create or replace function public.admin_set_attendance_verified(
+  p_registration_id uuid,
+  p_verified boolean
+)
+returns public.marathon_certificates
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  reg_rec public.registrations%rowtype;
+  cert_rec public.marathon_certificates%rowtype;
+  cert_no text;
+  cat_name text;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Unauthorized: Administrator role required.';
+  end if;
+
+  select * into reg_rec
+  from public.registrations
+  where id = p_registration_id;
+
+  if not found then
+    raise exception 'Participant registration not found.';
+  end if;
+
+  if coalesce(reg_rec.payment_status, 'pending') <> 'confirmed' and coalesce(reg_rec.upi_paid, false) = false then
+    raise exception 'Only confirmed registrations can be verified for attendance.';
+  end if;
+
+  if coalesce(trim(reg_rec.registration_code), '') = '' then
+    raise exception 'Registration ID is not assigned yet.';
+  end if;
+
+  update public.registrations
+  set
+    attendance_verified = coalesce(p_verified, false),
+    attendance_verified_at = case when coalesce(p_verified, false) then now() else null end,
+    attendance_verified_by = case when coalesce(p_verified, false) then auth.uid() else null end
+  where id = p_registration_id;
+
+  cert_no := 'CERT-' || upper(trim(reg_rec.registration_code));
+  cat_name := coalesce(nullif(trim(reg_rec.marathon_category), ''), nullif(trim(reg_rec.course), ''), '5 KM Marathon');
+
+  insert into public.marathon_certificates (
+    registration_id,
+    registration_code,
+    participant_name,
+    race_category,
+    certificate_number,
+    attendance_verified,
+    attendance_verified_at,
+    attendance_verified_by,
+    updated_at
+  ) values (
+    reg_rec.id,
+    upper(trim(reg_rec.registration_code)),
+    trim(reg_rec.name),
+    cat_name,
+    cert_no,
+    coalesce(p_verified, false),
+    case when coalesce(p_verified, false) then now() else null end,
+    case when coalesce(p_verified, false) then auth.uid() else null end,
+    now()
+  )
+  on conflict (registration_id) do update
+    set registration_code = excluded.registration_code,
+        participant_name = excluded.participant_name,
+        race_category = excluded.race_category,
+        certificate_number = excluded.certificate_number,
+        attendance_verified = excluded.attendance_verified,
+        attendance_verified_at = excluded.attendance_verified_at,
+        attendance_verified_by = excluded.attendance_verified_by,
+        updated_at = now()
+  returning * into cert_rec;
+
+  return cert_rec;
+end;
+$$;
+
+revoke all on function public.admin_set_attendance_verified(uuid, boolean) from public, anon;
+grant execute on function public.admin_set_attendance_verified(uuid, boolean) to authenticated;
+
+create or replace function public.admin_record_certificate_generation(
+  p_registration_id uuid,
+  p_storage_path text
+)
+returns public.marathon_certificates
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  reg_rec public.registrations%rowtype;
+  cert_rec public.marathon_certificates%rowtype;
+  clean_path text;
+  cert_no text;
+  cat_name text;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Unauthorized: Administrator role required.';
+  end if;
+
+  clean_path := trim(coalesce(p_storage_path, ''));
+  if clean_path = '' or clean_path like '%..%' or lower(clean_path) not like '%.pdf' then
+    raise exception 'Invalid private certificate storage path.';
+  end if;
+
+  select * into reg_rec
+  from public.registrations
+  where id = p_registration_id;
+
+  if not found then
+    raise exception 'Participant registration not found or has been deleted.';
+  end if;
+
+  if coalesce(reg_rec.payment_status, 'pending') <> 'confirmed' and coalesce(reg_rec.upi_paid, false) = false then
+    raise exception 'Excluded: Registration payment is not confirmed or was cancelled/failed.';
+  end if;
+
+  if coalesce(reg_rec.attendance_verified, false) is not true then
+    raise exception 'Attendance verification is required before generating a certificate.';
+  end if;
+
+  if coalesce(trim(reg_rec.registration_code), '') = '' then
+    raise exception 'Registration ID is required before generating a certificate.';
+  end if;
+
+  cert_no := 'CERT-' || upper(trim(reg_rec.registration_code));
+  cat_name := coalesce(nullif(trim(reg_rec.marathon_category), ''), nullif(trim(reg_rec.course), ''), '5 KM Marathon');
+
+  insert into public.marathon_certificates (
+    registration_id,
+    registration_code,
+    participant_name,
+    race_category,
+    certificate_number,
+    attendance_verified,
+    attendance_verified_at,
+    attendance_verified_by,
+    generated_at,
+    storage_path,
+    generated_by,
+    updated_at
+  ) values (
+    reg_rec.id,
+    upper(trim(reg_rec.registration_code)),
+    trim(reg_rec.name),
+    cat_name,
+    cert_no,
+    true,
+    coalesce(reg_rec.attendance_verified_at, now()),
+    coalesce(reg_rec.attendance_verified_by, auth.uid()),
+    now(),
+    clean_path,
+    auth.uid(),
+    now()
+  )
+  on conflict (registration_id) do update
+    set registration_code = excluded.registration_code,
+        participant_name = excluded.participant_name,
+        race_category = excluded.race_category,
+        certificate_number = excluded.certificate_number,
+        attendance_verified = true,
+        generated_at = now(),
+        storage_path = excluded.storage_path,
+        generated_by = auth.uid(),
+        updated_at = now()
+  returning * into cert_rec;
+
+  update public.registrations
+  set certificate_issued = true
+  where id = reg_rec.id;
+
+  return cert_rec;
+end;
+$$;
+
+revoke all on function public.admin_record_certificate_generation(uuid, text) from public, anon;
+grant execute on function public.admin_record_certificate_generation(uuid, text) to authenticated;
 
 -- Refresh PostgREST schema cache
 notify pgrst, 'reload schema';

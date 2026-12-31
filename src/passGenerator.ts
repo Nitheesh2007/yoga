@@ -12,6 +12,7 @@ export type RegPass = {
   course?: string;
   district: string;
   state?: string;
+  pincode?: string;
   address?: string;
   guardian: string;
   emergency?: string;
@@ -247,7 +248,7 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
     ['T-SHIRT SIZE', pass.t_shirt_size || '—'],
     ['MOBILE NUMBER', pass.phone],
     ['BLOOD GROUP', pass.blood_group || 'Not specified'],
-    ['DISTRICT / STATE', [pass.district, pass.state].filter(Boolean).join(', ')],
+    ['DISTRICT / STATE / PIN', [pass.district, pass.state, pass.pincode].filter(Boolean).join(', ')],
     ['EMERGENCY CONTACT', [pass.emergency_person, pass.emergency || pass.guardian].filter(Boolean).join(' • ') || '—'],
     ['INSTITUTION / ORG', pass.institution || pass.institution_type || 'Open Participant'],
     ['PAYMENT REF / UTR', pass.payment_ref || '—'],

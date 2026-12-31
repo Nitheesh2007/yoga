@@ -23,7 +23,7 @@ export const INDIAN_STATES = [
   'Other',
 ] as const;
 
-export const TSHIRT_SIZES = ['S', 'M', 'L', 'XL', 'XXL'] as const;
+export const TSHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 
@@ -57,8 +57,8 @@ export const VOLUNTEER_INTERESTS = [
 ] as const;
 
 export const VOLUNTEER_AVAILABILITY = [
-  'Race Day Morning (7 February 2027)',
-  'Pre-Event BIB Expo & Race Day',
+  'Race Day Morning (7 June 2027)',
+  'World Environment Day Setup (6 June 2027) & Race Day (7 June 2027)',
   'Full Event Week Preparation & Race Day',
 ] as const;
 
@@ -76,59 +76,97 @@ export type MarathonCategory = {
   inclusionsTa: string;
   prizeNote: string;
   prizeNoteTa: string;
+  prize1?: string;
+  prize2?: string;
+  prize3?: string;
+  upiId?: string;
   active: boolean;
 };
 
 export const DEFAULT_MARATHON_CATEGORIES: MarathonCategory[] = [
   {
+    id: 'cat-1-5k',
+    name: '1.5 KM Awareness Walk',
+    nameTa: '1.5 கி.மீ விழிப்புணர்வு நடை (Awareness Walk)',
+    distance: '1.5 KM',
+    fee: '299',
+    ageLimit: 'Open to all eligible ages (Minors need parent/guardian consent)',
+    ageLimitTa: 'அனைத்து வயதினருக்கும் (சிறார்களுக்கு பெற்றோர் சம்மதம் அவசியம்)',
+    eligibility: 'Men, Women, Boys, Girls, Beginners, Families & Senior Citizens',
+    eligibilityTa: 'ஆண்கள், பெண்கள், குழந்தைகள், குடும்பத்தினர் & மூத்த குடிமக்கள்',
+    inclusions: 'Official Event T-Shirt, Finisher Certificate & Refreshments',
+    inclusionsTa: 'நிகழ்வு டி-ஷர்ட், நிறைவுச் சான்றிதழ் & உணவு / பானம்',
+    prizeNote: 'Top 3 Cash Prizes (1st, 2nd & 3rd Places)',
+    prizeNoteTa: 'முதல் 3 இடங்களுக்கு ரொக்கப் பரிசு (1st, 2nd & 3rd Cash Prize)',
+    prize1: '1st Cash Prize',
+    prize2: '2nd Cash Prize',
+    prize3: '3rd Cash Prize',
+    active: true,
+  },
+  {
     id: 'cat-3k',
-    name: '3 KM Fun Run',
-    nameTa: '3 கி.மீ மகிழ்ச்சி ஓட்டம் (Fun Run)',
+    name: '3 KM Awareness Run',
+    nameTa: '3 கி.மீ விழிப்புணர்வு ஓட்டம் (Awareness Run)',
     distance: '3 KM',
-    fee: '450',
+    fee: '499',
     ageLimit: 'Open to all eligible ages (Minors need parent/guardian consent)',
     ageLimitTa: 'அனைத்து வயதினருக்கும் (சிறார்களுக்கு பெற்றோர் சம்மதம் அவசியம்)',
     eligibility: 'Men, Women, Boys, Girls, Beginners, Students & Senior Citizens',
     eligibilityTa: 'ஆண்கள், பெண்கள், மாணவர்கள், தொடக்கநிலையாளர்கள் & மூத்த குடிமக்கள்',
     inclusions: 'Official Event T-Shirt, Finisher Certificate & Refreshments',
     inclusionsTa: 'நிகழ்வு டி-ஷர்ட், நிறைவுச் சான்றிதழ் & உணவு / பானம்',
-    prizeNote: 'To be announced by Organiser',
-    prizeNoteTa: 'அமைப்பாளர்களால் அறிவிக்கப்படும்',
+    prizeNote: 'Top 3 Cash Prizes (1st, 2nd & 3rd Places)',
+    prizeNoteTa: 'முதல் 3 இடங்களுக்கு ரொக்கப் பரிசு (1st, 2nd & 3rd Cash Prize)',
+    prize1: '1st Cash Prize',
+    prize2: '2nd Cash Prize',
+    prize3: '3rd Cash Prize',
     active: true,
   },
   {
     id: 'cat-5k',
-    name: '5 KM Marathon',
-    nameTa: '5 கி.மீ மாரத்தான்',
+    name: '5 KM Marathon Run',
+    nameTa: '5 கி.மீ மாரத்தான் ஓட்டம் (Marathon Run)',
     distance: '5 KM',
-    fee: '450',
+    fee: '499',
     ageLimit: 'Open to all eligible ages (Minors need parent/guardian consent)',
     ageLimitTa: 'அனைத்து வயதினருக்கும் (சிறார்களுக்கு பெற்றோர் சம்மதம் அவசியம்)',
     eligibility: 'Men, Women, School & College Students, Working Professionals',
     eligibilityTa: 'ஆண்கள், பெண்கள், பள்ளி & கல்லூரி மாணவர்கள், பணியாளர்கள்',
     inclusions: 'Official Event T-Shirt, Finisher Certificate & Refreshments',
     inclusionsTa: 'நிகழ்வு டி-ஷர்ட், நிறைவுச் சான்றிதழ் & உணவு / பானம்',
-    prizeNote: 'To be announced by Organiser',
-    prizeNoteTa: 'அமைப்பாளர்களால் அறிவிக்கப்படும்',
+    prizeNote: 'Top 3 Cash Prizes (1st, 2nd & 3rd Places)',
+    prizeNoteTa: 'முதல் 3 இடங்களுக்கு ரொக்கப் பரிசு (1st, 2nd & 3rd Cash Prize)',
+    prize1: '1st Cash Prize',
+    prize2: '2nd Cash Prize',
+    prize3: '3rd Cash Prize',
     active: true,
   },
   {
     id: 'cat-10k',
-    name: '10 KM Marathon',
-    nameTa: '10 கி.மீ மாரத்தான்',
+    name: '10 KM Cash Prize Pro',
+    nameTa: '10 கி.மீ ரொக்கப் பரிசு புரோ (Cash Prize Pro)',
     distance: '10 KM',
-    fee: '450',
+    fee: '599',
     ageLimit: 'Open to all eligible ages (Minors need parent/guardian consent)',
     ageLimitTa: 'அனைத்து வயதினருக்கும் (சிறார்களுக்கு பெற்றோர் சம்மதம் அவசியம்)',
     eligibility: 'Men, Women, Regular & Experienced Runners across all groups',
     eligibilityTa: 'ஆண்கள், பெண்கள், அனுபவ & உடற்பயிற்சி ஓட்டப்பந்தய வீரர்கள்',
     inclusions: 'Official Event T-Shirt, Finisher Certificate & Refreshments',
     inclusionsTa: 'நிகழ்வு டி-ஷர்ட், நிறைவுச் சான்றிதழ் & உணவு / பானம்',
-    prizeNote: 'To be announced by Organiser',
-    prizeNoteTa: 'அமைப்பாளர்களால் அறிவிக்கப்படும்',
+    prizeNote: 'Top 3 Cash Prizes (1st, 2nd & 3rd Places)',
+    prizeNoteTa: 'முதல் 3 இடங்களுக்கு ரொக்கப் பரிசு (1st, 2nd & 3rd Cash Prize)',
+    prize1: '1st Cash Prize',
+    prize2: '2nd Cash Prize',
+    prize3: '3rd Cash Prize',
     active: true,
   },
 ];
+
+export type ScheduleFlagOffSlot = {
+  label: string;
+  labelTa: string;
+  time: string;
+};
 
 export type ScheduleEntry = {
   id: string;
@@ -138,22 +176,23 @@ export type ScheduleEntry = {
   titleTa: string;
   description: string;
   descriptionTa: string;
+  subTimings?: ScheduleFlagOffSlot[];
 };
 
 export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
   {
     id: 'sch-1',
-    time: 'To be announced',
-    timeTa: 'அறிவிக்கப்படும்',
+    time: '5:00 AM – 5:45 AM',
+    timeTa: '5:00 AM – 5:45 AM',
     title: 'Participant Reporting',
     titleTa: 'பங்கேற்பாளர் வருகை',
-    description: 'Runners arrive at Thamarai Matric Higher Secondary School, Thamaraipalayam.',
-    descriptionTa: 'தாமரை மெட்ரிக் மேல்நிலைப் பள்ளி, தாமரைப்பாளையம் மைதானத்திற்கு வருகை.',
+    description: 'Runners arrive at Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode – 638152, Tamil Nadu.',
+    descriptionTa: 'ஸ்ரீ அம்மன் கலையரங்கம், கொம்பனைப் புதூர் பேருந்து நிறுத்தம் அருகில், கொளத்துப்பாளையம், ஈரோடு – 638152 வருகை.',
   },
   {
     id: 'sch-2',
-    time: 'To be announced',
-    timeTa: 'அறிவிக்கப்படும்',
+    time: '5:00 AM – 6:00 AM',
+    timeTa: '5:00 AM – 6:00 AM',
     title: 'Registration Verification',
     titleTa: 'பதிவு சரிபார்ப்பு',
     description: 'Quick QR check-in using Registration ID (MY27-XXXXXX) at the check-in desk.',
@@ -161,8 +200,8 @@ export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
   },
   {
     id: 'sch-3',
-    time: 'To be announced',
-    timeTa: 'அறிவிக்கப்படும்',
+    time: '5:15 AM – 6:15 AM',
+    timeTa: '5:15 AM – 6:15 AM',
     title: 'BIB Distribution',
     titleTa: 'BIB எண் வழங்குதல்',
     description: 'Collection of category-wise running BIB and Official Event T-Shirt.',
@@ -170,8 +209,8 @@ export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
   },
   {
     id: 'sch-4',
-    time: 'To be announced',
-    timeTa: 'அறிவிக்கப்படும்',
+    time: '6:15 AM – 6:35 AM',
+    timeTa: '6:15 AM – 6:35 AM',
     title: 'Warm-Up Session',
     titleTa: 'உடல் தயார்நிலை பயிற்சி (Warm-Up)',
     description: 'Guided dynamic stretching and safety briefing for all male and female runners.',
@@ -179,17 +218,23 @@ export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
   },
   {
     id: 'sch-5',
-    time: 'To be announced',
-    timeTa: 'அறிவிக்கப்படும்',
+    time: '6:40 AM – 7:00 AM',
+    timeTa: '6:40 AM – 7:00 AM',
     title: 'Marathon Flag-Off',
     titleTa: 'மாரத்தான் தொடக்கம் (Flag-Off)',
-    description: 'Flag-off for 10 KM Marathon, 5 KM Marathon, and 3 KM Fun Run categories.',
-    descriptionTa: '10 கி.மீ, 5 கி.மீ மாரத்தான் மற்றும் 3 கி.மீ மகிழ்ச்சி ஓட்டத்தின் தொடக்கம்.',
+    description:
+      'Flag-off for 10 KM Cash Prize Pro, 5 KM Marathon Run, 3 KM Awareness Run, and 1.5 KM Awareness Walk.',
+    descriptionTa: '10 கி.மீ புரோ, 5 கி.மீ மாரத்தான், 3 கி.மீ விழிப்புணர்வு ஓட்டம் & 1.5 கி.மீ நடை தொடக்கம்.',
+    subTimings: [
+      { label: '10 KM Marathon', labelTa: '10 கி.மீ மாரத்தான்', time: '6:40 AM' },
+      { label: '5 KM Marathon', labelTa: '5 கி.மீ மாரத்தான்', time: '6:50 AM' },
+      { label: '3 KM Fun Run', labelTa: '3 கி.மீ வேடிக்கை ஓட்டம்', time: '7:00 AM' },
+    ],
   },
   {
     id: 'sch-6',
-    time: 'To be announced',
-    timeTa: 'அறிவிக்கப்படும்',
+    time: '7:15 AM – 8:30 AM',
+    timeTa: '7:15 AM – 8:30 AM',
     title: 'Finish-Line Activities',
     titleTa: 'இறுதிக் கோடு & புத்துணர்ச்சி',
     description: 'Finish-line welcome, hydration recovery, refreshments / food, and Finisher Certificates.',
@@ -197,8 +242,8 @@ export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
   },
   {
     id: 'sch-7',
-    time: 'To be announced',
-    timeTa: 'அறிவிக்கப்படும்',
+    time: '8:30 AM – 9:15 AM',
+    timeTa: '8:30 AM – 9:15 AM',
     title: 'Prize Distribution',
     titleTa: 'பரிசு வழங்குதல்',
     description: 'Honouring winners, special awards, and age-category achievers announced by the Organiser.',
@@ -206,8 +251,8 @@ export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
   },
   {
     id: 'sch-8',
-    time: 'To be announced',
-    timeTa: 'அறிவிக்கப்படும்',
+    time: '9:15 AM – 9:30 AM',
+    timeTa: '9:15 AM – 9:30 AM',
     title: 'Closing Ceremony',
     titleTa: 'நிறைவு விழா',
     description: 'Vote of thanks by Namma Uzhavargal Foundation, volunteers, and community partners.',
@@ -217,59 +262,57 @@ export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
 
 export type PrizeEntry = {
   id: string;
+  distance?: string;
   tier: string;
   tierTa: string;
   division: string;
   divisionTa: string;
+  firstPrize?: string;
+  secondPrize?: string;
+  thirdPrize?: string;
   details: string;
   detailsTa: string;
 };
 
 export const DEFAULT_PRIZES: PrizeEntry[] = [
   {
-    id: 'prz-1',
-    tier: 'First Prize',
-    tierTa: 'முதல் பரிசு',
-    division: 'Male & Female Categories (Configurable)',
-    divisionTa: 'ஆண்கள் & பெண்கள் பிரிவு (தனித்தனியாக)',
-    details: 'To be confirmed and updated by Organiser in Admin Dashboard.',
-    detailsTa: 'அமைப்பாளர்களால் உறுதி செய்யப்பட்டு அறிவிக்கப்படும்.',
+    id: 'prz-10k',
+    distance: '10 KM',
+    tier: '10 KM Marathon',
+    tierTa: '10 கி.மீ மாரத்தான்',
+    division: "Men's Category & Women's Category",
+    divisionTa: 'ஆண்கள் பிரிவு & பெண்கள் பிரிவு',
+    firstPrize: '₹3,000',
+    secondPrize: '₹2,000',
+    thirdPrize: '₹1,000',
+    details: 'Separate cash prizes for Men and Women — First: ₹3,000, Second: ₹2,000, Third: ₹1,000.',
+    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி பரிசுகள் — முதல்: ₹3,000, இரண்டாம்: ₹2,000, மூன்றாம்: ₹1,000.',
   },
   {
-    id: 'prz-2',
-    tier: 'Second Prize',
-    tierTa: 'இரண்டாம் பரிசு',
-    division: 'Male & Female Categories (Configurable)',
-    divisionTa: 'ஆண்கள் & பெண்கள் பிரிவு (தனித்தனியாக)',
-    details: 'To be confirmed and updated by Organiser in Admin Dashboard.',
-    detailsTa: 'அமைப்பாளர்களால் உறுதி செய்யப்பட்டு அறிவிக்கப்படும்.',
+    id: 'prz-5k',
+    distance: '5 KM',
+    tier: '5 KM Marathon',
+    tierTa: '5 கி.மீ மாரத்தான்',
+    division: "Men's Category & Women's Category",
+    divisionTa: 'ஆண்கள் பிரிவு & பெண்கள் பிரிவு',
+    firstPrize: '₹3,000',
+    secondPrize: '₹2,000',
+    thirdPrize: '₹1,000',
+    details: 'Separate cash prizes for Men and Women — First: ₹3,000, Second: ₹2,000, Third: ₹1,000.',
+    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி பரிசுகள் — முதல்: ₹3,000, இரண்டாம்: ₹2,000, மூன்றாம்: ₹1,000.',
   },
   {
-    id: 'prz-3',
-    tier: 'Third Prize',
-    tierTa: 'மூன்றாம் பரிசு',
-    division: 'Male & Female Categories (Configurable)',
-    divisionTa: 'ஆண்கள் & பெண்கள் பிரிவு (தனித்தனியாக)',
-    details: 'To be confirmed and updated by Organiser in Admin Dashboard.',
-    detailsTa: 'அமைப்பாளர்களால் உறுதி செய்யப்பட்டு அறிவிக்கப்படும்.',
-  },
-  {
-    id: 'prz-4',
-    tier: 'Special Awards',
-    tierTa: 'சிறப்பு விருதுகள்',
-    division: 'All Participants',
-    divisionTa: 'அனைத்துப் பங்கேற்பாளர்கள்',
-    details: 'Recognition for inspiring finishers and community participation groups.',
-    detailsTa: 'ஊக்கமளிக்கும் ஓட்டப்பந்தய வீரர்கள் & சமூகப் பங்கேற்பாளர்களுக்குப் பாராட்டு.',
-  },
-  {
-    id: 'prz-5',
-    tier: 'Age Category Awards',
-    tierTa: 'வயதுப் பிரிவு விருதுகள்',
-    division: 'Youth, Adult & Senior Divisions',
-    divisionTa: 'இளைஞர், பெரியோர் & மூத்த குடிமக்கள் பிரிவு',
-    details: 'Configurable age-group honours across Men, Women, Boys & Girls.',
-    detailsTa: 'ஆண்கள், பெண்கள், சிறுவர் & சிறுமியர் வயதுப் பிரிவு வாரியான கௌரவம்.',
+    id: 'prz-3k',
+    distance: '3 KM',
+    tier: '3 KM Fun Run',
+    tierTa: '3 கி.மீ வேடிக்கை ஓட்டம்',
+    division: "Men's Category & Women's Category",
+    divisionTa: 'ஆண்கள் பிரிவு & பெண்கள் பிரிவு',
+    firstPrize: '₹3,000',
+    secondPrize: '₹2,000',
+    thirdPrize: '₹1,000',
+    details: 'Separate cash prizes for Men and Women — First: ₹3,000, Second: ₹2,000, Third: ₹1,000.',
+    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி பரிசுகள் — முதல்: ₹3,000, இரண்டாம்: ₹2,000, மூன்றாம்: ₹1,000.',
   },
 ];
 

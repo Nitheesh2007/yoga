@@ -7,15 +7,19 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  FileArchive,
   FileSpreadsheet,
   FileText,
+  Lock,
   LogOut,
   Plus,
   QrCode,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
   Upload,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { configured, supabase } from './supabase';
@@ -31,7 +35,15 @@ import {
   type ScheduleEntry,
 } from './eventContent';
 import { downloadPassPng, type PassEventMeta } from './passGenerator';
-import { downloadCertificatePng } from './certificateGenerator';
+import {
+  buildCertificatesZipBlob,
+  createCertificateSignedPreviewUrl,
+  downloadBlob,
+  downloadStoredCertificateBlob,
+  generateAndStoreCertificate,
+  getCertificateNumber,
+  matchesDistanceFilter,
+} from './certificateGenerator';
 import { COPY, type Lang } from './translations';
 import {
   compressImageToDataUrl,
@@ -41,6 +53,7 @@ import {
   isSchemaError,
   normalizeStatus,
   type AdminRegistration,
+  type MarathonCertificateRecord,
   type RegistrationStats,
   type SiteSettings,
   type Sponsor,
@@ -53,9 +66,11 @@ type AdminPanelProps = {
   session: Session | null;
   isAdminUser: boolean;
   schemaSyncPending: boolean;
+  certSchemaPending: boolean;
   site: SiteSettings;
   stats: RegistrationStats;
   adminRegs: AdminRegistration[];
+  adminCerts: MarathonCertificateRecord[];
   adminSponsors: Sponsor[];
   adminVolunteers: VolunteerRecord[];
   passMeta: PassEventMeta;
@@ -68,9 +83,11 @@ export function AdminPanel({
   session,
   isAdminUser,
   schemaSyncPending,
+  certSchemaPending,
   site,
   stats,
   adminRegs,
+  adminCerts,
   adminSponsors,
   adminVolunteers,
   passMeta,
@@ -83,7 +100,7 @@ export function AdminPanel({
   const [authError, setAuthError] = useState('');
 
   const [tab, setTab] = useState<
-    'registrations' | 'config' | 'sponsorsGallery' | 'volunteers' | 'website'
+    'registrations' | 'certificates' | 'config' | 'sponsorsGallery' | 'volunteers' | 'website'
   >('registrations');
 
   // Registration management states
@@ -102,6 +119,27 @@ export function AdminPanel({
   // Editable configuration draft
   const [draft, setDraft] = useState<SiteSettings>(() => ({ ...site }));
   const syncDraftFromSite = () => setDraft({ ...site });
+
+  // Digital Certificate Management state (Admin-only)
+  const [certSearch, setCertSearch] = useState('');
+  const [certDistFilter, setCertDistFilter] = useState<'ALL' | '10' | '5' | '3' | '1.5'>('ALL');
+  const [certAttFilter, setCertAttFilter] = useState<'ALL' | 'verified' | 'unverified'>('ALL');
+  const [certTemplateDate, setCertTemplateDate] = useState(() => passMeta.date || '7 June 2027');
+  const [certTemplateVenue, setCertTemplateVenue] = useState(() => passMeta.venue);
+  const [certBusy, setCertBusy] = useState(false);
+  const [certProgress, setCertProgress] = useState<{
+    done: number;
+    total: number;
+    label: string;
+  } | null>(null);
+  const [certError, setCertError] = useState('');
+  const [previewCert, setPreviewCert] = useState<{
+    reg: AdminRegistration;
+    certNumber: string;
+    fileName: string;
+    url: string;
+    blob?: Blob;
+  } | null>(null);
 
   // Sponsor form
   const [editingSponsorId, setEditingSponsorId] = useState<string | null>(null);
@@ -275,6 +313,7 @@ export function AdminPanel({
       marathon_category: editReg.marathon_category || editReg.course || '5 KM Marathon',
       district: editReg.district,
       state: editReg.state || 'Tamil Nadu',
+      pincode: editReg.pincode || '',
       address: editReg.address || '',
       guardian: editReg.guardian || editReg.emergency_person || '',
       emergency: editReg.emergency || '',
@@ -323,13 +362,346 @@ export function AdminPanel({
   };
 
   const handleIssueCert = async (reg: AdminRegistration) => {
-    await downloadCertificatePng(reg, passMeta);
-    await supabase
-      .from('registrations')
-      .update({ certificate_issued: true })
-      .eq('id', reg.id);
-    await refreshAllData();
-    showToast(`${t.admin.notices.certDone} ${reg.name}`);
+    const certRecord = certByRegId.get(reg.id);
+    const verified = Boolean(reg.attendance_verified || certRecord?.attendance_verified);
+    if (!verified) {
+      showToast('Verify participant attendance in Digital Certificate Management before generating.');
+      setTab('certificates');
+      return;
+    }
+    try {
+      setCertError('');
+      const res = await generateAndStoreCertificate(reg, passMeta, {
+        eventDate: certTemplateDate,
+        venue: certTemplateVenue,
+      });
+      downloadBlob(res.blob, res.fileName);
+      await refreshAllData();
+      showToast(`${t.admin.notices.certDone} ${reg.name} (${res.record.certificate_number})`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to generate certificate PDF.');
+    }
+  };
+
+  const certByRegId = useMemo(() => {
+    const map = new Map<string, MarathonCertificateRecord>();
+    for (const c of adminCerts) {
+      map.set(c.registration_id, c);
+    }
+    return map;
+  }, [adminCerts]);
+
+  // Exclude failed, cancelled, pending, unassigned, or deleted registrations
+  const confirmedActiveRegs = useMemo(
+    () =>
+      adminRegs.filter(
+        (r) =>
+          normalizeStatus(r) === 'confirmed' && Boolean(r.registration_code?.trim()),
+      ),
+    [adminRegs],
+  );
+
+  const eligibleCertRegs = useMemo(
+    () =>
+      confirmedActiveRegs.filter((r) =>
+        Boolean(r.attendance_verified || certByRegId.get(r.id)?.attendance_verified),
+      ),
+    [confirmedActiveRegs, certByRegId],
+  );
+
+  const certMetrics = useMemo(() => {
+    const storedCount = eligibleCertRegs.filter((r) =>
+      Boolean(certByRegId.get(r.id)?.storage_path),
+    ).length;
+    const countDist = (d: '10' | '5' | '3') =>
+      eligibleCertRegs.filter((r) =>
+        matchesDistanceFilter(r.marathon_category || r.course || '', d),
+      ).length;
+    const storedDist = (d: '10' | '5' | '3') =>
+      eligibleCertRegs.filter(
+        (r) =>
+          matchesDistanceFilter(r.marathon_category || r.course || '', d) &&
+          Boolean(certByRegId.get(r.id)?.storage_path),
+      ).length;
+
+    return {
+      confirmedCount: confirmedActiveRegs.length,
+      eligibleCount: eligibleCertRegs.length,
+      storedCount,
+      pendingGenCount: Math.max(0, eligibleCertRegs.length - storedCount),
+      eligible10k: countDist('10'),
+      eligible5k: countDist('5'),
+      eligible3k: countDist('3'),
+      stored10k: storedDist('10'),
+      stored5k: storedDist('5'),
+      stored3k: storedDist('3'),
+    };
+  }, [confirmedActiveRegs, eligibleCertRegs, certByRegId]);
+
+  const filteredCertRows = useMemo(() => {
+    const q = certSearch.trim().toLowerCase();
+    return confirmedActiveRegs.filter((r) => {
+      const cat = r.marathon_category || r.course || '';
+      const verified = Boolean(r.attendance_verified || certByRegId.get(r.id)?.attendance_verified);
+      if (certDistFilter !== 'ALL' && !matchesDistanceFilter(cat, certDistFilter)) return false;
+      if (certAttFilter === 'verified' && !verified) return false;
+      if (certAttFilter === 'unverified' && verified) return false;
+      if (!q) return true;
+      return [
+        r.registration_code,
+        r.name,
+        r.phone,
+        r.district,
+        cat,
+        getCertificateNumber(r.registration_code),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [confirmedActiveRegs, certByRegId, certSearch, certDistFilter, certAttFilter]);
+
+  const handleToggleAttendance = async (reg: AdminRegistration, nextVerified: boolean) => {
+    try {
+      setCertError('');
+      const { error } = await supabase.rpc('admin_set_attendance_verified', {
+        p_registration_id: reg.id,
+        p_verified: nextVerified,
+      });
+      if (error) {
+        setCertError(error.message);
+        showToast(error.message);
+        return;
+      }
+      await refreshAllData();
+      showToast(
+        `${reg.registration_code} attendance: ${nextVerified ? 'VERIFIED' : 'UNVERIFIED'}`,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Attendance verification failed.';
+      setCertError(msg);
+      showToast(msg);
+    }
+  };
+
+  const handleVerifyFilteredAttendance = async () => {
+    const unverifiedList = filteredCertRows.filter(
+      (r) => !(r.attendance_verified || certByRegId.get(r.id)?.attendance_verified),
+    );
+    if (unverifiedList.length === 0) {
+      showToast('All filtered confirmed participants already have verified attendance.');
+      return;
+    }
+    if (
+      !window.confirm(
+        `Mark attendance as VERIFIED for ${unverifiedList.length} confirmed participant(s)?`,
+      )
+    ) {
+      return;
+    }
+    setCertBusy(true);
+    setCertError('');
+    try {
+      for (let i = 0; i < unverifiedList.length; i++) {
+        const reg = unverifiedList[i];
+        setCertProgress({
+          done: i + 1,
+          total: unverifiedList.length,
+          label: `Verifying attendance ${reg.registration_code}…`,
+        });
+        const { error } = await supabase.rpc('admin_set_attendance_verified', {
+          p_registration_id: reg.id,
+          p_verified: true,
+        });
+        if (error) throw new Error(error.message);
+      }
+      await refreshAllData();
+      showToast(`Verified attendance for ${unverifiedList.length} participant(s).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Bulk attendance verification failed.';
+      setCertError(msg);
+      showToast(msg);
+    } finally {
+      setCertProgress(null);
+      setCertBusy(false);
+    }
+  };
+
+  const handleGenerateSingleCert = async (reg: AdminRegistration, isRegenerate = false) => {
+    setCertBusy(true);
+    setCertError('');
+    try {
+      setCertProgress({
+        done: 1,
+        total: 1,
+        label: `${isRegenerate ? 'Regenerating' : 'Generating'} ${reg.registration_code}…`,
+      });
+      const res = await generateAndStoreCertificate(reg, passMeta, {
+        eventDate: certTemplateDate,
+        venue: certTemplateVenue,
+      });
+      await refreshAllData();
+      showToast(
+        `${isRegenerate ? 'Regenerated' : 'Generated'} ${res.record.certificate_number} (${reg.name})`,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Certificate generation failed.';
+      setCertError(msg);
+      showToast(msg);
+    } finally {
+      setCertProgress(null);
+      setCertBusy(false);
+    }
+  };
+
+  const handleGenerateAllEligible = async () => {
+    const queue = eligibleCertRegs.filter((r) => !certByRegId.get(r.id)?.storage_path);
+    if (eligibleCertRegs.length === 0) {
+      setCertError('No attendance-verified participants found. Verify attendance first.');
+      return;
+    }
+    if (queue.length === 0) {
+      showToast('All attendance-verified participants already have stored certificates.');
+      return;
+    }
+    setCertBusy(true);
+    setCertError('');
+    let okCount = 0;
+    try {
+      for (let i = 0; i < queue.length; i++) {
+        const reg = queue[i];
+        setCertProgress({
+          done: i + 1,
+          total: queue.length,
+          label: `Generating ${reg.registration_code} (${reg.name})…`,
+        });
+        await generateAndStoreCertificate(reg, passMeta, {
+          eventDate: certTemplateDate,
+          venue: certTemplateVenue,
+        });
+        okCount += 1;
+      }
+      await refreshAllData();
+      showToast(`Generated & stored ${okCount} A4 PDF certificate(s) securely.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Batch generation interrupted.';
+      setCertError(msg);
+      showToast(msg);
+    } finally {
+      setCertProgress(null);
+      setCertBusy(false);
+    }
+  };
+
+  const handlePreviewCert = async (reg: AdminRegistration) => {
+    setCertBusy(true);
+    setCertError('');
+    try {
+      let cert = certByRegId.get(reg.id);
+      let directBlob: Blob | undefined;
+
+      if (!cert?.storage_path) {
+        setCertProgress({
+          done: 1,
+          total: 1,
+          label: `Generating PDF preview for ${reg.registration_code}…`,
+        });
+        const generated = await generateAndStoreCertificate(reg, passMeta, {
+          eventDate: certTemplateDate,
+          venue: certTemplateVenue,
+        });
+        cert = generated.record;
+        directBlob = generated.blob;
+        await refreshAllData();
+      }
+
+      const certNo = cert.certificate_number || getCertificateNumber(reg.registration_code);
+      const fileName = `${reg.registration_code}-${reg.name.replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`;
+
+      let previewUrl = '';
+      if (directBlob) {
+        previewUrl = URL.createObjectURL(directBlob);
+      } else {
+        const blob = await downloadStoredCertificateBlob(cert.storage_path);
+        directBlob = blob;
+        // Also request a signed URL on the server to enforce private bucket RLS check
+        try {
+          await createCertificateSignedPreviewUrl(cert.storage_path);
+        } catch {
+          // Blob was already verified and fetched via admin JWT
+        }
+        previewUrl = URL.createObjectURL(blob);
+      }
+
+      setPreviewCert({ reg, certNumber: certNo, fileName, url: previewUrl, blob: directBlob });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to preview certificate.';
+      setCertError(msg);
+      showToast(msg);
+    } finally {
+      setCertProgress(null);
+      setCertBusy(false);
+    }
+  };
+
+  const handleDownloadStoredSingle = async (reg: AdminRegistration) => {
+    const cert = certByRegId.get(reg.id);
+    if (!cert?.storage_path) {
+      showToast('Generate the certificate first.');
+      return;
+    }
+    setCertBusy(true);
+    setCertError('');
+    try {
+      const blob = await downloadStoredCertificateBlob(cert.storage_path);
+      downloadBlob(blob, `${reg.registration_code}-${reg.name.replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`);
+      showToast(`Downloaded ${cert.certificate_number}.pdf`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Download failed.';
+      setCertError(msg);
+      showToast(msg);
+    } finally {
+      setCertBusy(false);
+    }
+  };
+
+  const handleDownloadZipByDistance = async (target: 'ALL' | '10' | '5' | '3') => {
+    const matchingEntries = eligibleCertRegs
+      .filter((r) => matchesDistanceFilter(r.marathon_category || r.course || '', target))
+      .map((r) => ({ reg: r, cert: certByRegId.get(r.id) }))
+      .filter(
+        (pair): pair is { reg: AdminRegistration; cert: MarathonCertificateRecord } =>
+          Boolean(pair.cert?.storage_path),
+      );
+
+    if (matchingEntries.length === 0) {
+      setCertError(
+        `No generated certificates found in private storage for ${
+          target === 'ALL' ? 'eligible participants' : `${target} KM`
+        }. Verify attendance and run "Generate All Eligible Certificates" first.`,
+      );
+      return;
+    }
+
+    setCertBusy(true);
+    setCertError('');
+    try {
+      const { zipBlob, includedCount } = await buildCertificatesZipBlob(
+        matchingEntries,
+        (done, total, code) =>
+          setCertProgress({ done, total, label: `Packaging ZIP (${code})…` }),
+      );
+      const label = target === 'ALL' ? 'all-categories' : `${target}km`;
+      downloadBlob(zipBlob, `grand-marathon-2027-certificates-${label}.zip`);
+      showToast(`Downloaded ZIP with ${includedCount} certificate PDF(s).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ZIP download failed.';
+      setCertError(msg);
+      showToast(msg);
+    } finally {
+      setCertProgress(null);
+      setCertBusy(false);
+    }
   };
 
   const handleExportCsv = () => {
@@ -345,6 +717,7 @@ export function AdminPanel({
       'Email',
       'District',
       'State',
+      'Pincode',
       'Address',
       'Institution Type',
       'Institution / Org',
@@ -368,6 +741,7 @@ export function AdminPanel({
       r.email || '',
       r.district,
       r.state || '',
+      r.pincode || '',
       r.address || '',
       r.institution_type || '',
       r.institution || '',
@@ -404,6 +778,7 @@ export function AdminPanel({
       'Mobile',
       'District',
       'State',
+      'Pincode',
       'Institution',
       'T-Shirt',
       'Payment Ref',
@@ -418,7 +793,7 @@ export function AdminPanel({
             r.blood_group || '',
           )}</td><td>${esc(r.phone)}</td><td>${esc(r.district)}</td><td>${esc(
             r.state || '',
-          )}</td><td>${esc(r.institution || '')}</td><td>${esc(r.t_shirt_size)}</td><td>${esc(
+          )}</td><td>${esc(r.pincode || '')}</td><td>${esc(r.institution || '')}</td><td>${esc(r.t_shirt_size)}</td><td>${esc(
             r.payment_ref,
           )}</td><td>${esc(normalizeStatus(r))}</td></tr>`,
       )
@@ -467,6 +842,7 @@ export function AdminPanel({
       data: {
         ...nextSettings,
         registration_open: String(nextSettings.registration_open),
+        payment_enabled: String(nextSettings.payment_enabled),
       },
       updated_at: new Date().toISOString(),
     });
@@ -658,6 +1034,17 @@ export function AdminPanel({
               }}
             >
               {t.admin.tabs.registrations}
+            </button>
+            <button
+              type="button"
+              className={`btn btnSm ${tab === 'certificates' ? 'btnPrimary' : 'btnSecondary'}`}
+              onClick={() => {
+                setTab('certificates');
+                refreshAllData();
+              }}
+            >
+              <Award size={14} />
+              {t.admin.tabs.certificates}
             </button>
             <button
               type="button"
@@ -1000,7 +1387,15 @@ export function AdminPanel({
                           <button
                             type="button"
                             className="btn btnSecondary btnSm"
-                            disabled={st !== 'confirmed'}
+                            disabled={
+                              st !== 'confirmed' ||
+                              !(r.attendance_verified || certByRegId.get(r.id)?.attendance_verified)
+                            }
+                            title={
+                              !(r.attendance_verified || certByRegId.get(r.id)?.attendance_verified)
+                                ? 'Verify attendance in Digital Certificate Management first'
+                                : 'Download A4 PDF Certificate'
+                            }
                             onClick={() => handleIssueCert(r)}
                           >
                             <Award size={13} />
@@ -1054,13 +1449,349 @@ export function AdminPanel({
           </div>
         )}
 
+        {/* TAB 1B: DIGITAL CERTIFICATE MANAGEMENT (ADMIN-ONLY) */}
+        {tab === 'certificates' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {certSchemaPending && (
+              <div className="alertBox alertWarn">
+                Database migration required: Run{' '}
+                <strong>supabase/migrations/20270207_marathon_certificates.sql</strong> (or{' '}
+                <strong>supabase/schema.sql</strong>) in Supabase Dashboard → SQL Editor to enable the{' '}
+                <code>marathon_certificates</code> table, private{' '}
+                <code>marathon-certificates</code> storage bucket, and server-side Admin RPCs.
+              </div>
+            )}
+
+            {certError && <div className="alertBox alertError">{certError}</div>}
+
+            <div className="card">
+              <div className="adminToolbar" style={{ marginBottom: 14 }}>
+                <div>
+                  <span className="eyebrow">
+                    <Lock size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 5 }} />
+                    ADMIN-ONLY PRIVATE STORAGE ({'marathon-certificates'})
+                  </span>
+                  <h2 style={{ fontSize: '1.55rem' }}>{t.admin.tabs.certificates}</h2>
+                  <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginTop: 4 }}>
+                    Landscape A4 Black, White &amp; Gold PDF certificates are generated strictly for{' '}
+                    <strong>confirmed, attendance-verified</strong> participants and stored privately in
+                    Supabase Storage with server-side Admin RLS authorization. Cancelled, failed, pending,
+                    and deleted registrations are automatically excluded.
+                  </p>
+                </div>
+              </div>
+
+              {/* Certificate Metrics Strip */}
+              <div className="certStats6">
+                <div className="statCard">
+                  <span>Confirmed Runners</span>
+                  <strong>{certMetrics.confirmedCount}</strong>
+                </div>
+                <div className="statCard">
+                  <span>Eligible (Attendance Verified)</span>
+                  <strong style={{ color: 'var(--success)' }}>{certMetrics.eligibleCount}</strong>
+                </div>
+                <div className="statCard">
+                  <span>Stored PDFs (Private Bucket)</span>
+                  <strong style={{ color: 'var(--accent)' }}>{certMetrics.storedCount}</strong>
+                </div>
+                <div className="statCard">
+                  <span>10 KM Eligible / Stored</span>
+                  <strong>
+                    {certMetrics.eligible10k} / {certMetrics.stored10k}
+                  </strong>
+                </div>
+                <div className="statCard">
+                  <span>5 KM Eligible / Stored</span>
+                  <strong>
+                    {certMetrics.eligible5k} / {certMetrics.stored5k}
+                  </strong>
+                </div>
+                <div className="statCard">
+                  <span>3 KM Eligible / Stored</span>
+                  <strong>
+                    {certMetrics.eligible3k} / {certMetrics.stored3k}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Certificate Template Details */}
+              <div className="formGrid" style={{ marginTop: 18 }}>
+                <div className="field">
+                  <label>Printed Event Date on A4 Certificate</label>
+                  <input
+                    value={certTemplateDate}
+                    onChange={(e) => setCertTemplateDate(e.target.value)}
+                    placeholder="7 February 2027"
+                  />
+                </div>
+                <div className="field">
+                  <label>Printed Venue on A4 Certificate</label>
+                  <input
+                    value={certTemplateVenue}
+                    onChange={(e) => setCertTemplateVenue(e.target.value)}
+                    placeholder="Thamarai Matric Higher Secondary School, Thamaraipalayam"
+                  />
+                </div>
+              </div>
+
+              {/* Bulk Actions */}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                  marginTop: 18,
+                  paddingTop: 16,
+                  borderTop: '1px solid var(--border)',
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn btnPrimary btnSm"
+                  disabled={certBusy || certMetrics.eligibleCount === 0}
+                  onClick={handleGenerateAllEligible}
+                >
+                  <Award size={15} />
+                  Generate All Eligible Certificates ({certMetrics.pendingGenCount} Pending /{' '}
+                  {certMetrics.eligibleCount} Eligible)
+                </button>
+                <button
+                  type="button"
+                  className="btn btnDark btnSm"
+                  disabled={certBusy || certMetrics.storedCount === 0}
+                  onClick={() => handleDownloadZipByDistance('ALL')}
+                >
+                  <FileArchive size={15} />
+                  Download All Certificates as ZIP ({certMetrics.storedCount})
+                </button>
+                <button
+                  type="button"
+                  className="btn btnSecondary btnSm"
+                  disabled={certBusy || certMetrics.stored10k === 0}
+                  onClick={() => handleDownloadZipByDistance('10')}
+                >
+                  <Download size={14} />
+                  Download 10 KM Certificates ({certMetrics.stored10k})
+                </button>
+                <button
+                  type="button"
+                  className="btn btnSecondary btnSm"
+                  disabled={certBusy || certMetrics.stored5k === 0}
+                  onClick={() => handleDownloadZipByDistance('5')}
+                >
+                  <Download size={14} />
+                  Download 5 KM Certificates ({certMetrics.stored5k})
+                </button>
+                <button
+                  type="button"
+                  className="btn btnSecondary btnSm"
+                  disabled={certBusy || certMetrics.stored3k === 0}
+                  onClick={() => handleDownloadZipByDistance('3')}
+                >
+                  <Download size={14} />
+                  Download 3 KM Certificates ({certMetrics.stored3k})
+                </button>
+              </div>
+
+              {certProgress && (
+                <div className="certProgressWrap" role="status">
+                  <div className="certProgressMeta">
+                    <span>{certProgress.label}</span>
+                    <strong>
+                      {certProgress.done} / {certProgress.total}
+                    </strong>
+                  </div>
+                  <div className="progressTrack">
+                    <div
+                      className="progressFill"
+                      style={{
+                        width: `${Math.round(
+                          (certProgress.done / Math.max(1, certProgress.total)) * 100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Attendance Verification & Individual Certificate Controls */}
+            <div className="card">
+              <div className="adminToolbar">
+                <div className="adminFilters">
+                  <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+                    <Search
+                      size={15}
+                      style={{
+                        position: 'absolute',
+                        left: 11,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        color: 'var(--muted)',
+                      }}
+                    />
+                    <input
+                      value={certSearch}
+                      onChange={(e) => setCertSearch(e.target.value)}
+                      placeholder="Filter by Registration ID, Name, Certificate No., Category…"
+                      style={{ paddingLeft: 32, width: '100%' }}
+                    />
+                  </div>
+                  <select
+                    value={certDistFilter}
+                    onChange={(e) =>
+                      setCertDistFilter(e.target.value as 'ALL' | '10' | '5' | '3' | '1.5')
+                    }
+                  >
+                    <option value="ALL">All Distances</option>
+                    <option value="10">10 KM Category</option>
+                    <option value="5">5 KM Category</option>
+                    <option value="3">3 KM Category</option>
+                    <option value="1.5">1.5 KM Category</option>
+                  </select>
+                  <select
+                    value={certAttFilter}
+                    onChange={(e) =>
+                      setCertAttFilter(e.target.value as 'ALL' | 'verified' | 'unverified')
+                    }
+                  >
+                    <option value="ALL">All Attendance Status</option>
+                    <option value="verified">Attendance Verified Only</option>
+                    <option value="unverified">Pending Attendance</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  className="btn btnSecondary btnSm"
+                  disabled={certBusy || filteredCertRows.length === 0}
+                  onClick={handleVerifyFilteredAttendance}
+                >
+                  <UserCheck size={14} />
+                  Verify Attendance (Filtered)
+                </button>
+              </div>
+
+              <div className="tableWrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Registration ID</th>
+                      <th>Participant Name</th>
+                      <th>Race Category</th>
+                      <th>Certificate No.</th>
+                      <th>Attendance</th>
+                      <th>Storage / PDF Status</th>
+                      <th>Generated Date</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredCertRows.map((r) => {
+                      const cert = certByRegId.get(r.id);
+                      const isVerified = Boolean(
+                        r.attendance_verified || cert?.attendance_verified,
+                      );
+                      const certNo =
+                        cert?.certificate_number || getCertificateNumber(r.registration_code);
+                      const hasPdf = Boolean(cert?.storage_path);
+                      return (
+                        <tr key={r.id}>
+                          <td>
+                            <strong>{r.registration_code}</strong>
+                          </td>
+                          <td>{r.name}</td>
+                          <td>{r.marathon_category || r.course || '5 KM Marathon'}</td>
+                          <td>
+                            <code>{certNo}</code>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className={`btn btnSm ${isVerified ? 'btnPrimary' : 'btnSecondary'}`}
+                              disabled={certBusy}
+                              onClick={() => handleToggleAttendance(r, !isVerified)}
+                            >
+                              <ShieldCheck size={13} />
+                              {isVerified ? 'Verified' : 'Verify Attendance'}
+                            </button>
+                          </td>
+                          <td>
+                            <span
+                              className={`statusPill statusPill--${
+                                hasPdf ? 'confirmed' : isVerified ? 'pending' : 'failed'
+                              }`}
+                            >
+                              {hasPdf
+                                ? 'Stored (Private PDF)'
+                                : isVerified
+                                  ? 'Eligible — Not Generated'
+                                  : 'Attendance Required'}
+                            </span>
+                          </td>
+                          <td>
+                            {cert?.generated_at
+                              ? new Date(cert.generated_at).toLocaleString()
+                              : '—'}
+                          </td>
+                          <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btnSecondary btnSm"
+                              disabled={certBusy || !isVerified}
+                              onClick={() => handlePreviewCert(r)}
+                            >
+                              <Eye size={13} />
+                              Preview Individual Certificate
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btnSecondary btnSm"
+                              disabled={certBusy || !isVerified}
+                              onClick={() => handleGenerateSingleCert(r, hasPdf)}
+                            >
+                              <RefreshCw size={13} />
+                              {hasPdf ? 'Regenerate Certificate' : 'Generate PDF'}
+                            </button>
+                            {hasPdf && (
+                              <button
+                                type="button"
+                                className="btn btnPrimary btnSm"
+                                disabled={certBusy}
+                                onClick={() => handleDownloadStoredSingle(r)}
+                              >
+                                <Download size={13} />
+                                PDF
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredCertRows.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={8}
+                          style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}
+                        >
+                          No confirmed active participants match the current filters.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* TAB 2: RACE CATEGORIES, SCHEDULE & PRIZES */}
         {tab === 'config' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
             {/* Categories Editor */}
             <div className="card">
               <div className="adminToolbar">
-                <h3>Marathon Categories (3 KM / 5 KM / 10 KM)</h3>
+                <h3>Marathon Categories (1.5 KM / 3 KM / 5 KM / 10 KM)</h3>
                 <button
                   type="button"
                   className="btn btnSecondary btnSm"
@@ -1081,8 +1812,11 @@ export function AdminPanel({
                           eligibilityTa: 'ஆண்கள், பெண்கள் & அனைவரும்',
                           inclusions: d.inclusions,
                           inclusionsTa: '',
-                          prizeNote: 'To be announced by Organiser',
-                          prizeNoteTa: 'அமைப்பாளர்களால் அறிவிக்கப்படும்',
+                          prizeNote: 'Top 3 Cash Prizes (1st, 2nd & 3rd Places)',
+                          prizeNoteTa: 'முதல் 3 இடங்களுக்கு ரொக்கப் பரிசு',
+                          prize1: '1st Cash Prize',
+                          prize2: '2nd Cash Prize',
+                          prize3: '3rd Cash Prize',
                           active: true,
                         },
                       ],
@@ -1161,10 +1895,42 @@ export function AdminPanel({
                           />
                         </div>
                         <div className="field">
-                          <label>Prize / Recognition Note</label>
+                          <label>Top 3 Cash Prizes Headline</label>
                           <input
                             value={cat.prizeNote}
                             onChange={(e) => updateCat({ prizeNote: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>1st Cash Prize (e.g. ₹5,000)</label>
+                          <input
+                            value={cat.prize1 || ''}
+                            placeholder="1st Cash Prize"
+                            onChange={(e) => updateCat({ prize1: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>2nd Cash Prize (e.g. ₹3,000)</label>
+                          <input
+                            value={cat.prize2 || ''}
+                            placeholder="2nd Cash Prize"
+                            onChange={(e) => updateCat({ prize2: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>3rd Cash Prize (e.g. ₹2,000)</label>
+                          <input
+                            value={cat.prize3 || ''}
+                            placeholder="3rd Cash Prize"
+                            onChange={(e) => updateCat({ prize3: e.target.value })}
+                          />
+                        </div>
+                        <div className="field fieldFull">
+                          <label>Separate Category UPI ID (leave blank for common UPI)</label>
+                          <input
+                            value={cat.upiId || ''}
+                            placeholder={draft.upi_id}
+                            onChange={(e) => updateCat({ upiId: e.target.value })}
                           />
                         </div>
                       </div>
@@ -1212,8 +1978,8 @@ export function AdminPanel({
                         ...d.schedule,
                         {
                           id: `sch-${Date.now()}`,
-                          time: 'To be announced',
-                          timeTa: 'அறிவிக்கப்படும்',
+                          time: '5:00 AM – 9:30 AM',
+                          timeTa: '5:00 AM – 9:30 AM',
                           title: 'New Schedule Stage',
                           titleTa: 'புதிய நிகழ்ச்சி',
                           description: '',
@@ -1294,12 +2060,16 @@ export function AdminPanel({
                         ...d.prizes,
                         {
                           id: `prz-${Date.now()}`,
-                          tier: 'Award Category',
-                          tierTa: 'விருது',
-                          division: 'Male & Female',
-                          divisionTa: 'ஆண்கள் & பெண்கள்',
-                          details: 'To be confirmed by Organiser',
-                          detailsTa: 'அமைப்பாளர்களால் அறிவிக்கப்படும்',
+                          distance: 'New',
+                          tier: 'Race Category',
+                          tierTa: 'பந்தயப் பிரிவு',
+                          division: "Men's Category & Women's Category",
+                          divisionTa: 'ஆண்கள் & பெண்கள் பிரிவு',
+                          firstPrize: '₹3,000',
+                          secondPrize: '₹2,000',
+                          thirdPrize: '₹1,000',
+                          details: 'First: ₹3,000, Second: ₹2,000, Third: ₹1,000',
+                          detailsTa: 'முதல்: ₹3,000, இரண்டாம்: ₹2,000, மூன்றாம்: ₹1,000',
                         },
                       ],
                     }))
@@ -1328,24 +2098,45 @@ export function AdminPanel({
                     >
                       <div className="formGrid">
                         <div className="field">
-                          <label>Award Title (EN)</label>
+                          <label>Category Title (EN)</label>
                           <input
                             value={prz.tier}
                             onChange={(e) => updatePrz({ tier: e.target.value })}
                           />
                         </div>
                         <div className="field">
-                          <label>Division (Male / Female / Age)</label>
+                          <label>Category Title (Tamil)</label>
+                          <input
+                            value={prz.tierTa}
+                            onChange={(e) => updatePrz({ tierTa: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>First Prize (Gold)</label>
+                          <input
+                            value={prz.firstPrize || '₹3,000'}
+                            onChange={(e) => updatePrz({ firstPrize: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>Second Prize (Silver)</label>
+                          <input
+                            value={prz.secondPrize || '₹2,000'}
+                            onChange={(e) => updatePrz({ secondPrize: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>Third Prize (Bronze)</label>
+                          <input
+                            value={prz.thirdPrize || '₹1,000'}
+                            onChange={(e) => updatePrz({ thirdPrize: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>Divisions</label>
                           <input
                             value={prz.division}
                             onChange={(e) => updatePrz({ division: e.target.value })}
-                          />
-                        </div>
-                        <div className="field fieldFull">
-                          <label>Details / Prize Information</label>
-                          <input
-                            value={prz.details}
-                            onChange={(e) => updatePrz({ details: e.target.value })}
                           />
                         </div>
                       </div>
@@ -1817,6 +2608,18 @@ export function AdminPanel({
                 </select>
               </div>
               <div className="field">
+                <label>Payment Mode</label>
+                <select
+                  value={String(draft.payment_enabled)}
+                  onChange={(e) =>
+                    setDraft({ ...draft, payment_enabled: e.target.value === 'true' })
+                  }
+                >
+                  <option value="true">UPI Checkout Modal (Register & Pay)</option>
+                  <option value="false">Direct Registration (No Online Payment)</option>
+                </select>
+              </div>
+              <div className="field">
                 <label>Optional Capacity Cap (0 = Unlimited)</label>
                 <input
                   type="number"
@@ -1918,6 +2721,24 @@ export function AdminPanel({
                   onChange={(e) => setDraft({ ...draft, about: e.target.value })}
                 />
               </div>
+              {draft.categories.map((cat) => (
+                <div className="field" key={`comm-${cat.id}`}>
+                  <label>WhatsApp Community Link — {cat.distance} (optional)</label>
+                  <input
+                    placeholder="https://chat.whatsapp.com/..."
+                    value={draft.community_links?.[cat.name] || ''}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        community_links: {
+                          ...(draft.community_links || {}),
+                          [cat.name]: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+              ))}
             </div>
             <button type="submit" className="btn btnPrimary" style={{ marginTop: 18 }}>
               {t.admin.btn.saveAll}
@@ -1925,6 +2746,57 @@ export function AdminPanel({
           </form>
         )}
       </div>
+
+      {/* CERTIFICATE PDF PREVIEW MODAL (ADMIN-ONLY) */}
+      {previewCert && (
+        <div
+          className="modalOverlay"
+          onClick={() => {
+            if (previewCert.url.startsWith('blob:')) URL.revokeObjectURL(previewCert.url);
+            setPreviewCert(null);
+          }}
+        >
+          <div className="modalCard modalCard--wide" onClick={(e) => e.stopPropagation()}>
+            <div className="adminToolbar">
+              <div>
+                <span className="eyebrow">{previewCert.certNumber}</span>
+                <h3>
+                  {previewCert.reg.name} —{' '}
+                  {previewCert.reg.marathon_category || previewCert.reg.course}
+                </h3>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {previewCert.blob && (
+                  <button
+                    type="button"
+                    className="btn btnPrimary btnSm"
+                    onClick={() =>
+                      previewCert.blob && downloadBlob(previewCert.blob, previewCert.fileName)
+                    }
+                  >
+                    <Download size={14} /> Download A4 PDF
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="surfaceIconBtn"
+                  onClick={() => {
+                    if (previewCert.url.startsWith('blob:')) URL.revokeObjectURL(previewCert.url);
+                    setPreviewCert(null);
+                  }}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+            </div>
+            <iframe
+              title={`Certificate Preview ${previewCert.certNumber}`}
+              src={previewCert.url}
+              className="certPreviewFrame"
+            />
+          </div>
+        </div>
+      )}
 
       {/* PARTICIPANT DETAILS MODAL */}
       {detailReg && (
@@ -1967,9 +2839,9 @@ export function AdminPanel({
                 <strong>{detailReg.blood_group || 'Not specified'}</strong>
               </div>
               <div className="passField">
-                <small>District / State</small>
+                <small>District / State / Pincode</small>
                 <strong>
-                  {detailReg.district} {detailReg.state ? `, ${detailReg.state}` : ''}
+                  {[detailReg.district, detailReg.state, detailReg.pincode].filter(Boolean).join(', ')}
                 </strong>
               </div>
               <div className="passField">
@@ -2163,6 +3035,14 @@ export function AdminPanel({
                 <input
                   value={editReg.institution || ''}
                   onChange={(e) => setEditReg({ ...editReg, institution: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>Pincode</label>
+                <input
+                  maxLength={6}
+                  value={editReg.pincode || ''}
+                  onChange={(e) => setEditReg({ ...editReg, pincode: e.target.value })}
                 />
               </div>
               <div className="field fieldFull">
