@@ -54,6 +54,16 @@ export const DISTRICT_LABELS_TA: Record<string, string> = {
   Other: 'மற்ற மாவட்டம் (Other)',
 };
 
+export const PUBLIC_CATEGORY_LABELS_TA: Record<string, string> = {
+  'General Public': 'பொதுமக்கள் (General Public)',
+  'Working Professional': 'பணியாளர் (Working Professional)',
+  'Business / Self-Employed': 'தொழில் / சுயதொழில்',
+  Homemaker: 'இல்லத்தரசி (Homemaker)',
+  'Senior Citizen': 'மூத்த குடிமக்கள் (Senior Citizen)',
+  'Youth / Volunteer': 'இளைஞர் / தன்னார்வலர்',
+  Other: 'மற்ற பிரிவு (Other)',
+};
+
 export const GENDER_LABELS: Record<Lang, Array<{ value: string; label: string }>> = {
   en: [
     { value: 'Female', label: 'Female' },
@@ -73,13 +83,13 @@ export const DEFAULT_SITE_TA = {
   organiser: 'நம்ம உழவர்கள் அறக்கட்டளை',
   date: 'ஞாயிறு, 7 பிப்ரவரி 2027',
   time: 'காலை 7:00 – 9:30 மணி',
-  venue: 'தாமரை மெட்ரிக் மேல்நிலைப் பள்ளி, தாமரைப்பாளையம், ஈரோடு',
+  venue: 'ஸ்ரீ அம்மன் கலையரங்கம், கொம்பனைப் புதூர் பேருந்து நிறுத்தம் அருகில், கொளத்துப்பாளையம், ஈரோடு மாவட்டம், தமிழ்நாடு – 638152',
   district: 'ஈரோடு மாவட்டம், தமிழ்நாடு',
   about:
-    'நம்ம உழவர்கள் அறக்கட்டளை வழங்கும் மாபெரும் யோகா நிகழ்வில் 1,000 பள்ளி மற்றும் கல்லூரி மாணவர்களுடன் இணைந்து யோகா, ஆரோக்கியம் மற்றும் ஒழுக்கத்தைக் கொண்டாடுங்கள்.',
+    'நம்ம உழவர்கள் அறக்கட்டளை வழங்கும் மாபெரும் யோகா நிகழ்வில் பள்ளி, கல்லூரி மாணவர்கள், இளைஞர்கள், குடும்பத்தினர் மற்றும் பொதுமக்கள் என 1,000 பங்கேற்பாளர்களுடன் இணைந்து யோகா, ஆரோக்கியம் மற்றும் ஒழுக்கத்தைக் கொண்டாடுங்கள்.',
   inclusions: 'அதிகாரப்பூர்வ நிகழ்வு டி-ஷர்ட் • யோகா பாய் • பங்கேற்புச் சான்றிதழ் • உணவு வழங்கப்படும்',
   eligibility:
-    'பள்ளி (வகுப்பு 4–12) மற்றும் கல்லூரி மாணவர்கள் பங்கேற்கலாம். தேவையான இடங்களில் பெற்றோர்/பாதுகாவலர் சம்மதம் அவசியம்.',
+    'அனைவரும் பங்கேற்கலாம்! பள்ளி, கல்லூரி மாணவர்கள், இளைஞர்கள், குடும்பத்தினர் மற்றும் பொதுமக்கள் பதிவு செய்யலாம். சிறார்களுக்கு பெற்றோர்/பாதுகாவலர் சம்மதம் அவசியம்.',
 };
 
 export const COPY = {
@@ -125,7 +135,7 @@ export const COPY = {
         capacity: 'Maximum Capacity',
         fee: 'Registration Fee',
       },
-      note: '1,000 SCHOOL & COLLEGE STUDENTS • ERODE • WELLNESS & UNITY',
+      note: '1,000 PARTICIPANTS • OPEN FOR ALL • ERODE • WELLNESS & UNITY',
     },
     gallery: {
       eyebrow: 'PARTICIPANT BENEFITS',
@@ -153,14 +163,14 @@ export const COPY = {
     },
     about: {
       eyebrow: 'ABOUT THE EVENT',
-      heading: 'A landmark gathering for youth wellness in Erode.',
+      heading: 'A landmark gathering for community wellness in Erode.',
       foundationTitle: 'About Namma Uzhavargal Foundation',
       foundationBody:
-        'Namma Uzhavargal Foundation is dedicated to community upliftment, agricultural awareness, youth discipline, and holistic wellbeing across Tamil Nadu. Through the Grand Mass Yoga Event – Erode, the foundation brings 1,000 school and college students together to build lifelong healthy habits.',
+        'Namma Uzhavargal Foundation is dedicated to community upliftment, agricultural awareness, youth discipline, and holistic wellbeing across Tamil Nadu. Through the Grand Mass Yoga Event – Erode, the foundation brings 1,000 participants—students, families, youth, and general public—together to build lifelong healthy habits.',
       cards: [
         {
-          title: '1,000 Student Gathering',
-          body: 'Strictly limited to 1,000 school (Classes 4–12) and college students uniting on one ground.',
+          title: 'Open to All (1,000 Slots)',
+          body: 'Open for school & college students, families, youth, working professionals, and the general public uniting on one ground.',
         },
         {
           title: 'All 4 Official Benefits',
@@ -187,7 +197,7 @@ export const COPY = {
           time: '7:00 AM – 9:30 AM',
           title: 'Grand Mass Yoga Event – Erode (Main Session)',
           description:
-            'Collective guided yoga session for 1,000 school and college students. Detailed session segments will be updated by the organising team.',
+            'Collective guided yoga session for 1,000 participants across the community. Detailed session segments will be updated by the organising team.',
         },
         {
           time: 'Post-Session',
@@ -208,7 +218,7 @@ export const COPY = {
         time: 'Event Time',
         venue: 'Venue',
         expected: 'Expected Participation',
-        expectedVal: '1,000 School & College Students',
+        expectedVal: '1,000 Participants (Open for All)',
         limit: 'Registration Limit',
         limitVal: 'Strictly 1,000 Participants',
         fee: 'Registration Fee',
@@ -242,14 +252,14 @@ export const COPY = {
       bringTitle: 'How to Register',
       bringItems: [
         'Pay the ₹450 registration fee using the official UPI QR code or UPI ID',
-        'Fill out all required student, institution, guardian, and UTR details accurately',
+        'Fill out your personal, institution/category, contact, and UTR details accurately',
         'Save or download your Registration Confirmation PDF / Pass with your unique QR code',
         'Our team verifies UPI payment records before confirming your registration slot',
       ],
       safetyTitle: 'Event Day & Eligibility Rules',
       safetyItems: [
-        'Open to School (Classes 4–12) and College students within the 1,000-participant limit',
-        'Parent / guardian contact and consent are required where applicable',
+        'Open for all — School & College students, families, professionals, and the general public within the 1,000-participant limit',
+        'Parent / guardian contact and consent are required for minors and school students',
         'Keep your Registration ID and QR pass ready at the venue check-in counter',
         'Wear comfortable attire suitable for yoga practice',
       ],
@@ -268,7 +278,7 @@ export const COPY = {
       items: [
         {
           q: 'Who can register for Grand Mass Yoga Event – Erode?',
-          a: 'School students (Classes 4–12) and College students can register. Parent/guardian consent and contact details are required where applicable.',
+          a: 'Everyone can register! The event is open for all—school students, college students, working professionals, families, senior citizens, and the general public. Parent/guardian consent and contact details are required for minors.',
         },
         {
           q: 'What does the ₹450 registration fee include?',
@@ -358,9 +368,13 @@ export const COPY = {
         emailPh: 'optional@example.com',
         tshirt: 'T-Shirt Size *',
         tshirtSelect: 'Select T-shirt size',
-        instType: 'Institution Type *',
-        instSchoolOpt: 'School (Classes 4–12)',
-        instCollegeOpt: 'College',
+        instType: 'Participant Category *',
+        instSchoolOpt: 'School Student (Classes 4–12)',
+        instCollegeOpt: 'College Student',
+        instPublicOpt: 'General Public / Open to All',
+        publicOrgName: 'Organisation / Area (Optional)',
+        publicOrgPh: 'Company, community group, or locality (optional)',
+        publicRoleLabel: 'Category / Occupation *',
         collegeName: 'College Name *',
         collegePh: 'Full name of your college',
         schoolName: 'School Name *',
@@ -375,8 +389,8 @@ export const COPY = {
         districtSelect: 'Select district',
         customDistrict: 'Specify District *',
         customDistrictPh: 'Enter your district',
-        guardian: 'Parent / Guardian Name *',
-        guardianPh: 'Parent or guardian full name',
+        guardian: 'Parent / Guardian / Contact Name',
+        guardianPh: 'Parent/guardian name (required for minors / school students)',
         emergency: 'Emergency Contact Number *',
         emergencyPh: '10-digit emergency number',
         utr: 'UPI Transaction Reference / UTR *',
@@ -459,7 +473,7 @@ export const COPY = {
       contactTitle: 'Official Contact',
       contactEmpty: 'Contact details are managed in Admin website settings.',
       notice:
-        'Grand Mass Yoga Event – Erode · Sunday, 7 February 2027 (7:00 AM – 9:30 AM) · Thamarai Matric Hr. Sec. School, Thamaraipalayam, Erode.',
+        'Grand Mass Yoga Event – Erode · Sunday, 7 February 2027 (7:00 AM – 9:30 AM) · Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode District, Tamil Nadu – 638152.',
       topBtn: 'Top',
     },
     admin: {
@@ -672,7 +686,7 @@ export const COPY = {
         capacity: 'மொத்த இடங்கள்',
         fee: 'பதிவுக் கட்டணம்',
       },
-      note: '1,000 பள்ளி & கல்லூரி மாணவர்கள் • ஈரோடு • ஆரோக்கியம் & ஒற்றுமை',
+      note: '1,000 பங்கேற்பாளர்கள் • அனைவருக்கும் திறந்த நிகழ்வு • ஈரோடு • ஆரோக்கியம் & ஒற்றுமை',
     },
     gallery: {
       eyebrow: 'பங்கேற்பாளர் சலுகைகள்',
@@ -700,14 +714,14 @@ export const COPY = {
     },
     about: {
       eyebrow: 'நிகழ்வைப் பற்றி',
-      heading: 'ஈரோட்டில் மாணவர் நல்வாழ்விற்கான மாபெரும் சங்கமம்.',
+      heading: 'ஈரோட்டில் சமூக நல்வாழ்விற்கான மாபெரும் சங்கமம்.',
       foundationTitle: 'நம்ம உழவர்கள் அறக்கட்டளை பற்றி',
       foundationBody:
-        'நம்ம உழவர்கள் அறக்கட்டளை சமுதாய மேம்பாடு, விவசாய விழிப்புணர்வு, மாணவர் ஒழுக்கம் மற்றும் ஆரோக்கிய வாழ்க்கை முறைக்காகப் பாடுபடுகிறது. மாபெரும் யோகா நிகழ்வு – ஈரோடு மூலம் 1,000 பள்ளி மற்றும் கல்லூரி மாணவர்களை ஒன்றிணைக்கிறது.',
+        'நம்ம உழவர்கள் அறக்கட்டளை சமுதாய மேம்பாடு, விவசாய விழிப்புணர்வு, மாணவர் ஒழுக்கம் மற்றும் ஆரோக்கிய வாழ்க்கை முறைக்காகப் பாடுபடுகிறது. மாபெரும் யோகா நிகழ்வு – ஈரோடு மூலம் மாணவர்கள், குடும்பத்தினர் மற்றும் பொதுமக்கள் என 1,000 பங்கேற்பாளர்களை ஒன்றிணைக்கிறது.',
       cards: [
         {
-          title: '1,000 மாணவர் சங்கமம்',
-          body: 'வகுப்பு 4–12 பள்ளி மாணவர்கள் மற்றும் கல்லூரி மாணவர்கள் என 1,000 இடங்கள் மட்டுமே.',
+          title: 'அனைவரும் பங்கேற்கலாம் (1,000 இடங்கள்)',
+          body: 'பள்ளி, கல்லூரி மாணவர்கள் மட்டுமின்றி குடும்பத்தினர், இளைஞர்கள் மற்றும் பொதுமக்கள் அனைவரும் பங்கேற்கலாம்.',
         },
         {
           title: '4 அதிகாரப்பூர்வ சலுகைகள்',
@@ -732,7 +746,7 @@ export const COPY = {
         {
           time: 'காலை 7:00 – 9:30',
           title: 'மாபெரும் யோகா நிகழ்வு – ஈரோடு (முதன்மைப் பயிற்சி)',
-          description: '1,000 பள்ளி மற்றும் கல்லூரி மாணவர்களுக்கான கூட்டு யோகா பயிற்சி.',
+          description: 'அனைத்துப் பங்கேற்பாளர்களுக்குமான (1,000 இடங்கள்) கூட்டு யோகா பயிற்சி.',
         },
         {
           time: 'நிறைவுப் பகுதி',
@@ -752,7 +766,7 @@ export const COPY = {
         time: 'நிகழ்வு நேரம்',
         venue: 'நடைபெறும் இடம்',
         expected: 'எதிர்பார்க்கப்படும் பங்கேற்பு',
-        expectedVal: '1,000 பள்ளி & கல்லூரி மாணவர்கள்',
+        expectedVal: '1,000 பங்கேற்பாளர்கள் (அனைவரும் பங்கேற்கலாம்)',
         limit: 'பதிவு வரம்பு',
         limitVal: '1,000 பங்கேற்பாளர்கள் மட்டுமே',
         fee: 'பதிவுக் கட்டணம்',
@@ -786,14 +800,14 @@ export const COPY = {
       bringTitle: 'பதிவு செய்யும் முறை',
       bringItems: [
         'அதிகாரப்பூர்வ UPI QR அல்லது UPI ஐடி மூலம் ₹450 கட்டணம் செலுத்தவும்',
-        'மாணவர், கல்வி நிறுவனம், பெற்றோர் மற்றும் UTR விவரங்களைச் சரியாக உள்ளிடவும்',
+        'பங்கேற்பாளர், பிரிவு / கல்வி நிறுவனம் மற்றும் UTR விவரங்களைச் சரியாக உள்ளிடவும்',
         'QR குறியீட்டுடன் கூடிய பதிவு உறுதிப்படுத்தல் PDF / சீட்டைப் பதிவிறக்கவும்',
         'கட்டணச் சரிபார்ப்புக்குப் பிறகே உங்கள் இடம் உறுதி செய்யப்படும்',
       ],
       safetyTitle: 'நிகழ்வு நாள் & தகுதி விதிகள்',
       safetyItems: [
-        '1,000 இட வரம்பிற்குள் பள்ளி (வகுப்பு 4–12) & கல்லூரி மாணவர்கள் பங்கேற்கலாம்',
-        'தேவையான இடங்களில் பெற்றோர் / பாதுகாவலர் சம்மதம் அவசியம்',
+        '1,000 இட வரம்பிற்குள் மாணவர்கள், இளைஞர்கள், குடும்பத்தினர் & பொதுமக்கள் என அனைவரும் பங்கேற்கலாம்',
+        'சிறார்களுக்கு பெற்றோர் / பாதுகாவலர் சம்மதம் அவசியம்',
         'நிகழ்வு இடத்தில் உங்கள் பதிவு எண் மற்றும் QR சீட்டைக் காண்பிக்கவும்',
         'யோகா பயிற்சிக்கு ஏற்ற வசதியான உடையுடன் வரவும்',
       ],
@@ -812,7 +826,7 @@ export const COPY = {
       items: [
         {
           q: 'யாரெல்லாம் பதிவு செய்யலாம்?',
-          a: 'வகுப்பு 4–12 பள்ளி மாணவர்கள் மற்றும் கல்லூரி மாணவர்கள் பதிவு செய்யலாம். தேவையான இடங்களில் பெற்றோர் சம்மதம் அவசியம்.',
+          a: 'அனைவரும் பதிவு செய்யலாம்! பள்ளி, கல்லூரி மாணவர்கள், பணியாளர்கள், இல்லத்தரசிகள், குடும்பத்தினர் மற்றும் பொதுமக்கள் அனைவரும் பதிவு செய்யலாம். சிறார்களுக்கு பெற்றோர் சம்மதம் அவசியம்.',
         },
         {
           q: '₹450 பதிவுக் கட்டணத்தில் என்னென்ன கிடைக்கும்?',
@@ -888,7 +902,7 @@ export const COPY = {
       sec2: '2. கல்வி நிறுவனம் & மாவட்டம்',
       sec3: '3. பெற்றோர் & UPI கட்டண விவரம்',
       fields: {
-        name: 'மாணவர் முழுப் பெயர் *',
+        name: 'பங்கேற்பாளர் முழுப் பெயர் *',
         namePh: 'முழுப் பெயரை உள்ளிடவும்',
         dob: 'பிறந்த தேதி *',
         gender: 'பாலினம் *',
@@ -899,9 +913,13 @@ export const COPY = {
         emailPh: 'optional@example.com',
         tshirt: 'டி-ஷர்ட் அளவு *',
         tshirtSelect: 'டி-ஷர்ட் அளவைத் தேர்ந்தெடுக்கவும்',
-        instType: 'நிறுவன வகை *',
-        instSchoolOpt: 'பள்ளி (வகுப்பு 4–12)',
-        instCollegeOpt: 'கல்லூரி',
+        instType: 'பங்கேற்பாளர் பிரிவு *',
+        instSchoolOpt: 'பள்ளி மாணவர் (வகுப்பு 4–12)',
+        instCollegeOpt: 'கல்லூரி மாணவர்',
+        instPublicOpt: 'பொதுமக்கள் / அனைவரும் (Open to All)',
+        publicOrgName: 'நிறுவனம் / ஊர் (விருப்பம்)',
+        publicOrgPh: 'நிறுவனம் அல்லது ஊர் பெயர் (விருப்பம்)',
+        publicRoleLabel: 'பிரிவு / தொழில் *',
         collegeName: 'கல்லூரியின் பெயர் *',
         collegePh: 'கல்லூரியின் முழுப் பெயர்',
         schoolName: 'பள்ளியின் பெயர் *',
@@ -916,8 +934,8 @@ export const COPY = {
         districtSelect: 'மாவட்டத்தைத் தேர்ந்தெடுக்கவும்',
         customDistrict: 'மாவட்டத்தைக் குறிப்பிடவும் *',
         customDistrictPh: 'மாவட்டத்தை உள்ளிடவும்',
-        guardian: 'பெற்றோர் / பாதுகாவலர் பெயர் *',
-        guardianPh: 'பெற்றோர் / பாதுகாவலர் பெயர்',
+        guardian: 'பெற்றோர் / பாதுகாவலர் / தொடர்பு பெயர்',
+        guardianPh: 'பெற்றோர் / பாதுகாவலர் பெயர் (பள்ளி மாணவர்களுக்கு அவசியம்)',
         emergency: 'அவசரத் தொடர்பு எண் *',
         emergencyPh: '10 இலக்க அவசர எண்',
         utr: 'UPI பரிவர்த்தனை எண் / UTR *',
@@ -999,7 +1017,7 @@ export const COPY = {
       contactTitle: 'அதிகாரப்பூர்வ தொடர்பு',
       contactEmpty: 'நிர்வாக அமைப்புகளில் தொடர்பு விவரம் புதுப்பிக்கப்படும்.',
       notice:
-        'மாபெரும் யோகா நிகழ்வு – ஈரோடு · ஞாயிறு, 7 பிப்ரவரி 2027 (காலை 7:00 – 9:30 மணி) · தாமரை மெட்ரிக் மேல்நிலைப் பள்ளி, தாமரைப்பாளையம், ஈரோடு.',
+        'மாபெரும் யோகா நிகழ்வு – ஈரோடு · ஞாயிறு, 7 பிப்ரவரி 2027 (காலை 7:00 – 9:30 மணி) · ஸ்ரீ அம்மன் கலையரங்கம், கொம்பனைப் புதூர் பேருந்து நிறுத்தம் அருகில், கொளத்துப்பாளையம், ஈரோடு மாவட்டம், தமிழ்நாடு – 638152.',
       topBtn: 'மேலே',
     },
     admin: {

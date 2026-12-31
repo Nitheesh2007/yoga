@@ -109,14 +109,17 @@ create policy "admin read registrations" on public.registrations for select to a
 create policy "admin update registrations" on public.registrations for update to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy "admin delete registrations" on public.registrations for delete to authenticated using (public.is_admin());
 
-insert into public.site_settings(id,data) values (1, '{"logo_url":"/logo.jpg","title":"GRAND MASS YOGA EVENT – ERODE","tagline":"Together for a healthier, happier and stronger tomorrow.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Thamarai Matric Hr. Sec. School, Thamaraipalayam, Erode","district":"Erode District, Tamil Nadu","fee":"450","target":"1000","about":"Join 1,000 school and college students for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.","inclusions":"Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided","eligibility":"Open to School (Classes 4–12) and College Students. Parent/guardian consent is required where applicable.","contact_email":"contact@nammauzhavargalfoundation.org","contact_phone":"+91 93448 28072","founder_name":"Founder – Namma Uzhavargal Foundation","founder_contact":"+91 93448 28072","lead_coordinator_name":"Lead Coordinator – Grand Mass Yoga Event 2027","lead_coordinator_contact":"+91 93448 28072","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
+insert into public.site_settings(id,data) values (1, '{"logo_url":"/logo.jpg","title":"GRAND MASS YOGA EVENT – ERODE","tagline":"Together for a healthier, happier and stronger tomorrow.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode District, Tamil Nadu – 638152","district":"Erode District, Tamil Nadu","fee":"450","target":"1000","about":"Join 1,000 participants from across the community—students, families, youth, and general public—for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.","inclusions":"Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided","eligibility":"Open for all! School & College Students, Families, Youth, Working Professionals, and General Public. Parent/guardian consent is required for minors.","contact_email":"contact@nammauzhavargalfoundation.org","contact_phone":"+91 93448 28072","founder_name":"Founder – Namma Uzhavargal Foundation","founder_contact":"+91 93448 28072","lead_coordinator_name":"Lead Coordinator – Grand Mass Yoga Event 2027","lead_coordinator_contact":"+91 93448 28072","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
 
--- Ensure official contact number & strict 1,000 target on existing site_settings row.
+-- Ensure official venue, open-for-all eligibility, contact number & strict 1,000 target on existing site_settings row.
 update public.site_settings
 set data = data
   || jsonb_build_object(
     'target', '1000',
     'fee', '450',
+    'venue', 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode District, Tamil Nadu – 638152',
+    'about', 'Join 1,000 participants from across the community—students, families, youth, and general public—for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.',
+    'eligibility', 'Open for all! School & College Students, Families, Youth, Working Professionals, and General Public. Parent/guardian consent is required for minors.',
     'contact_phone', '+91 93448 28072',
     'founder_contact', '+91 93448 28072',
     'lead_coordinator_contact', '+91 93448 28072'
@@ -406,8 +409,11 @@ begin
   if p_t_shirt_size not in ('S','M','L','XL','XXL') then
     raise exception 'Select a valid T-shirt size (S, M, L, XL, XXL).';
   end if;
-  if coalesce(trim(p_name),'') = '' or coalesce(trim(p_phone),'') = '' or coalesce(trim(p_institution),'') = '' or coalesce(trim(p_guardian),'') = '' or coalesce(trim(p_emergency),'') = '' or coalesce(trim(p_payment_ref),'') = '' then
-    raise exception 'Please complete all required student, guardian and UPI payment reference details.';
+  if coalesce(trim(p_name),'') = '' or coalesce(trim(p_phone),'') = '' or coalesce(trim(p_guardian),'') = '' or coalesce(trim(p_emergency),'') = '' or coalesce(trim(p_payment_ref),'') = '' then
+    raise exception 'Please complete all required participant, contact and UPI payment reference details.';
+  end if;
+  if coalesce(p_institution_type, 'Public') in ('School', 'College') and coalesce(trim(p_institution), '') = '' then
+    raise exception 'Please enter your School or College name.';
   end if;
   if coalesce(p_parent_consent, false) is not true then
     raise exception 'Parent/guardian consent is required to submit registration.';
@@ -438,8 +444,8 @@ begin
     payment_ref,upi_paid,payment_status,t_shirt_size,parent_consent,t_shirt_distributed,certificate_issued
   ) values (
     trim(p_name),p_dob,coalesce(p_gender,''),trim(p_phone),coalesce(p_email,''),
-    case when coalesce(p_institution_type,'School') in ('School','College') then coalesce(p_institution_type,'School') else 'School' end,
-    trim(p_institution),p_course,coalesce(p_district,''),trim(p_guardian),trim(p_emergency),trim(p_payment_ref),
+    case when coalesce(p_institution_type,'Public') in ('School','College','Public') then coalesce(p_institution_type,'Public') else 'Public' end,
+    coalesce(nullif(trim(p_institution), ''), 'General Public'),p_course,coalesce(p_district,''),trim(p_guardian),trim(p_emergency),trim(p_payment_ref),
     false,'pending',p_t_shirt_size,true,false,false
   ) returning coalesce(registration_code, '') into new_code;
 

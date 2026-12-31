@@ -24,6 +24,16 @@ export const COLLEGE_DEPARTMENTS = [
   'Other',
 ] as const;
 
+export const PUBLIC_CATEGORIES = [
+  'General Public',
+  'Working Professional',
+  'Business / Self-Employed',
+  'Homemaker',
+  'Senior Citizen',
+  'Youth / Volunteer',
+  'Other',
+] as const;
+
 export const DISTRICT_OPTIONS = [
   'Erode',
   'Coimbatore',

@@ -38,6 +38,7 @@ import {
   COLLEGE_DEPARTMENTS,
   DISTRICT_OPTIONS,
   GALLERY_MEDIA,
+  PUBLIC_CATEGORIES,
   TSHIRT_SIZES,
 } from './eventContent';
 import {
@@ -47,6 +48,7 @@ import {
   DEPARTMENT_LABELS_TA,
   DISTRICT_LABELS_TA,
   GENDER_LABELS,
+  PUBLIC_CATEGORY_LABELS_TA,
   type Lang,
 } from './translations';
 import {
@@ -152,7 +154,7 @@ type RegFormState = {
   gender: string;
   phone: string;
   email: string;
-  institution_type: 'School' | 'College';
+  institution_type: 'School' | 'College' | 'Public';
   institution: string;
   course: string;
   district: string;
@@ -170,16 +172,16 @@ const DEFAULT_SITE: SiteSettings = {
   organiser: 'Namma Uzhavargal Foundation',
   date: 'Sunday, 7 February 2027',
   time: '7:00 AM – 9:30 AM',
-  venue: 'Thamarai Matric Hr. Sec. School, Thamaraipalayam, Erode',
+  venue: 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode District, Tamil Nadu – 638152',
   district: 'Erode District, Tamil Nadu',
   fee: 450,
   target: 1000,
   inclusions:
     'Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided',
   about:
-    'Join 1,000 school and college students for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.',
+    'Join 1,000 participants from across the community—students, families, youth, and general public—for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.',
   eligibility:
-    'Open to School (Classes 4–12) and College Students. Parent/guardian consent is required where applicable.',
+    'Open for all! School & College Students, Families, Youth, Working Professionals, and General Public. Parent/guardian consent is required for minors.',
   contact_email: 'contact@nammauzhavargalfoundation.org',
   contact_phone: '+91 93448 28072',
   founder_name: 'Founder – Namma Uzhavargal Foundation',
@@ -416,7 +418,16 @@ export default function App() {
     const raw = (siteRow?.data || {}) as Record<string, unknown>;
     const pickText = (key: keyof SiteSettings, fallback: string) => {
       const val = String(raw[key] ?? '').trim();
-      if (!val || val.includes('98427')) return fallback;
+      if (
+        !val ||
+        val.includes('98427') ||
+        val.includes('Thamarai') ||
+        val.includes('Thamaraipalayam') ||
+        val.includes('Open to School (Classes 4') ||
+        val.includes('1,000 school and college students')
+      ) {
+        return fallback;
+      }
       return val;
     };
 
@@ -701,13 +712,22 @@ export default function App() {
   );
 
   const courseOptions: readonly string[] =
-    regForm.institution_type === 'School' ? CLASS_OPTIONS : COLLEGE_DEPARTMENTS;
+    regForm.institution_type === 'School'
+      ? CLASS_OPTIONS
+      : regForm.institution_type === 'College'
+        ? COLLEGE_DEPARTMENTS
+        : PUBLIC_CATEGORIES;
 
-  const handleInstitutionTypeChange = (nextType: 'School' | 'College') => {
+  const handleInstitutionTypeChange = (nextType: 'School' | 'College' | 'Public') => {
     setRegForm((prev) => ({
       ...prev,
       institution_type: nextType,
-      course: nextType === 'School' ? CLASS_OPTIONS[0] : COLLEGE_DEPARTMENTS[0],
+      course:
+        nextType === 'School'
+          ? CLASS_OPTIONS[0]
+          : nextType === 'College'
+            ? COLLEGE_DEPARTMENTS[0]
+            : PUBLIC_CATEGORIES[0],
     }));
   };
 
@@ -745,7 +765,10 @@ export default function App() {
       setRegError('Please enter a valid email address.');
       return;
     }
-    if (regForm.institution.trim().length < 2) {
+    if (
+      (regForm.institution_type === 'School' || regForm.institution_type === 'College') &&
+      regForm.institution.trim().length < 2
+    ) {
       setRegError('Please enter school or college name.');
       return;
     }
@@ -766,6 +789,8 @@ export default function App() {
       return;
     }
 
+    const resolvedInstitution = regForm.institution.trim() || 'General Public';
+
     setSubmitting(true);
     const baseRpcPayload = {
       p_name: regForm.name.trim(),
@@ -773,7 +798,7 @@ export default function App() {
       p_gender: regForm.gender,
       p_phone: phoneDigits,
       p_email: regForm.email.trim() || null,
-      p_institution: regForm.institution.trim(),
+      p_institution: resolvedInstitution,
       p_course: regForm.course,
       p_district: regForm.district,
       p_guardian: guardianVal || emergencyDigits,
@@ -813,7 +838,7 @@ export default function App() {
       gender: regForm.gender,
       phone: phoneDigits,
       institution_type: regForm.institution_type,
-      institution: regForm.institution.trim(),
+      institution: resolvedInstitution,
       course: regForm.course,
       district: regForm.district,
       guardian: guardianVal || emergencyDigits,
@@ -2110,11 +2135,14 @@ export default function App() {
                         <select
                           value={regForm.institution_type}
                           onChange={(e) =>
-                            handleInstitutionTypeChange(e.target.value as 'School' | 'College')
+                            handleInstitutionTypeChange(
+                              e.target.value as 'School' | 'College' | 'Public',
+                            )
                           }
                         >
                           <option value="School">{t.register.fields.instSchoolOpt}</option>
                           <option value="College">{t.register.fields.instCollegeOpt}</option>
+                          <option value="Public">{t.register.fields.instPublicOpt}</option>
                         </select>
                       </div>
 
@@ -2122,10 +2150,12 @@ export default function App() {
                         <label>
                           {regForm.institution_type === 'School'
                             ? t.register.fields.schoolName
-                            : t.register.fields.collegeName}
+                            : regForm.institution_type === 'College'
+                              ? t.register.fields.collegeName
+                              : t.register.fields.publicOrgName}
                         </label>
                         <input
-                          required
+                          required={regForm.institution_type !== 'Public'}
                           value={regForm.institution}
                           onChange={(e) =>
                             setRegForm({ ...regForm, institution: e.target.value })
@@ -2133,7 +2163,9 @@ export default function App() {
                           placeholder={
                             regForm.institution_type === 'School'
                               ? t.register.fields.schoolPh
-                              : t.register.fields.collegePh
+                              : regForm.institution_type === 'College'
+                                ? t.register.fields.collegePh
+                                : t.register.fields.publicOrgPh
                           }
                         />
                       </div>
@@ -2142,7 +2174,9 @@ export default function App() {
                         <label>
                           {regForm.institution_type === 'School'
                             ? t.register.fields.classLabel
-                            : t.register.fields.dept}
+                            : regForm.institution_type === 'College'
+                              ? t.register.fields.dept
+                              : t.register.fields.publicRoleLabel}
                         </label>
                         <select
                           value={regForm.course}
@@ -2153,7 +2187,9 @@ export default function App() {
                               {lang === 'ta'
                                 ? regForm.institution_type === 'School'
                                   ? CLASS_LABELS_TA[opt] || opt
-                                  : DEPARTMENT_LABELS_TA[opt] || opt
+                                  : regForm.institution_type === 'College'
+                                    ? DEPARTMENT_LABELS_TA[opt] || opt
+                                    : PUBLIC_CATEGORY_LABELS_TA[opt] || opt
                                 : opt}
                             </option>
                           ))}
