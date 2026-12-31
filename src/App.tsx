@@ -1977,15 +1977,10 @@ export default function App() {
 
               {!isCapacityFull && (
                 <div className="nextIdBanner">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                    <strong style={{ color: 'var(--text-strong)' }}>
-                      {t.register.nextIdLabel}
-                    </strong>
-                    <span className="nextIdBadge">{stats.next_registration_code}</span>
-                  </div>
-                  <span style={{ fontSize: '0.86rem', color: 'var(--muted)', fontWeight: 600 }}>
-                    {t.register.nextIdHint}
-                  </span>
+                  <strong style={{ color: 'var(--text-strong)' }}>
+                    {t.register.nextIdLabel}
+                  </strong>
+                  <span className="nextIdBadge">{stats.next_registration_code}</span>
                 </div>
               )}
 

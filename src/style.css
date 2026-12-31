@@ -687,9 +687,9 @@ button, input, select, textarea {
 .nextIdBanner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 10px 18px;
+  gap: 12px;
   padding: 14px 20px;
   border-radius: 14px;
   background: var(--accent-light);
