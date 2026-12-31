@@ -567,6 +567,27 @@ export default function App() {
     setVerifyLoading(false);
   };
 
+  const refreshAllData = async (activeSession?: Session | null) => {
+    const sess = activeSession !== undefined ? activeSession : session;
+    await Promise.all([
+      loadPublicData(),
+      sess ? loadAdminData(sess) : Promise.resolve(),
+    ]);
+    if (verifyChecked && verifyCodeInput.trim()) {
+      runVerificationLookup(verifyCodeInput);
+    }
+    const cleanLookupPhone = lookupPhone.replace(/\D/g, '');
+    if (lookupPasses.length > 0 && (cleanLookupPhone.length >= 10 || lookupDob)) {
+      const { data, error } = await supabase.rpc('lookup_registration_passes', {
+        p_phone: cleanLookupPhone || '',
+        p_dob: lookupDob || null,
+      });
+      if (!error && Array.isArray(data)) {
+        setLookupPasses(data as RegPass[]);
+      }
+    }
+  };
+
   useEffect(() => {
     loadPublicData();
 
@@ -588,6 +609,7 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       if (nextSession) loadAdminData(nextSession);
+      loadPublicData();
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -597,10 +619,7 @@ export default function App() {
     if (!configured) return;
 
     const refreshAll = () => {
-      loadPublicData();
-      if (session) {
-        loadAdminData(session);
-      }
+      refreshAllData(session);
     };
 
     const onFocus = () => refreshAll();
@@ -637,7 +656,7 @@ export default function App() {
       window.clearInterval(intervalId);
       supabase.removeChannel(channel);
     };
-  }, [session]);
+  }, [session, verifyChecked, verifyCodeInput, lookupPasses.length, lookupPhone, lookupDob]);
 
   useEffect(() => {
     if (
@@ -821,10 +840,7 @@ export default function App() {
       payment_ref: '',
       parent_consent: false,
     });
-    await Promise.all([
-      loadPublicData(),
-      session ? loadAdminData(session) : Promise.resolve(),
-    ]);
+    await refreshAllData();
     showToast(
       regCode
         ? `${t.register.successTitle}: ${regCode}`
@@ -930,7 +946,7 @@ export default function App() {
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: authEmail.trim(),
       password: authPassword,
     });
@@ -939,6 +955,8 @@ export default function App() {
       return;
     }
     setAuthPassword('');
+    await refreshAllData(data.session);
+    showToast(t.admin.notices.signedIn);
   };
 
   const handleSetPaymentStatus = async (
@@ -970,7 +988,7 @@ export default function App() {
       .select('*')
       .eq('id', reg.id)
       .maybeSingle();
-    await Promise.all([loadAdminData(), loadPublicData()]);
+    await refreshAllData();
     const updatedReg = (freshRow as AdminRegistration | null) ?? {
       ...reg,
       payment_status: status,
@@ -978,13 +996,6 @@ export default function App() {
     };
     if (detailModalReg?.id === reg.id) {
       setDetailModalReg(updatedReg);
-    }
-    if (
-      verifyChecked &&
-      updatedReg.registration_code &&
-      verifyCodeInput.trim().toUpperCase() === updatedReg.registration_code
-    ) {
-      runVerificationLookup(updatedReg.registration_code);
     }
     showToast(
       `${updatedReg.registration_code || updatedReg.payment_ref} ${t.admin.notices.regUpdated}`,
@@ -1004,7 +1015,7 @@ export default function App() {
     if (detailModalReg?.id === reg.id) {
       setDetailModalReg({ ...reg, t_shirt_distributed: nextVal });
     }
-    await Promise.all([loadAdminData(), loadPublicData()]);
+    await refreshAllData();
     showToast(`${reg.registration_code || reg.payment_ref} ${t.admin.notices.flagUpdated}`);
   };
 
@@ -1014,7 +1025,7 @@ export default function App() {
       .from('registrations')
       .update({ certificate_issued: true })
       .eq('id', reg.id);
-    await Promise.all([loadAdminData(), loadPublicData()]);
+    await refreshAllData();
     showToast(`${t.admin.notices.certGenerated} ${reg.name}`);
   };
 
@@ -1051,7 +1062,7 @@ export default function App() {
     setLookupPasses((prev) =>
       prev.filter((item) => item.payment_ref !== reg.payment_ref),
     );
-    await Promise.all([loadAdminData(), loadPublicData()]);
+    await refreshAllData();
     showToast(`${label} ${t.admin.notices.regDeleted}`);
   };
 
@@ -1096,11 +1107,17 @@ export default function App() {
       showToast(error.message);
       return;
     }
-    const code = editModalReg.registration_code;
+    const code = editModalReg.registration_code || editModalReg.payment_ref;
+    const editedId = editModalReg.id;
     setEditModalReg(null);
-    await Promise.all([loadAdminData(), loadPublicData()]);
-    if (verifyChecked && verifyCodeInput.trim().toUpperCase() === code) {
-      runVerificationLookup(code);
+    await refreshAllData();
+    if (detailModalReg?.id === editedId) {
+      const { data: freshRow } = await supabase
+        .from('registrations')
+        .select('*')
+        .eq('id', editedId)
+        .maybeSingle();
+      if (freshRow) setDetailModalReg(freshRow as AdminRegistration);
     }
     showToast(`${code} ${t.admin.notices.regUpdated}`);
   };
@@ -1297,8 +1314,7 @@ export default function App() {
       return;
     }
     setSponsorForm({ name: '', category: '', logo_url: '' });
-    await loadAdminData();
-    await loadPublicData();
+    await refreshAllData();
     showToast(t.admin.notices.sponsorSaved);
   };
 
@@ -1328,7 +1344,7 @@ export default function App() {
       showToast(error.message);
       return;
     }
-    await Promise.all([loadAdminData(), loadPublicData()]);
+    await refreshAllData();
     showToast(t.admin.notices.siteUpdated);
   };
 
@@ -1519,7 +1535,7 @@ export default function App() {
               onClick={() => {
                 const next = view === 'public' ? 'admin' : 'public';
                 setView(next);
-                if (next === 'public') loadPublicData();
+                refreshAllData();
               }}
             >
               <Lock size={15} />
@@ -2611,7 +2627,10 @@ export default function App() {
                       className={`btn btnSm ${
                         adminTab === 'registrations' ? 'btnPrimary' : 'btnSecondary'
                       }`}
-                      onClick={() => setAdminTab('registrations')}
+                      onClick={() => {
+                        setAdminTab('registrations');
+                        refreshAllData();
+                      }}
                     >
                       {t.admin.tabs.registrations}
                     </button>
@@ -2620,7 +2639,10 @@ export default function App() {
                       className={`btn btnSm ${
                         adminTab === 'sponsors' ? 'btnPrimary' : 'btnSecondary'
                       }`}
-                      onClick={() => setAdminTab('sponsors')}
+                      onClick={() => {
+                        setAdminTab('sponsors');
+                        refreshAllData();
+                      }}
                     >
                       {t.admin.tabs.sponsors}
                     </button>
@@ -2629,7 +2651,10 @@ export default function App() {
                       className={`btn btnSm ${
                         adminTab === 'content' ? 'btnPrimary' : 'btnSecondary'
                       }`}
-                      onClick={() => setAdminTab('content')}
+                      onClick={() => {
+                        setAdminTab('content');
+                        refreshAllData();
+                      }}
                     >
                       {t.admin.tabs.website}
                     </button>
@@ -2637,7 +2662,7 @@ export default function App() {
                       type="button"
                       className="btn btnSecondary btnSm"
                       onClick={async () => {
-                        await Promise.all([loadAdminData(), loadPublicData()]);
+                        await refreshAllData();
                         showToast('Dashboard refreshed.');
                       }}
                     >
@@ -3034,12 +3059,16 @@ export default function App() {
                                 type="button"
                                 className="btn btnSecondary btnSm"
                                 onClick={async () => {
-                                  await supabase
+                                  const { error } = await supabase
                                     .from('sponsors')
                                     .update({ show_on_site: !sp.show_on_site })
                                     .eq('id', sp.id);
-                                  await loadAdminData();
-                                  await loadPublicData();
+                                  if (error) {
+                                    showToast(error.message);
+                                    return;
+                                  }
+                                  await refreshAllData();
+                                  showToast(t.admin.notices.sponsorUpdated);
                                 }}
                               >
                                 {sp.show_on_site ? t.admin.btn.hide : t.admin.btn.view}
@@ -3048,9 +3077,15 @@ export default function App() {
                                 type="button"
                                 className="btn btnDanger btnSm"
                                 onClick={async () => {
-                                  await supabase.from('sponsors').delete().eq('id', sp.id);
-                                  await loadAdminData();
-                                  await loadPublicData();
+                                  const { error } = await supabase
+                                    .from('sponsors')
+                                    .delete()
+                                    .eq('id', sp.id);
+                                  if (error) {
+                                    showToast(error.message);
+                                    return;
+                                  }
+                                  await refreshAllData();
                                   showToast(t.admin.notices.sponsorDeleted);
                                 }}
                               >
