@@ -1,44 +1,5 @@
 export type Lang = 'en' | 'ta';
 
-export const CLASS_VALUES = [
-  '4th Standard',
-  '5th Standard',
-  '6th Standard',
-  '7th Standard',
-  '8th Standard',
-  '9th Standard',
-  '10th Standard',
-  '11th Standard',
-  '12th Standard',
-] as const;
-
-export const CLASS_LABELS_TA: Record<string, string> = {
-  '4th Standard': '4-ஆம் வகுப்பு (4th Standard)',
-  '5th Standard': '5-ஆம் வகுப்பு (5th Standard)',
-  '6th Standard': '6-ஆம் வகுப்பு (6th Standard)',
-  '7th Standard': '7-ஆம் வகுப்பு (7th Standard)',
-  '8th Standard': '8-ஆம் வகுப்பு (8th Standard)',
-  '9th Standard': '9-ஆம் வகுப்பு (9th Standard)',
-  '10th Standard': '10-ஆம் வகுப்பு (10th Standard)',
-  '11th Standard': '11-ஆம் வகுப்பு (11th Standard)',
-  '12th Standard': '12-ஆம் வகுப்பு (12th Standard)',
-};
-
-export const DEPARTMENT_LABELS_TA: Record<string, string> = {
-  'B.A. (Arts & Humanities)': 'B.A. (கலை மற்றும் மானுடவியல்)',
-  'B.Sc. (Science)': 'B.Sc. (அறிவியல்)',
-  'B.Sc. Computer Science / IT': 'B.Sc. கணினி அறிவியல் / தகவல் தொழில்நுட்பம்',
-  'B.Com. (Commerce)': 'B.Com. (வணிகவியல்)',
-  'BBA / BBM (Management)': 'BBA / BBM (மேலாண்மை)',
-  'BCA (Computer Applications)': 'BCA (கணினி பயன்பாட்டியல்)',
-  'B.E. / B.Tech (Engineering)': 'B.E. / B.Tech (பொறியியல்)',
-  'B.Ed. (Education)': 'B.Ed. (கல்வியியல்)',
-  'Diploma / Polytechnic': 'டிப்ளமோ / பாலிடெக்னிக்',
-  'Postgraduate (M.A. / M.Sc. / M.Com. / MBA / MCA)':
-    'முதுகலை (M.A. / M.Sc. / M.Com. / MBA / MCA)',
-  Other: 'மற்ற துறை (Other)',
-};
-
 export const DISTRICT_LABELS_TA: Record<string, string> = {
   Erode: 'ஈரோடு (Erode)',
   Coimbatore: 'கோயம்புத்தூர் (Coimbatore)',
@@ -52,16 +13,6 @@ export const DISTRICT_LABELS_TA: Record<string, string> = {
   Tiruchirappalli: 'திருச்சிராப்பள்ளி (Trichy)',
   Chennai: 'சென்னை (Chennai)',
   Other: 'மற்ற மாவட்டம் (Other)',
-};
-
-export const PUBLIC_CATEGORY_LABELS_TA: Record<string, string> = {
-  'General Public': 'பொதுமக்கள் (General Public)',
-  'Working Professional': 'பணியாளர் (Working Professional)',
-  'Business / Self-Employed': 'தொழில் / சுயதொழில்',
-  Homemaker: 'இல்லத்தரசி (Homemaker)',
-  'Senior Citizen': 'மூத்த குடிமக்கள் (Senior Citizen)',
-  'Youth / Volunteer': 'இளைஞர் / தன்னார்வலர்',
-  Other: 'மற்ற பிரிவு (Other)',
 };
 
 export const GENDER_LABELS: Record<Lang, Array<{ value: string; label: string }>> = {
@@ -86,10 +37,10 @@ export const DEFAULT_SITE_TA = {
   venue: 'ஸ்ரீ அம்மன் கலையரங்கம், கொம்பனைப் புதூர் பேருந்து நிறுத்தம் அருகில், கொளத்துப்பாளையம், ஈரோடு மாவட்டம், தமிழ்நாடு – 638152',
   district: 'ஈரோடு மாவட்டம், தமிழ்நாடு',
   about:
-    'நம்ம உழவர்கள் அறக்கட்டளை வழங்கும் மாபெரும் யோகா நிகழ்வில் பள்ளி, கல்லூரி மாணவர்கள், இளைஞர்கள், குடும்பத்தினர் மற்றும் பொதுமக்கள் என 1,000 பங்கேற்பாளர்களுடன் இணைந்து யோகா, ஆரோக்கியம் மற்றும் ஒழுக்கத்தைக் கொண்டாடுங்கள்.',
+    'நம்ம உழவர்கள் அறக்கட்டளை வழங்கும் மாபெரும் யோகா நிகழ்வில் அனைத்து வயதினரும் மற்றும் பொதுமக்களும் என 500 பங்கேற்பாளர்களுடன் இணைந்து யோகா, ஆரோக்கியம் மற்றும் ஒழுக்கத்தைக் கொண்டாடுங்கள்.',
   inclusions: 'அதிகாரப்பூர்வ நிகழ்வு டி-ஷர்ட் • யோகா பாய் • பங்கேற்புச் சான்றிதழ் • உணவு வழங்கப்படும்',
   eligibility:
-    'அனைவரும் பங்கேற்கலாம்! பள்ளி, கல்லூரி மாணவர்கள், இளைஞர்கள், குடும்பத்தினர் மற்றும் பொதுமக்கள் பதிவு செய்யலாம். சிறார்களுக்கு பெற்றோர்/பாதுகாவலர் சம்மதம் அவசியம்.',
+    'அனைவரும் பங்கேற்கலாம்! அனைத்து வயதினரும், குடும்பத்தினர் மற்றும் பொதுமக்களும் பதிவு செய்யலாம். சிறார்களுக்கு பெற்றோர்/பாதுகாவலர் சம்மதம் அவசியம்.',
 };
 
 export const COPY = {
@@ -115,8 +66,8 @@ export const COPY = {
     hero: {
       zoomHint: 'Click to view large image',
       motto: 'ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!',
-      limitBanner: 'LIMITED REGISTRATION – ONLY 1000 PARTICIPANTS',
-      fullBanner: 'REGISTRATION CLOSED – ALL 1000 SLOTS HAVE BEEN FILLED.',
+      limitBanner: 'LIMITED REGISTRATION – ONLY 500 PARTICIPANTS',
+      fullBanner: 'REGISTRATION CLOSED – ALL 500 SLOTS HAVE BEEN FILLED.',
       dateLabel: 'Date: 7 FEBRUARY 2027',
       deadlineLabel: 'Registration closes:',
       deadlineHighlight: 'Registration ends 20 Jan 2027',
@@ -135,7 +86,7 @@ export const COPY = {
         capacity: 'Maximum Capacity',
         fee: 'Registration Fee',
       },
-      note: '1,000 PARTICIPANTS • OPEN FOR ALL • ERODE • WELLNESS & UNITY',
+      note: '500 PARTICIPANTS • OPEN FOR ALL • ERODE • WELLNESS & UNITY',
     },
     gallery: {
       eyebrow: 'PARTICIPANT BENEFITS',
@@ -166,11 +117,11 @@ export const COPY = {
       heading: 'A landmark gathering for community wellness in Erode.',
       foundationTitle: 'About Namma Uzhavargal Foundation',
       foundationBody:
-        'Namma Uzhavargal Foundation is dedicated to community upliftment, agricultural awareness, youth discipline, and holistic wellbeing across Tamil Nadu. Through the Grand Mass Yoga Event – Erode, the foundation brings 1,000 participants—students, families, youth, and general public—together to build lifelong healthy habits.',
+        'Namma Uzhavargal Foundation is dedicated to community upliftment, agricultural awareness, personal discipline, and holistic wellbeing across Tamil Nadu. Through the Grand Mass Yoga Event – Erode, the foundation brings 500 participants from all walks of life—families, youth, seniors, and the general public—together to build lifelong healthy habits.',
       cards: [
         {
-          title: 'Open to All (1,000 Slots)',
-          body: 'Open for school & college students, families, youth, working professionals, and the general public uniting on one ground.',
+          title: 'Open to All (500 Slots)',
+          body: 'Open for all age groups—children, youth, adults, families, working professionals, and senior citizens uniting on one ground.',
         },
         {
           title: 'All 4 Official Benefits',
@@ -197,7 +148,7 @@ export const COPY = {
           time: '7:00 AM – 9:30 AM',
           title: 'Grand Mass Yoga Event – Erode (Main Session)',
           description:
-            'Collective guided yoga session for 1,000 participants across the community. Detailed session segments will be updated by the organising team.',
+            'Collective guided yoga session for 500 participants across the community. Detailed session segments will be updated by the organising team.',
         },
         {
           time: 'Post-Session',
@@ -218,14 +169,14 @@ export const COPY = {
         time: 'Event Time',
         venue: 'Venue',
         expected: 'Expected Participation',
-        expectedVal: '1,000 Participants (Open for All)',
+        expectedVal: '500 Participants (Open for All)',
         limit: 'Registration Limit',
-        limitVal: 'Strictly 1,000 Participants',
+        limitVal: 'Strictly 500 Participants',
         fee: 'Registration Fee',
         feeValSuffix: ' per participant',
         status: 'Registration Status',
         open: 'Open',
-        closed: 'Closed (1,000 Slots Filled)',
+        closed: 'Closed (500 Slots Filled)',
         helpdesk: 'Contact Helpdesk',
       },
       sizeGuideTitle: 'T-Shirt Size Guide (S – XXL)',
@@ -252,14 +203,14 @@ export const COPY = {
       bringTitle: 'How to Register',
       bringItems: [
         'Pay the ₹450 registration fee using the official UPI QR code or UPI ID',
-        'Fill out your personal, institution/category, contact, and UTR details accurately',
+        'Fill out your personal details (including age), district, contact, and UTR details accurately',
         'Save or download your Registration Confirmation PDF / Pass with your unique QR code',
         'Our team verifies UPI payment records before confirming your registration slot',
       ],
       safetyTitle: 'Event Day & Eligibility Rules',
       safetyItems: [
-        'Open for all — School & College students, families, professionals, and the general public within the 1,000-participant limit',
-        'Parent / guardian contact and consent are required for minors and school students',
+        'Open for all — Everyone across all age groups is welcome within the 500-participant limit',
+        'Parent / guardian contact and consent are required for minors (under 18 years)',
         'Keep your Registration ID and QR pass ready at the venue check-in counter',
         'Wear comfortable attire suitable for yoga practice',
       ],
@@ -274,11 +225,11 @@ export const COPY = {
     faq: {
       eyebrow: 'FREQUENTLY ASKED QUESTIONS',
       heading: 'Helpful Answers',
-      lead: 'Answers to common questions about the 1,000-participant limit, ₹450 registration benefits, UPI verification, and pass downloads.',
+      lead: 'Answers to common questions about the 500-participant limit, ₹450 registration benefits, UPI verification, and pass downloads.',
       items: [
         {
           q: 'Who can register for Grand Mass Yoga Event – Erode?',
-          a: 'Everyone can register! The event is open for all—school students, college students, working professionals, families, senior citizens, and the general public. Parent/guardian consent and contact details are required for minors.',
+          a: 'Everyone can register! The event is open for all across every age group—children, youth, working professionals, homemakers, senior citizens, and the general public. Parent/guardian consent and contact details are required for minors.',
         },
         {
           q: 'What does the ₹450 registration fee include?',
@@ -286,7 +237,7 @@ export const COPY = {
         },
         {
           q: 'How many participants can register?',
-          a: 'Registration is strictly limited to 1,000 confirmed participants. Once all 1,000 slots are filled, registration closes automatically.',
+          a: 'Registration is strictly limited to 500 confirmed participants. Once all 500 slots are filled, registration closes automatically.',
         },
         {
           q: 'How is my UPI payment verified?',
@@ -328,7 +279,7 @@ export const COPY = {
           step: '02',
           title: 'Submit Participant Details',
           description:
-            'Complete student, institution, class/department, T-shirt size, guardian, and UTR fields. Duplicate UTRs are blocked.',
+            'Complete participant name, age, T-shirt size, district, contact, and UTR fields. Duplicate UTRs are blocked.',
         },
         {
           step: '03',
@@ -337,11 +288,11 @@ export const COPY = {
             'Receive your unique Registration ID, QR verification code, and downloadable Registration Confirmation PDF / Pass.',
         },
       ],
-      eyebrow: 'LIMITED REGISTRATION – ONLY 1000 PARTICIPANTS',
+      eyebrow: 'LIMITED REGISTRATION – ONLY 500 PARTICIPANTS',
       heading: 'Participant Registration',
       introPrefix: 'Fixed registration fee:',
       introInclusions: 'Includes Official Event T-Shirt, Yoga Mat, Participation Certificate & Food.',
-      closedBanner: 'REGISTRATION CLOSED – ALL 1000 SLOTS HAVE BEEN FILLED.',
+      closedBanner: 'REGISTRATION CLOSED – ALL 500 SLOTS HAVE BEEN FILLED.',
       upiTitle: 'UPI Payment (₹450)',
       upiFee: 'Payable amount:',
       upiIdLabel: 'UPI ID:',
@@ -354,7 +305,7 @@ export const COPY = {
         'Scan the QR code to pay ₹450 and enter your unique UTR / transaction reference. Registrations are confirmed on the server only after payment verification.',
       stepLabel: 'STEP',
       sec1: '1. Participant Details',
-      sec2: '2. Institution & District',
+      sec2: '2. Age & District',
       sec3: '3. Guardian & Payment Reference',
       fields: {
         name: 'Participant Full Name *',
@@ -368,24 +319,8 @@ export const COPY = {
         emailPh: 'optional@example.com',
         tshirt: 'T-Shirt Size *',
         tshirtSelect: 'Select T-shirt size',
-        instType: 'Participant Category (Optional)',
-        instSchoolOpt: 'School Student (Classes 4–12)',
-        instCollegeOpt: 'College Student',
-        instPublicOpt: 'General Public / Open to All',
-        publicOrgName: 'Organisation / Area (Optional)',
-        publicOrgPh: 'Company, community group, or locality (optional)',
-        publicRoleLabel: 'Category / Occupation (Optional)',
-        optionalSelect: 'Optional / Not specified',
-        collegeName: 'College Name (Optional)',
-        collegePh: 'Full name of your college (optional)',
-        schoolName: 'School Name (Optional)',
-        schoolPh: 'Full name of your school (optional)',
-        dept: 'Department (Optional)',
-        deptSelect: 'Select your department (optional)',
-        customDept: 'Specify Department (Optional)',
-        customDeptPh: 'e.g., B.Sc. Computer Science',
-        classLabel: 'Class / Standard (Optional)',
-        classSelect: 'Select your class (optional)',
+        age: 'Age (Years) *',
+        agePh: 'Enter participant age (e.g. 25)',
         district: 'District *',
         districtSelect: 'Select district',
         customDistrict: 'Specify District *',
@@ -414,7 +349,7 @@ export const COPY = {
       pass: {
         eyebrow: 'ALREADY REGISTERED?',
         title: 'Download / Print Registration Confirmation & Pass',
-        sub: 'Enter your Mobile Number or Date of Birth. If multiple students registered under one mobile number, you can download all passes.',
+        sub: 'Enter your Mobile Number or Date of Birth. If multiple participants registered under one mobile number, you can download all passes.',
         phoneLabel: 'Registered Mobile Number',
         phonePh: '10-digit mobile number',
         dobLabel: 'Date of Birth',
@@ -437,8 +372,8 @@ export const COPY = {
         reporting: 'Sunday, 7 February 2027',
         labels: {
           name: 'Participant Name',
-          institution: 'Institution',
-          course: 'Class / Department',
+          age: 'Age',
+          gender: 'Gender',
           tshirt: 'T-Shirt Size',
           phone: 'Mobile Number',
           dob: 'Date of Birth',
@@ -453,7 +388,7 @@ export const COPY = {
     leadership: {
       eyebrow: 'CONTACT INFORMATION',
       heading: 'Foundation Leadership & Event Contacts',
-      lead: 'Contact Namma Uzhavargal Foundation leadership for event enquiries, school/college coordination, or participant verification assistance.',
+      lead: 'Contact Namma Uzhavargal Foundation leadership for event enquiries, community coordination, or participant verification assistance.',
       founderRole: 'Founder',
       coordinatorRole: 'Lead Coordinator',
       org: 'Namma Uzhavargal Foundation',
@@ -502,13 +437,12 @@ export const COPY = {
         confirmed: 'Confirmed Registrations',
         pending: 'Pending Payments',
         failed: 'Failed Payments',
-        slots: 'Available Slots (of 1,000)',
+        slots: 'Available Slots (of 500)',
       },
       sizeSummaryTitle: 'T-Shirt Size Breakdown',
       regListTitle: 'Participant Database',
       of: 'of',
       searchPh: 'Search ID, name, phone, UTR…',
-      allInstitutions: 'All Institutions',
       allStatuses: 'All Statuses',
       exportCsv: 'Export CSV',
       exportExcel: 'Export Excel (.xls)',
@@ -521,8 +455,9 @@ export const COPY = {
         actions: 'Actions',
         registeredAt: 'Date & Time',
         name: 'Name',
-        institution: 'Institution',
-        course: 'Class / Dept',
+        age: 'Age',
+        gender: 'Gender',
+        district: 'District',
         tshirt: 'Size',
         phone: 'Phone',
         utr: 'UPI Ref / UTR',
@@ -556,12 +491,10 @@ export const COPY = {
       regFields: {
         name: 'Participant Full Name',
         dob: 'Date of Birth',
+        age: 'Age (Years)',
         gender: 'Gender',
         phone: 'Mobile Number',
         email: 'Email',
-        institution_type: 'Institution Type',
-        institution: 'Institution Name',
-        course: 'Class / Department',
         district: 'District',
         guardian: 'Parent / Guardian Name',
         emergency: 'Emergency Contact',
@@ -614,7 +547,7 @@ export const COPY = {
         venue: 'Venue',
         district: 'District',
         fee: 'Registration Fee (Fixed ₹450)',
-        target: 'Target Capacity (1000)',
+        target: 'Target Capacity (500)',
         about: 'About Event',
         inclusions: 'Inclusions Summary',
         eligibility: 'Eligibility',
@@ -631,7 +564,7 @@ export const COPY = {
       } as Record<string, string>,
       websiteTitle: 'Manage Public Website Details',
       websiteHelp:
-        'Logo is bundled at /logo.jpg and UPI QR at /upi-qr.png. Registration capacity is enforced at 1,000 confirmed/reserved slots on PostgreSQL.',
+        'Logo is bundled at /logo.jpg and UPI QR at /upi-qr.png. Registration capacity is enforced at 500 confirmed/reserved slots on PostgreSQL.',
       notices: {
         signedIn: 'Signed in.',
         siteUpdated: 'Website content updated.',
@@ -667,8 +600,8 @@ export const COPY = {
     hero: {
       zoomHint: 'பெரிய அளவில் பார்க்க கிளிக் செய்க',
       motto: 'ஒற்றுமை • உரிமை • முன்னேற்றம் · விவசாயம் காப்போம்!',
-      limitBanner: 'வரையறுக்கப்பட்ட பதிவு – 1,000 பங்கேற்பாளர்கள் மட்டுமே',
-      fullBanner: 'பதிவு மூடப்பட்டது – 1,000 இடங்களும் நிரம்பிவிட்டன.',
+      limitBanner: 'வரையறுக்கப்பட்ட பதிவு – 500 பங்கேற்பாளர்கள் மட்டுமே',
+      fullBanner: 'பதிவு மூடப்பட்டது – 500 இடங்களும் நிரம்பிவிட்டன.',
       dateLabel: 'தேதி: 7 பிப்ரவரி 2027',
       deadlineLabel: 'பதிவு கடைசி நாள்:',
       deadlineHighlight: 'பதிவு முடிவடையும் நாள்: 20 ஜனவரி 2027',
@@ -687,7 +620,7 @@ export const COPY = {
         capacity: 'மொத்த இடங்கள்',
         fee: 'பதிவுக் கட்டணம்',
       },
-      note: '1,000 பங்கேற்பாளர்கள் • அனைவருக்கும் திறந்த நிகழ்வு • ஈரோடு • ஆரோக்கியம் & ஒற்றுமை',
+      note: '500 பங்கேற்பாளர்கள் • அனைவருக்கும் திறந்த நிகழ்வு • ஈரோடு • ஆரோக்கியம் & ஒற்றுமை',
     },
     gallery: {
       eyebrow: 'பங்கேற்பாளர் சலுகைகள்',
@@ -718,11 +651,11 @@ export const COPY = {
       heading: 'ஈரோட்டில் சமூக நல்வாழ்விற்கான மாபெரும் சங்கமம்.',
       foundationTitle: 'நம்ம உழவர்கள் அறக்கட்டளை பற்றி',
       foundationBody:
-        'நம்ம உழவர்கள் அறக்கட்டளை சமுதாய மேம்பாடு, விவசாய விழிப்புணர்வு, மாணவர் ஒழுக்கம் மற்றும் ஆரோக்கிய வாழ்க்கை முறைக்காகப் பாடுபடுகிறது. மாபெரும் யோகா நிகழ்வு – ஈரோடு மூலம் மாணவர்கள், குடும்பத்தினர் மற்றும் பொதுமக்கள் என 1,000 பங்கேற்பாளர்களை ஒன்றிணைக்கிறது.',
+        'நம்ம உழவர்கள் அறக்கட்டளை சமுதாய மேம்பாடு, விவசாய விழிப்புணர்வு, சுய ஒழுக்கம் மற்றும் ஆரோக்கிய வாழ்க்கை முறைக்காகப் பாடுபடுகிறது. மாபெரும் யோகா நிகழ்வு – ஈரோடு மூலம் அனைத்து வயதினரும் மற்றும் பொதுமக்களும் என 500 பங்கேற்பாளர்களை ஒன்றிணைக்கிறது.',
       cards: [
         {
-          title: 'அனைவரும் பங்கேற்கலாம் (1,000 இடங்கள்)',
-          body: 'பள்ளி, கல்லூரி மாணவர்கள் மட்டுமின்றி குடும்பத்தினர், இளைஞர்கள் மற்றும் பொதுமக்கள் அனைவரும் பங்கேற்கலாம்.',
+          title: 'அனைவரும் பங்கேற்கலாம் (500 இடங்கள்)',
+          body: 'அனைத்து வயதினரும், குடும்பத்தினர், இளைஞர்கள், மூத்த குடிமக்கள் மற்றும் பொதுமக்கள் என அனைவரும் பங்கேற்கலாம்.',
         },
         {
           title: '4 அதிகாரப்பூர்வ சலுகைகள்',
@@ -747,7 +680,7 @@ export const COPY = {
         {
           time: 'காலை 7:00 – 9:30',
           title: 'மாபெரும் யோகா நிகழ்வு – ஈரோடு (முதன்மைப் பயிற்சி)',
-          description: 'அனைத்துப் பங்கேற்பாளர்களுக்குமான (1,000 இடங்கள்) கூட்டு யோகா பயிற்சி.',
+          description: 'அனைத்துப் பங்கேற்பாளர்களுக்குமான (500 இடங்கள்) கூட்டு யோகா பயிற்சி.',
         },
         {
           time: 'நிறைவுப் பகுதி',
@@ -767,14 +700,14 @@ export const COPY = {
         time: 'நிகழ்வு நேரம்',
         venue: 'நடைபெறும் இடம்',
         expected: 'எதிர்பார்க்கப்படும் பங்கேற்பு',
-        expectedVal: '1,000 பங்கேற்பாளர்கள் (அனைவரும் பங்கேற்கலாம்)',
+        expectedVal: '500 பங்கேற்பாளர்கள் (அனைவரும் பங்கேற்கலாம்)',
         limit: 'பதிவு வரம்பு',
-        limitVal: '1,000 பங்கேற்பாளர்கள் மட்டுமே',
+        limitVal: '500 பங்கேற்பாளர்கள் மட்டுமே',
         fee: 'பதிவுக் கட்டணம்',
         feeValSuffix: ' ஒரு பங்கேற்பாளருக்கு',
         status: 'பதிவு நிலை',
         open: 'திறந்துள்ளது',
-        closed: 'மூடப்பட்டது (1,000 இடங்கள் நிரம்பின)',
+        closed: 'மூடப்பட்டது (500 இடங்கள் நிரம்பின)',
         helpdesk: 'உதவி மையம்',
       },
       sizeGuideTitle: 'டி-ஷர்ட் அளவு வழிகாட்டி (S – XXL)',
@@ -801,14 +734,14 @@ export const COPY = {
       bringTitle: 'பதிவு செய்யும் முறை',
       bringItems: [
         'அதிகாரப்பூர்வ UPI QR அல்லது UPI ஐடி மூலம் ₹450 கட்டணம் செலுத்தவும்',
-        'பங்கேற்பாளர், பிரிவு / கல்வி நிறுவனம் மற்றும் UTR விவரங்களைச் சரியாக உள்ளிடவும்',
+        'பங்கேற்பாளர் பெயர், வயது, மாவட்டம் மற்றும் UTR விவரங்களைச் சரியாக உள்ளிடவும்',
         'QR குறியீட்டுடன் கூடிய பதிவு உறுதிப்படுத்தல் PDF / சீட்டைப் பதிவிறக்கவும்',
         'கட்டணச் சரிபார்ப்புக்குப் பிறகே உங்கள் இடம் உறுதி செய்யப்படும்',
       ],
       safetyTitle: 'நிகழ்வு நாள் & தகுதி விதிகள்',
       safetyItems: [
-        '1,000 இட வரம்பிற்குள் மாணவர்கள், இளைஞர்கள், குடும்பத்தினர் & பொதுமக்கள் என அனைவரும் பங்கேற்கலாம்',
-        'சிறார்களுக்கு பெற்றோர் / பாதுகாவலர் சம்மதம் அவசியம்',
+        '500 இட வரம்பிற்குள் அனைத்து வயதினரும் மற்றும் பொதுமக்களும் பங்கேற்கலாம்',
+        'சிறார்களுக்கு (18 வயதுக்குட்பட்டவர்கள்) பெற்றோர் / பாதுகாவலர் சம்மதம் அவசியம்',
         'நிகழ்வு இடத்தில் உங்கள் பதிவு எண் மற்றும் QR சீட்டைக் காண்பிக்கவும்',
         'யோகா பயிற்சிக்கு ஏற்ற வசதியான உடையுடன் வரவும்',
       ],
@@ -823,11 +756,11 @@ export const COPY = {
     faq: {
       eyebrow: 'அடிக்கடி கேட்கப்படும் கேள்விகள்',
       heading: 'பயனுள்ள பதில்கள்',
-      lead: '1,000 இட வரம்பு, ₹450 சலுகைகள், UPI சரிபார்ப்பு மற்றும் சீட்டு பதிவிறக்கம் பற்றிய கேள்விகள்.',
+      lead: '500 இட வரம்பு, ₹450 சலுகைகள், UPI சரிபார்ப்பு மற்றும் சீட்டு பதிவிறக்கம் பற்றிய கேள்விகள்.',
       items: [
         {
           q: 'யாரெல்லாம் பதிவு செய்யலாம்?',
-          a: 'அனைவரும் பதிவு செய்யலாம்! பள்ளி, கல்லூரி மாணவர்கள், பணியாளர்கள், இல்லத்தரசிகள், குடும்பத்தினர் மற்றும் பொதுமக்கள் அனைவரும் பதிவு செய்யலாம். சிறார்களுக்கு பெற்றோர் சம்மதம் அவசியம்.',
+          a: 'அனைவரும் பதிவு செய்யலாம்! அனைத்து வயதினரும், பணியாளர்கள், இல்லத்தரசிகள், குடும்பத்தினர், மூத்த குடிமக்கள் மற்றும் பொதுமக்கள் அனைவரும் பதிவு செய்யலாம். சிறார்களுக்கு பெற்றோர் சம்மதம் அவசியம்.',
         },
         {
           q: '₹450 பதிவுக் கட்டணத்தில் என்னென்ன கிடைக்கும்?',
@@ -835,7 +768,7 @@ export const COPY = {
         },
         {
           q: 'மொத்தம் எத்தனை பேர் பதிவு செய்யலாம்?',
-          a: 'அதிகபட்சம் 1,000 உறுதியான பங்கேற்பாளர்கள் மட்டுமே. 1,000 இடங்கள் நிரம்பியதும் பதிவு தானாகவே மூடப்படும்.',
+          a: 'அதிகபட்சம் 500 உறுதியான பங்கேற்பாளர்கள் மட்டுமே. 500 இடங்கள் நிரம்பியதும் பதிவு தானாகவே மூடப்படும்.',
         },
         {
           q: 'UPI கட்டணம் எவ்வாறு சரிபார்க்கப்படும்?',
@@ -875,7 +808,7 @@ export const COPY = {
         {
           step: '02',
           title: 'விவரங்களைச் சமர்ப்பிக்கவும்',
-          description: 'மாணவர், நிறுவனம், வகுப்பு/துறை, டி-ஷர்ட் அளவு, பெற்றோர் & UTR விவரங்களை உள்ளிடவும்.',
+          description: 'பெயர், வயது, டி-ஷர்ட் அளவு, மாவட்டம், தொடர்பு & UTR விவரங்களை உள்ளிடவும்.',
         },
         {
           step: '03',
@@ -883,11 +816,11 @@ export const COPY = {
           description: 'தனித்துவ பதிவு எண், QR குறியீடு மற்றும் உறுதிப்படுத்தல் PDF / சீட்டைப் பெறுங்கள்.',
         },
       ],
-      eyebrow: 'வரையறுக்கப்பட்ட பதிவு – 1,000 இடங்கள் மட்டுமே',
+      eyebrow: 'வரையறுக்கப்பட்ட பதிவு – 500 இடங்கள் மட்டுமே',
       heading: 'பங்கேற்பாளர் பதிவு',
       introPrefix: 'நிலையான பதிவுக் கட்டணம்:',
       introInclusions: 'அதிகாரப்பூர்வ டி-ஷர்ட், யோகா பாய், சான்றிதழ் & உணவு வழங்கப்படும்.',
-      closedBanner: 'பதிவு மூடப்பட்டது – 1,000 இடங்களும் நிரம்பிவிட்டன.',
+      closedBanner: 'பதிவு மூடப்பட்டது – 500 இடங்களும் நிரம்பிவிட்டன.',
       upiTitle: 'UPI கட்டணம் (₹450)',
       upiFee: 'செலுத்த வேண்டிய தொகை:',
       upiIdLabel: 'UPI ஐடி:',
@@ -900,7 +833,7 @@ export const COPY = {
         'QR குறியீட்டை ஸ்கேன் செய்து ₹450 செலுத்தி உங்கள் தனித்துவ UTR எண்ணை உள்ளிடவும். கட்டணச் சரிபார்ப்புக்குப் பிறகே பதிவு உறுதி செய்யப்படும்.',
       stepLabel: 'படி',
       sec1: '1. பங்கேற்பாளர் விவரங்கள்',
-      sec2: '2. கல்வி நிறுவனம் & மாவட்டம்',
+      sec2: '2. வயது & மாவட்டம்',
       sec3: '3. பெற்றோர் & UPI கட்டண விவரம்',
       fields: {
         name: 'பங்கேற்பாளர் முழுப் பெயர் *',
@@ -914,24 +847,8 @@ export const COPY = {
         emailPh: 'optional@example.com',
         tshirt: 'டி-ஷர்ட் அளவு *',
         tshirtSelect: 'டி-ஷர்ட் அளவைத் தேர்ந்தெடுக்கவும்',
-        instType: 'பங்கேற்பாளர் பிரிவு (விருப்பம்)',
-        instSchoolOpt: 'பள்ளி மாணவர் (வகுப்பு 4–12)',
-        instCollegeOpt: 'கல்லூரி மாணவர்',
-        instPublicOpt: 'பொதுமக்கள் / அனைவரும் (Open to All)',
-        publicOrgName: 'நிறுவனம் / ஊர் (விருப்பம்)',
-        publicOrgPh: 'நிறுவனம் அல்லது ஊர் பெயர் (விருப்பம்)',
-        publicRoleLabel: 'பிரிவு / தொழில் (விருப்பம்)',
-        optionalSelect: 'விருப்பம் / குறிப்பிடவில்லை',
-        collegeName: 'கல்லூரியின் பெயர் (விருப்பம்)',
-        collegePh: 'கல்லூரியின் முழுப் பெயர் (விருப்பம்)',
-        schoolName: 'பள்ளியின் பெயர் (விருப்பம்)',
-        schoolPh: 'பள்ளியின் முழுப் பெயர் (விருப்பம்)',
-        dept: 'துறை / Department (விருப்பம்)',
-        deptSelect: 'துறையைத் தேர்ந்தெடுக்கவும்',
-        customDept: 'துறையைக் குறிப்பிடவும் (விருப்பம்)',
-        customDeptPh: 'எ.கா., B.Sc. Computer Science',
-        classLabel: 'வகுப்பு (விருப்பம்)',
-        classSelect: 'வகுப்பைத் தேர்ந்தெடுக்கவும்',
+        age: 'வயது (Age) *',
+        agePh: 'உங்கள் வயதை உள்ளிடவும் (எ.கா. 25)',
         district: 'மாவட்டம் *',
         districtSelect: 'மாவட்டத்தைத் தேர்ந்தெடுக்கவும்',
         customDistrict: 'மாவட்டத்தைக் குறிப்பிடவும் *',
@@ -982,8 +899,8 @@ export const COPY = {
         reporting: 'ஞாயிறு, 7 பிப்ரவரி 2027',
         labels: {
           name: 'பங்கேற்பாளர் பெயர்',
-          institution: 'கல்வி நிறுவனம்',
-          course: 'வகுப்பு / துறை',
+          age: 'வயது',
+          gender: 'பாலினம்',
           tshirt: 'டி-ஷர்ட் அளவு',
           phone: 'கைபேசி எண்',
           dob: 'பிறந்த தேதி',
@@ -1045,13 +962,12 @@ export const COPY = {
         confirmed: 'உறுதியான பதிவுகள்',
         pending: 'நிலுவையில் உள்ள கட்டணங்கள்',
         failed: 'தோல்வியான கட்டணங்கள்',
-        slots: 'மீதமுள்ள இடங்கள் (1,000-இல்)',
+        slots: 'மீதமுள்ள இடங்கள் (500-இல்)',
       },
       sizeSummaryTitle: 'டி-ஷர்ட் அளவு எண்ணிக்கை',
       regListTitle: 'பங்கேற்பாளர் தரவுத்தளம்',
       of: '/',
       searchPh: 'பதிவு எண், பெயர், கைபேசி, UTR தேடு…',
-      allInstitutions: 'அனைத்து நிறுவனங்களும்',
       allStatuses: 'அனைத்து நிலைகளும்',
       exportCsv: 'CSV ஏற்றுமதி',
       exportExcel: 'Excel (.xls) ஏற்றுமதி',
@@ -1064,8 +980,9 @@ export const COPY = {
         actions: 'செயல்கள்',
         registeredAt: 'தேதி & நேரம்',
         name: 'பெயர்',
-        institution: 'கல்வி நிறுவனம்',
-        course: 'வகுப்பு / துறை',
+        age: 'வயது',
+        gender: 'பாலினம்',
+        district: 'மாவட்டம்',
         tshirt: 'அளவு',
         phone: 'கைபேசி',
         utr: 'UPI / UTR',
@@ -1099,12 +1016,10 @@ export const COPY = {
       regFields: {
         name: 'முழுப் பெயர்',
         dob: 'பிறந்த தேதி',
+        age: 'வயது',
         gender: 'பாலினம்',
         phone: 'கைபேசி எண்',
         email: 'மின்னஞ்சல்',
-        institution_type: 'நிறுவன வகை',
-        institution: 'நிறுவனப் பெயர்',
-        course: 'வகுப்பு / துறை',
         district: 'மாவட்டம்',
         guardian: 'பெற்றோர் / பாதுகாவலர்',
         emergency: 'அவசரத் தொடர்பு எண்',
@@ -1157,7 +1072,7 @@ export const COPY = {
         venue: 'இடம்',
         district: 'மாவட்டம்',
         fee: 'கட்டணம் (நிலையான ₹450)',
-        target: 'இலக்கு (1000)',
+        target: 'இலக்கு (500)',
         about: 'நிகழ்வு விளக்கம்',
         inclusions: 'சலுகைகள்',
         eligibility: 'தகுதி',
@@ -1174,7 +1089,7 @@ export const COPY = {
       } as Record<string, string>,
       websiteTitle: 'பொது இணையதள விவரங்களை நிர்வகி',
       websiteHelp:
-        'லோகோ /logo.jpg-இலும் UPI QR /upi-qr.png-இலும் உள்ளது. 1,000 பங்கேற்பாளர் வரம்பு PostgreSQL-இல் கட்டுப்படுத்தப்படுகிறது.',
+        'லோகோ /logo.jpg-இலும் UPI QR /upi-qr.png-இலும் உள்ளது. 500 பங்கேற்பாளர் வரம்பு PostgreSQL-இல் கட்டுப்படுத்தப்படுகிறது.',
       notices: {
         signedIn: 'உள்நுழைவு வெற்றிகரமாக முடிந்தது.',
         siteUpdated: 'இணையதள விவரங்கள் புதுப்பிக்கப்பட்டன.',

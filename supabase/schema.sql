@@ -32,12 +32,13 @@ create table if not exists public.registrations (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   dob date,
+  age integer,
   gender text default '',
   phone text not null,
   email text default '',
-  institution_type text not null default 'School',
-  institution text not null,
-  course text not null,
+  institution_type text not null default 'Public',
+  institution text not null default 'Open Participant',
+  course text not null default '',
   district text not null,
   guardian text default '',
   emergency text default '',
@@ -60,6 +61,7 @@ alter table public.sponsors add column if not exists logo_url text not null defa
 alter table public.sponsors add column if not exists show_on_site boolean not null default false;
 
 alter table public.registrations add column if not exists registration_code text;
+alter table public.registrations add column if not exists age integer;
 alter table public.registrations add column if not exists t_shirt_size text not null default '';
 alter table public.registrations add column if not exists parent_consent boolean not null default false;
 alter table public.registrations add column if not exists t_shirt_distributed boolean not null default false;
@@ -109,17 +111,17 @@ create policy "admin read registrations" on public.registrations for select to a
 create policy "admin update registrations" on public.registrations for update to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy "admin delete registrations" on public.registrations for delete to authenticated using (public.is_admin());
 
-insert into public.site_settings(id,data) values (1, '{"logo_url":"/logo.jpg","title":"GRAND MASS YOGA EVENT – ERODE","tagline":"Together for a healthier, happier and stronger tomorrow.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode District, Tamil Nadu – 638152","district":"Erode District, Tamil Nadu","fee":"450","target":"1000","about":"Join 1,000 participants from across the community—students, families, youth, and general public—for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.","inclusions":"Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided","eligibility":"Open for all! School & College Students, Families, Youth, Working Professionals, and General Public. Parent/guardian consent is required for minors.","contact_email":"contact@nammauzhavargalfoundation.org","contact_phone":"+91 93448 28072","founder_name":"Founder – Namma Uzhavargal Foundation","founder_contact":"+91 93448 28072","lead_coordinator_name":"Lead Coordinator – Grand Mass Yoga Event 2027","lead_coordinator_contact":"+91 93448 28072","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
+insert into public.site_settings(id,data) values (1, '{"logo_url":"/logo.jpg","title":"GRAND MASS YOGA EVENT – ERODE","tagline":"Together for a healthier, happier and stronger tomorrow.","organiser":"Namma Uzhavargal Foundation","date":"Sunday, 7 February 2027","time":"7:00 AM – 9:30 AM","venue":"Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode District, Tamil Nadu – 638152","district":"Erode District, Tamil Nadu","fee":"450","target":"500","about":"Join 500 participants across all age groups for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.","inclusions":"Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided","eligibility":"Open for all! Everyone across all age groups is welcome to participate. Parent/guardian consent is required for minors.","contact_email":"contact@nammauzhavargalfoundation.org","contact_phone":"+91 93448 28072","founder_name":"Founder – Namma Uzhavargal Foundation","founder_contact":"+91 93448 28072","lead_coordinator_name":"Lead Coordinator – Grand Mass Yoga Event 2027","lead_coordinator_contact":"+91 93448 28072","upi_id":"nitheeshyuvaraj0@okhdfcbank","qr_url":"/upi-qr.png","registration_open":"true","tshirt_deadline":"2027-01-20"}'::jsonb) on conflict (id) do nothing;
 
--- Ensure official venue, open-for-all eligibility, contact number & strict 1,000 target on existing site_settings row.
+-- Ensure official venue, open-for-all eligibility, contact number & strict 500 target on existing site_settings row.
 update public.site_settings
 set data = data
   || jsonb_build_object(
-    'target', '1000',
+    'target', '500',
     'fee', '450',
     'venue', 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode District, Tamil Nadu – 638152',
-    'about', 'Join 1,000 participants from across the community—students, families, youth, and general public—for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.',
-    'eligibility', 'Open for all! School & College Students, Families, Youth, Working Professionals, and General Public. Parent/guardian consent is required for minors.',
+    'about', 'Join 500 participants across all age groups for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.',
+    'eligibility', 'Open for all! Everyone across all age groups is welcome to participate. Parent/guardian consent is required for minors.',
     'contact_phone', '+91 93448 28072',
     'founder_contact', '+91 93448 28072',
     'lead_coordinator_contact', '+91 93448 28072'
@@ -184,10 +186,10 @@ select setval(
   exists(select 1 from public.registrations where registration_code ~ '^MY27-[0-9]+$')
 );
 
--- Atomic database-side Registration ID generator (strictly 1,000 slots: MY27-000001 .. MY27-001000):
+-- Atomic database-side Registration ID generator (strictly 500 slots: MY27-000001 .. MY27-000500):
 -- 1) First registration stays pending (NULL registration_code) until confirmed by Admin.
 -- 2) Once at least one confirmed registration exists, subsequent submissions receive an ID immediately on INSERT.
--- 3) Always picks the lowest unused slot in 1..1000 (so deleting MY27-000003 reuses MY27-000003 next).
+-- 3) Always picks the lowest unused slot in 1..500 (so deleting MY27-000003 reuses MY27-000003 next).
 -- 4) Failed payments release any assigned ID (registration_code = NULL).
 -- 5) When all records are deleted, restarts cleanly from MY27-000001 (requiring 1st confirmation again).
 create or replace function public.assign_registration_code()
@@ -226,7 +228,7 @@ begin
       perform pg_advisory_xact_lock(20270207);
       select gs.n
         into next_num
-        from generate_series(1, 1000) as gs(n)
+        from generate_series(1, 500) as gs(n)
         where not exists (
           select 1
           from public.registrations r
@@ -236,7 +238,7 @@ begin
         limit 1;
 
       if next_num is null then
-        raise exception 'REGISTRATION CLOSED – ALL 1000 SLOTS HAVE BEEN FILLED.';
+        raise exception 'REGISTRATION CLOSED – ALL 500 SLOTS HAVE BEEN FILLED.';
       end if;
 
       perform setval('public.registration_code_seq', next_num, true);
@@ -281,7 +283,7 @@ as $$
 declare
   confirmed_cnt bigint;
   reserved_cnt bigint;
-  max_cap integer := 1000;
+  max_cap integer := 500;
   next_reg_code text;
 begin
   -- Release any expired unpaid slot holds automatically
@@ -304,7 +306,7 @@ begin
 
   select 'MY27-' || lpad(gs.n::text, 6, '0')
     into next_reg_code
-    from generate_series(1, 1000) as gs(n)
+    from generate_series(1, 500) as gs(n)
     where not exists (
       select 1
       from public.registrations r
@@ -354,7 +356,8 @@ create or replace function public.submit_registration(
   p_payment_ref text,
   p_t_shirt_size text,
   p_parent_consent boolean,
-  p_institution_type text default 'School'
+  p_institution_type text default 'Public',
+  p_age integer default null
 )
 returns text
 language plpgsql
@@ -399,8 +402,8 @@ begin
   into confirmed_cnt, active_cnt
   from public.registrations;
 
-  if (confirmed_cnt + active_cnt) >= 1000 then
-    raise exception 'REGISTRATION CLOSED – ALL 1000 SLOTS HAVE BEEN FILLED.';
+  if (confirmed_cnt + active_cnt) >= 500 then
+    raise exception 'REGISTRATION CLOSED – ALL 500 SLOTS HAVE BEEN FILLED.';
   end if;
 
   if p_t_shirt_size not in ('S','M','L','XL','XXL') then
@@ -434,20 +437,22 @@ begin
   end if;
 
   insert into public.registrations(
-    name,dob,gender,phone,email,institution_type,institution,course,district,guardian,emergency,
+    name,dob,age,gender,phone,email,institution_type,institution,course,district,guardian,emergency,
     payment_ref,upi_paid,payment_status,t_shirt_size,parent_consent,t_shirt_distributed,certificate_issued
   ) values (
-    trim(p_name),p_dob,coalesce(p_gender,''),trim(p_phone),coalesce(p_email,''),
-    case when coalesce(p_institution_type,'Public') in ('School','College','Public') then coalesce(p_institution_type,'Public') else 'Public' end,
-    coalesce(nullif(trim(p_institution), ''), 'General Public'),coalesce(nullif(trim(p_course), ''), 'General Public'),coalesce(p_district,''),trim(p_guardian),trim(p_emergency),trim(p_payment_ref),
+    trim(p_name),p_dob,p_age,coalesce(p_gender,''),trim(p_phone),coalesce(p_email,''),
+    'Public',
+    coalesce(nullif(trim(p_institution), ''), 'Open Participant'),
+    coalesce(nullif(trim(p_course), ''), case when p_age is not null and p_age > 0 then p_age::text || ' Years' else 'Open Participant' end),
+    coalesce(p_district,''),trim(p_guardian),trim(p_emergency),trim(p_payment_ref),
     false,'pending',p_t_shirt_size,true,false,false
   ) returning coalesce(registration_code, '') into new_code;
 
   return new_code;
 end;
 $$;
-revoke all on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text) from public;
-grant execute on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text) to anon, authenticated;
+revoke all on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text,integer) from public;
+grant execute on function public.submit_registration(text,date,text,text,text,text,text,text,text,text,text,text,boolean,text,integer) to anon, authenticated;
 
 -- UPI QR defaults and existing-project upgrade. Safe to run again.
 update public.site_settings
@@ -479,6 +484,7 @@ returns table (
   registration_code text,
   name text,
   dob date,
+  age integer,
   gender text,
   phone text,
   institution_type text,
@@ -516,6 +522,7 @@ begin
     coalesce(r.registration_code, '')::text,
     r.name,
     r.dob,
+    r.age,
     r.gender,
     r.phone,
     r.institution_type,
@@ -557,6 +564,7 @@ begin
   select
     registration_code,
     name,
+    age,
     institution_type,
     institution,
     course,
@@ -579,6 +587,7 @@ begin
     'valid', true,
     'registration_code', rec.registration_code,
     'name', rec.name,
+    'age', rec.age,
     'institution_type', rec.institution_type,
     'institution', rec.institution,
     'course', rec.course,

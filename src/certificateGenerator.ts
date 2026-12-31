@@ -132,7 +132,8 @@ export async function downloadCertificatePng(pass: RegPass, meta: PassEventMeta)
   // Institution & Course line
   ctx.fillStyle = '#2d372e';
   ctx.font = '600 23px sans-serif';
-  const instLine = [pass.course, pass.institution, pass.district].filter(Boolean).join('  •  ');
+  const ageText = pass.age && pass.age > 0 ? `Age: ${pass.age} Years` : '';
+  const instLine = [ageText, pass.district].filter(Boolean).join('  •  ');
   ctx.fillText(instLine, width / 2, 694);
 
   // Recognition paragraph
@@ -144,7 +145,7 @@ export async function downloadCertificatePng(pass: RegPass, meta: PassEventMeta)
     746
   );
   ctx.fillText(
-    'promoting mindfulness, physical discipline, and student wellbeing.',
+    'promoting mindfulness, physical discipline, and community wellbeing.',
     width / 2,
     780
   );

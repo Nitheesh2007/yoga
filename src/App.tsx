@@ -34,21 +34,15 @@ import {
 } from 'lucide-react';
 import { configured, supabase } from './supabase';
 import {
-  CLASS_OPTIONS,
-  COLLEGE_DEPARTMENTS,
   DISTRICT_OPTIONS,
   GALLERY_MEDIA,
-  PUBLIC_CATEGORIES,
   TSHIRT_SIZES,
 } from './eventContent';
 import {
-  CLASS_LABELS_TA,
   COPY,
   DEFAULT_SITE_TA,
-  DEPARTMENT_LABELS_TA,
   DISTRICT_LABELS_TA,
   GENDER_LABELS,
-  PUBLIC_CATEGORY_LABELS_TA,
   type Lang,
 } from './translations';
 import {
@@ -123,10 +117,10 @@ function computeNextRegCode(rows: Array<{ registration_code?: string | null }>):
     const match = /^MY27-([0-9]+)$/.exec(code);
     if (match) {
       const n = Number.parseInt(match[1], 10);
-      if (Number.isFinite(n) && n >= 1 && n <= 1000) used.add(n);
+      if (Number.isFinite(n) && n >= 1 && n <= 500) used.add(n);
     }
   }
-  for (let n = 1; n <= 1000; n++) {
+  for (let n = 1; n <= 500; n++) {
     if (!used.has(n)) {
       return `MY27-${String(n).padStart(6, '0')}`;
     }
@@ -134,13 +128,40 @@ function computeNextRegCode(rows: Array<{ registration_code?: string | null }>):
   return 'FULL';
 }
 
+function computeAgeFromDob(dobStr: string): string {
+  if (!dobStr) return '';
+  const d = new Date(dobStr);
+  if (Number.isNaN(d.getTime())) return '';
+  const today = new Date();
+  let age = today.getFullYear() - d.getFullYear();
+  const m = today.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+    age -= 1;
+  }
+  return age >= 1 && age <= 110 ? String(age) : '';
+}
+
+function formatParticipantAge(reg: {
+  age?: number | null;
+  dob?: string | null;
+  course?: string | null;
+}): string {
+  if (typeof reg.age === 'number' && Number.isFinite(reg.age) && reg.age > 0) {
+    return `${reg.age} Yrs`;
+  }
+  const fromDob = reg.dob ? computeAgeFromDob(reg.dob) : '';
+  if (fromDob) return `${fromDob} Yrs`;
+  const courseMatch = /^(\d{1,3})\s*(?:yrs?|years?)?$/i.exec(String(reg.course || '').trim());
+  if (courseMatch) return `${courseMatch[1]} Yrs`;
+  return '-';
+}
+
 type VerifyResult = {
   valid: boolean;
   registration_code?: string;
   name?: string;
-  institution_type?: string;
-  institution?: string;
-  course?: string;
+  age?: number | null;
+  gender?: string;
   district?: string;
   t_shirt_size?: string;
   upi_paid?: boolean;
@@ -151,12 +172,10 @@ type VerifyResult = {
 type RegFormState = {
   name: string;
   dob: string;
+  age: string;
   gender: string;
   phone: string;
   email: string;
-  institution_type: 'School' | 'College' | 'Public';
-  institution: string;
-  course: string;
   district: string;
   t_shirt_size: string;
   emergency_contact: string;
@@ -175,13 +194,13 @@ const DEFAULT_SITE: SiteSettings = {
   venue: 'Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode District, Tamil Nadu – 638152',
   district: 'Erode District, Tamil Nadu',
   fee: 450,
-  target: 1000,
+  target: 500,
   inclusions:
     'Official Event T-Shirt • Yoga Mat • Participation Certificate • Food Provided',
   about:
-    'Join 1,000 participants from across the community—students, families, youth, and general public—for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.',
+    'Join 500 participants across all age groups—children, youth, families, working professionals, and senior citizens—for a collective morning of yoga, wellness, and disciplined living hosted by Namma Uzhavargal Foundation.',
   eligibility:
-    'Open for all! School & College Students, Families, Youth, Working Professionals, and General Public. Parent/guardian consent is required for minors.',
+    'Open for all! Everyone across all age groups is welcome to participate. Parent/guardian consent is required for minors (under 18 years).',
   contact_email: 'contact@nammauzhavargalfoundation.org',
   contact_phone: '+91 93448 28072',
   founder_name: 'Founder – Namma Uzhavargal Foundation',
@@ -248,8 +267,8 @@ export default function App() {
   const [stats, setStats] = useState<RegistrationStats>({
     confirmed_count: 0,
     reserved_count: 0,
-    max_capacity: 1000,
-    available_slots: 1000,
+    max_capacity: 500,
+    available_slots: 500,
     next_registration_code: 'MY27-000001',
   });
   const [sponsors, setSponsors] = useState<Sponsor[]>([]);
@@ -266,12 +285,10 @@ export default function App() {
   const [regForm, setRegForm] = useState<RegFormState>({
     name: '',
     dob: '',
+    age: '',
     gender: 'Male',
     phone: '',
     email: '',
-    institution_type: 'Public',
-    institution: '',
-    course: '',
     district: DISTRICT_OPTIONS[0],
     t_shirt_size: 'M',
     emergency_contact: '',
@@ -312,7 +329,7 @@ export default function App() {
   const [adminRegs, setAdminRegs] = useState<AdminRegistration[]>([]);
   const [adminSponsors, setAdminSponsors] = useState<Sponsor[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [instFilter, setInstFilter] = useState('ALL');
+  const [districtFilter, setDistrictFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'confirmed' | 'pending' | 'failed'>(
     'ALL',
   );
@@ -395,8 +412,8 @@ export default function App() {
         setStats({
           confirmed_count: Number(row.confirmed_count ?? 0),
           reserved_count: Number(row.reserved_count ?? 0),
-          max_capacity: Number(row.max_capacity ?? 1000),
-          available_slots: Number(row.available_slots ?? 1000),
+          max_capacity: Number(row.max_capacity ?? 500),
+          available_slots: Number(row.available_slots ?? 500),
           next_registration_code:
             String(row.next_registration_code || '').trim() || 'MY27-000001',
         });
@@ -418,13 +435,17 @@ export default function App() {
     const raw = (siteRow?.data || {}) as Record<string, unknown>;
     const pickText = (key: keyof SiteSettings, fallback: string) => {
       const val = String(raw[key] ?? '').trim();
+      const lower = val.toLowerCase();
       if (
         !val ||
         val.includes('98427') ||
         val.includes('Thamarai') ||
         val.includes('Thamaraipalayam') ||
-        val.includes('Open to School (Classes 4') ||
-        val.includes('1,000 school and college students')
+        val.includes('1,000') ||
+        val.includes('1000') ||
+        lower.includes('school') ||
+        lower.includes('college') ||
+        lower.includes('student')
       ) {
         return fallback;
       }
@@ -447,7 +468,7 @@ export default function App() {
       venue: pickText('venue', DEFAULT_SITE.venue),
       district: pickText('district', DEFAULT_SITE.district),
       fee: 450,
-      target: 1000,
+      target: 500,
       inclusions: pickText('inclusions', DEFAULT_SITE.inclusions),
       about: pickText('about', DEFAULT_SITE.about),
       eligibility: pickText('eligibility', DEFAULT_SITE.eligibility),
@@ -511,8 +532,8 @@ export default function App() {
       setStats({
         confirmed_count: confirmed,
         reserved_count: pending,
-        max_capacity: 1000,
-        available_slots: Math.max(0, 1000 - confirmed - pending),
+        max_capacity: 500,
+        available_slots: Math.max(0, 500 - confirmed - pending),
         next_registration_code: computeNextRegCode(typed),
       });
     }
@@ -549,9 +570,8 @@ export default function App() {
             valid: true,
             registration_code: r.registration_code,
             name: r.name,
-            institution_type: r.institution_type,
-            institution: r.institution,
-            course: r.course,
+            age: r.age ?? (computeAgeFromDob(r.dob || '') ? Number(computeAgeFromDob(r.dob || '')) : null),
+            gender: r.gender,
             district: r.district,
             t_shirt_size: r.t_shirt_size,
             upi_paid: r.upi_paid,
@@ -701,7 +721,7 @@ export default function App() {
 
   const isCapacityFull =
     stats.available_slots <= 0 ||
-    stats.confirmed_count + stats.reserved_count >= 1000 ||
+    stats.confirmed_count + stats.reserved_count >= 500 ||
     !site.registration_open;
   const fillPercent = Math.min(
     100,
@@ -710,21 +730,6 @@ export default function App() {
         100,
     ),
   );
-
-  const courseOptions: readonly string[] =
-    regForm.institution_type === 'School'
-      ? CLASS_OPTIONS
-      : regForm.institution_type === 'College'
-        ? COLLEGE_DEPARTMENTS
-        : PUBLIC_CATEGORIES;
-
-  const handleInstitutionTypeChange = (nextType: 'School' | 'College' | 'Public') => {
-    setRegForm((prev) => ({
-      ...prev,
-      institution_type: nextType,
-      course: '',
-    }));
-  };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -743,6 +748,7 @@ export default function App() {
     const emergencyDigits = regForm.emergency_contact.replace(/\D/g, '');
     const guardianVal = regForm.guardian.trim();
     const utrClean = regForm.payment_ref.trim().toUpperCase();
+    const parsedAge = Number.parseInt(regForm.age.trim(), 10);
 
     if (regForm.name.trim().length < 2) {
       setRegError('Please enter participant full name.');
@@ -750,6 +756,10 @@ export default function App() {
     }
     if (!regForm.dob) {
       setRegError('Please enter date of birth.');
+      return;
+    }
+    if (!Number.isFinite(parsedAge) || parsedAge < 4 || parsedAge > 110) {
+      setRegError('Please enter a valid age between 4 and 110 years.');
       return;
     }
     if (phoneDigits.length !== 10) {
@@ -773,9 +783,6 @@ export default function App() {
       return;
     }
 
-    const resolvedInstitution = regForm.institution.trim() || 'General Public';
-    const resolvedCourse = regForm.course.trim() || 'General Public';
-
     setSubmitting(true);
     const baseRpcPayload = {
       p_name: regForm.name.trim(),
@@ -783,8 +790,8 @@ export default function App() {
       p_gender: regForm.gender,
       p_phone: phoneDigits,
       p_email: regForm.email.trim() || null,
-      p_institution: resolvedInstitution,
-      p_course: resolvedCourse,
+      p_institution: 'Open Participant',
+      p_course: `${parsedAge} Years`,
       p_district: regForm.district,
       p_guardian: guardianVal || emergencyDigits,
       p_emergency: emergencyDigits,
@@ -795,8 +802,18 @@ export default function App() {
 
     let { data, error } = await supabase.rpc('submit_registration', {
       ...baseRpcPayload,
-      p_institution_type: regForm.institution_type,
+      p_institution_type: 'Public',
+      p_age: parsedAge,
     });
+
+    if (error && isSchemaError(error)) {
+      const midAttempt = await supabase.rpc('submit_registration', {
+        ...baseRpcPayload,
+        p_institution_type: 'Public',
+      });
+      data = midAttempt.data;
+      error = midAttempt.error;
+    }
 
     if (error && isSchemaError(error)) {
       const legacyAttempt = await supabase.rpc('submit_registration', baseRpcPayload);
@@ -820,11 +837,9 @@ export default function App() {
       registration_code: regCode,
       name: regForm.name.trim(),
       dob: regForm.dob,
+      age: parsedAge,
       gender: regForm.gender,
       phone: phoneDigits,
-      institution_type: regForm.institution_type,
-      institution: resolvedInstitution,
-      course: resolvedCourse,
       district: regForm.district,
       guardian: guardianVal || emergencyDigits,
       t_shirt_size: regForm.t_shirt_size,
@@ -837,12 +852,10 @@ export default function App() {
     setRegForm({
       name: '',
       dob: '',
+      age: '',
       gender: 'Male',
       phone: '',
       email: '',
-      institution_type: 'Public',
-      institution: '',
-      course: '',
       district: DISTRICT_OPTIONS[0],
       t_shirt_size: 'M',
       emergency_contact: '',
@@ -926,7 +939,7 @@ export default function App() {
 
   const handleShareWhatsapp = () => {
     const shareUrl = window.location.origin;
-    const text = `Join ${DEFAULT_SITE.title} (${DEFAULT_SITE.date}, ${DEFAULT_SITE.time}) at ${DEFAULT_SITE.venue}. Limited to 1,000 participants. Fee ₹450 includes T-Shirt, Yoga Mat, Certificate & Food. Register now: ${shareUrl}`;
+    const text = `Join ${DEFAULT_SITE.title} (${DEFAULT_SITE.date}, ${DEFAULT_SITE.time}) at ${DEFAULT_SITE.venue}. Open for all — limited to 500 participants. Fee ₹450 includes T-Shirt, Yoga Mat, Certificate & Food. Register now: ${shareUrl}`;
     window.open(
       `https://wa.me/?text=${encodeURIComponent(text)}`,
       '_blank',
@@ -1056,8 +1069,8 @@ export default function App() {
     setStats({
       confirmed_count: confirmed,
       reserved_count: pending,
-      max_capacity: 1000,
-      available_slots: Math.max(0, 1000 - confirmed - pending),
+      max_capacity: 500,
+      available_slots: Math.max(0, 500 - confirmed - pending),
       next_registration_code: computeNextRegCode(nextRegs),
     });
     if (detailModalReg?.id === reg.id) setDetailModalReg(null);
@@ -1080,14 +1093,18 @@ export default function App() {
     e.preventDefault();
     if (!editModalReg) return;
     const status = normalizeStatus(editModalReg);
+    const parsedAge =
+      typeof editModalReg.age === 'number' && Number.isFinite(editModalReg.age)
+        ? editModalReg.age
+        : Number.parseInt(String(editModalReg.age || ''), 10) || null;
     const corePayload = {
       name: editModalReg.name,
       dob: editModalReg.dob,
       gender: editModalReg.gender,
       phone: editModalReg.phone,
       email: editModalReg.email || null,
-      institution: editModalReg.institution,
-      course: editModalReg.course,
+      institution: 'Open Participant',
+      course: parsedAge ? `${parsedAge} Years` : '',
       district: editModalReg.district,
       t_shirt_size: editModalReg.t_shirt_size,
       guardian: editModalReg.guardian,
@@ -1100,7 +1117,8 @@ export default function App() {
       .from('registrations')
       .update({
         ...corePayload,
-        institution_type: editModalReg.institution_type || 'School',
+        age: parsedAge,
+        institution_type: 'Public',
         payment_status: status,
       })
       .eq('id', editModalReg.id);
@@ -1132,10 +1150,10 @@ export default function App() {
     showToast(`${code} ${t.admin.notices.regUpdated}`);
   };
 
-  const institutionsList = useMemo(() => {
+  const districtsList = useMemo(() => {
     const unique = new Set<string>();
     adminRegs.forEach((r) => {
-      if (r.institution) unique.add(r.institution);
+      if (r.district) unique.add(r.district);
     });
     return Array.from(unique).sort();
   }, [adminRegs]);
@@ -1145,14 +1163,14 @@ export default function App() {
     return adminRegs.filter((r) => {
       const st = normalizeStatus(r);
       if (statusFilter !== 'ALL' && st !== statusFilter) return false;
-      if (instFilter !== 'ALL' && r.institution !== instFilter) return false;
+      if (districtFilter !== 'ALL' && r.district !== districtFilter) return false;
       if (!q) return true;
       return [
         r.registration_code,
         r.name,
         r.phone,
-        r.institution,
-        r.course,
+        formatParticipantAge(r),
+        r.gender,
         r.district,
         r.payment_ref,
       ]
@@ -1160,7 +1178,7 @@ export default function App() {
         .toLowerCase()
         .includes(q);
     });
-  }, [adminRegs, searchQuery, instFilter, statusFilter]);
+  }, [adminRegs, searchQuery, districtFilter, statusFilter]);
 
   const adminCounts = useMemo(() => {
     let confirmed = 0;
@@ -1177,7 +1195,7 @@ export default function App() {
       confirmed,
       pending,
       failed,
-      available: Math.max(0, 1000 - confirmed - pending),
+      available: Math.max(0, 500 - confirmed - pending),
     };
   }, [adminRegs]);
 
@@ -1186,12 +1204,10 @@ export default function App() {
       'Registration ID',
       'Name',
       'DOB',
+      'Age',
       'Gender',
       'Phone',
       'Email',
-      'Type',
-      'Institution',
-      'Class/Dept',
       'District',
       'T-Shirt',
       'Guardian',
@@ -1206,12 +1222,10 @@ export default function App() {
       r.registration_code,
       r.name,
       r.dob || '',
+      formatParticipantAge(r),
       r.gender,
       r.phone,
       r.email || '',
-      r.institution_type || '',
-      r.institution,
-      r.course,
       r.district,
       r.t_shirt_size,
       r.guardian,
@@ -1243,11 +1257,9 @@ export default function App() {
       'Registration ID',
       'Name',
       'DOB',
+      'Age',
       'Gender',
       'Mobile',
-      'Type',
-      'Institution',
-      'Class/Dept',
       'District',
       'T-Shirt',
       'Payment Ref',
@@ -1258,13 +1270,11 @@ export default function App() {
         (r) =>
           `<tr><td>${esc(r.registration_code)}</td><td>${esc(r.name)}</td><td>${esc(
             r.dob || '',
-          )}</td><td>${esc(r.gender)}</td><td>${esc(r.phone)}</td><td>${esc(
-            r.institution_type || '',
-          )}</td><td>${esc(r.institution)}</td><td>${esc(r.course)}</td><td>${esc(
-            r.district,
-          )}</td><td>${esc(r.t_shirt_size)}</td><td>${esc(r.payment_ref)}</td><td>${esc(
-            normalizeStatus(r),
-          )}</td></tr>`,
+          )}</td><td>${esc(formatParticipantAge(r))}</td><td>${esc(r.gender)}</td><td>${esc(
+            r.phone,
+          )}</td><td>${esc(r.district)}</td><td>${esc(r.t_shirt_size)}</td><td>${esc(
+            r.payment_ref,
+          )}</td><td>${esc(normalizeStatus(r))}</td></tr>`,
       )
       .join('');
     const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8" /></head><body><table border="1"><thead><tr>${cols
@@ -1294,7 +1304,7 @@ export default function App() {
       `Confirmed Registrations: ${adminCounts.confirmed}`,
       `Pending Verification: ${adminCounts.pending}`,
       `Failed Payments: ${adminCounts.failed}`,
-      `Available Slots (of 1,000): ${adminCounts.available}`,
+      `Available Slots (of 500): ${adminCounts.available}`,
       `---------------------------------------------------`,
       `Filtered Rows in Report: ${filteredAdminRegs.length}`,
       `T-Shirt Size Breakdown (Filtered): ${Object.entries(sizeBreakdown)
@@ -1345,7 +1355,7 @@ export default function App() {
       data: {
         ...siteDraft,
         fee: '450',
-        target: '1000',
+        target: '500',
         registration_open: String(siteDraft.registration_open),
       },
       updated_at: new Date().toISOString(),
@@ -1405,12 +1415,12 @@ export default function App() {
               <strong>{pass.phone}</strong>
             </div>
             <div className="passField">
-              <small>{t.register.pass.labels.institution}</small>
-              <strong>{pass.institution}</strong>
+              <small>{t.register.pass.labels.age}</small>
+              <strong>{formatParticipantAge(pass)}</strong>
             </div>
             <div className="passField">
-              <small>{t.register.pass.labels.course}</small>
-              <strong>{pass.course}</strong>
+              <small>{t.register.pass.labels.gender}</small>
+              <strong>{pass.gender}</strong>
             </div>
             <div className="passField">
               <small>{t.register.pass.labels.tshirt}</small>
@@ -1713,7 +1723,7 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Live 1,000-Participant Counter */}
+                  {/* Live 500-Participant Counter */}
                   <div className="capacityBanner">
                     <div className="capacityTop">
                       <div className="capacityMetric">
@@ -1726,7 +1736,7 @@ export default function App() {
                       </div>
                       <div className="capacityMetric">
                         <span>{t.hero.liveCounter.capacity}</span>
-                        <strong>1,000</strong>
+                        <strong>500</strong>
                       </div>
                       <div className="capacityMetric">
                         <span>{t.hero.liveCounter.fee}</span>
@@ -2075,7 +2085,30 @@ export default function App() {
                           type="date"
                           required
                           value={regForm.dob}
-                          onChange={(e) => setRegForm({ ...regForm, dob: e.target.value })}
+                          onChange={(e) => {
+                            const nextDob = e.target.value;
+                            const derivedAge = computeAgeFromDob(nextDob);
+                            setRegForm((prev) => ({
+                              ...prev,
+                              dob: nextDob,
+                              age: derivedAge || prev.age,
+                            }));
+                          }}
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label>{t.register.fields.age}</label>
+                        <input
+                          type="number"
+                          min={4}
+                          max={110}
+                          required
+                          value={regForm.age}
+                          onChange={(e) =>
+                            setRegForm({ ...regForm, age: e.target.value })
+                          }
+                          placeholder={t.register.fields.agePh}
                         />
                       </div>
 
@@ -2113,72 +2146,6 @@ export default function App() {
                           onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
                           placeholder={t.register.fields.emailPh}
                         />
-                      </div>
-
-                      <div className="field">
-                        <label>{t.register.fields.instType}</label>
-                        <select
-                          value={regForm.institution_type}
-                          onChange={(e) =>
-                            handleInstitutionTypeChange(
-                              e.target.value as 'School' | 'College' | 'Public',
-                            )
-                          }
-                        >
-                          <option value="School">{t.register.fields.instSchoolOpt}</option>
-                          <option value="College">{t.register.fields.instCollegeOpt}</option>
-                          <option value="Public">{t.register.fields.instPublicOpt}</option>
-                        </select>
-                      </div>
-
-                      <div className="field">
-                        <label>
-                          {regForm.institution_type === 'School'
-                            ? t.register.fields.schoolName
-                            : regForm.institution_type === 'College'
-                              ? t.register.fields.collegeName
-                              : t.register.fields.publicOrgName}
-                        </label>
-                        <input
-                          value={regForm.institution}
-                          onChange={(e) =>
-                            setRegForm({ ...regForm, institution: e.target.value })
-                          }
-                          placeholder={
-                            regForm.institution_type === 'School'
-                              ? t.register.fields.schoolPh
-                              : regForm.institution_type === 'College'
-                                ? t.register.fields.collegePh
-                                : t.register.fields.publicOrgPh
-                          }
-                        />
-                      </div>
-
-                      <div className="field">
-                        <label>
-                          {regForm.institution_type === 'School'
-                            ? t.register.fields.classLabel
-                            : regForm.institution_type === 'College'
-                              ? t.register.fields.dept
-                              : t.register.fields.publicRoleLabel}
-                        </label>
-                        <select
-                          value={regForm.course}
-                          onChange={(e) => setRegForm({ ...regForm, course: e.target.value })}
-                        >
-                          <option value="">{t.register.fields.optionalSelect}</option>
-                          {courseOptions.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {lang === 'ta'
-                                ? regForm.institution_type === 'School'
-                                  ? CLASS_LABELS_TA[opt] || opt
-                                  : regForm.institution_type === 'College'
-                                    ? DEPARTMENT_LABELS_TA[opt] || opt
-                                    : PUBLIC_CATEGORY_LABELS_TA[opt] || opt
-                                : opt}
-                            </option>
-                          ))}
-                        </select>
                       </div>
 
                       <div className="field">
@@ -2420,8 +2387,12 @@ export default function App() {
                               <strong>{verifyResult.name}</strong>
                             </div>
                             <div className="passField">
-                              <small>{t.register.pass.labels.institution}</small>
-                              <strong>{verifyResult.institution}</strong>
+                              <small>{t.register.pass.labels.age}</small>
+                              <strong>{formatParticipantAge(verifyResult)}</strong>
+                            </div>
+                            <div className="passField">
+                              <small>{t.register.pass.labels.district}</small>
+                              <strong>{verifyResult.district || '-'}</strong>
                             </div>
                             <div className="passField">
                               <small>{t.register.pass.labels.tshirt}</small>
@@ -2712,7 +2683,7 @@ export default function App() {
                     </a>{' '}
                     so public Verify ID, Pass Downloads (Find Passes),{' '}
                     <code>payment_status</code>, <code>MY27-000001</code> IDs, and live
-                    1,000-slot counting work for all visitors.
+                    500-slot counting work for all visitors.
                   </div>
                 )}
 
@@ -2783,9 +2754,12 @@ export default function App() {
                                     valid: true,
                                     registration_code: found.registration_code,
                                     name: found.name,
-                                    institution_type: found.institution_type,
-                                    institution: found.institution,
-                                    course: found.course,
+                                    age:
+                                      found.age ??
+                                      (computeAgeFromDob(found.dob || '')
+                                        ? Number(computeAgeFromDob(found.dob || ''))
+                                        : null),
+                                    gender: found.gender,
                                     district: found.district,
                                     t_shirt_size: found.t_shirt_size,
                                     upi_paid: found.upi_paid,
@@ -2842,13 +2816,15 @@ export default function App() {
                         </div>
 
                         <select
-                          value={instFilter}
-                          onChange={(e) => setInstFilter(e.target.value)}
+                          value={districtFilter}
+                          onChange={(e) => setDistrictFilter(e.target.value)}
                         >
-                          <option value="ALL">{t.admin.allInstitutions}</option>
-                          {institutionsList.map((inst) => (
-                            <option key={inst} value={inst}>
-                              {inst}
+                          <option value="ALL">
+                            {lang === 'ta' ? 'அனைத்து மாவட்டங்களும்' : 'All Districts'}
+                          </option>
+                          {districtsList.map((dist) => (
+                            <option key={dist} value={dist}>
+                              {dist}
                             </option>
                           ))}
                         </select>
@@ -2903,8 +2879,9 @@ export default function App() {
                           <tr>
                             <th>{t.admin.cols.id}</th>
                             <th>{t.admin.cols.name}</th>
-                            <th>{t.admin.cols.institution}</th>
-                            <th>{t.admin.cols.course}</th>
+                            <th>{t.admin.cols.age}</th>
+                            <th>{t.admin.cols.gender}</th>
+                            <th>{t.admin.cols.district}</th>
                             <th>{t.admin.cols.tshirt}</th>
                             <th>{t.admin.cols.phone}</th>
                             <th>{t.admin.cols.utr}</th>
@@ -2926,8 +2903,9 @@ export default function App() {
                                   </strong>
                                 </td>
                                 <td>{r.name}</td>
-                                <td>{r.institution}</td>
-                                <td>{r.course}</td>
+                                <td>{formatParticipantAge(r)}</td>
+                                <td>{r.gender}</td>
+                                <td>{r.district}</td>
                                 <td>{r.t_shirt_size}</td>
                                 <td>{r.phone}</td>
                                 <td>{r.payment_ref}</td>
@@ -3341,6 +3319,10 @@ export default function App() {
                 <strong>{detailModalReg.dob || '-'}</strong>
               </div>
               <div className="passField">
+                <small>{t.admin.regFields.age}</small>
+                <strong>{formatParticipantAge(detailModalReg)}</strong>
+              </div>
+              <div className="passField">
                 <small>{t.admin.regFields.gender}</small>
                 <strong>{detailModalReg.gender}</strong>
               </div>
@@ -3351,16 +3333,6 @@ export default function App() {
               <div className="passField">
                 <small>{t.admin.regFields.email}</small>
                 <strong>{detailModalReg.email || '-'}</strong>
-              </div>
-              <div className="passField">
-                <small>{t.admin.regFields.institution}</small>
-                <strong>
-                  {detailModalReg.institution} ({detailModalReg.institution_type || 'School'})
-                </strong>
-              </div>
-              <div className="passField">
-                <small>{t.admin.regFields.course}</small>
-                <strong>{detailModalReg.course}</strong>
               </div>
               <div className="passField">
                 <small>{t.admin.regFields.district}</small>
@@ -3480,20 +3452,26 @@ export default function App() {
                 />
               </div>
               <div className="field">
-                <label>{t.admin.regFields.institution}</label>
+                <label>{t.admin.regFields.age}</label>
                 <input
-                  value={editModalReg.institution}
+                  type="number"
+                  min={4}
+                  max={110}
+                  value={editModalReg.age ?? (computeAgeFromDob(editModalReg.dob || '') || '')}
                   onChange={(e) =>
-                    setEditModalReg({ ...editModalReg, institution: e.target.value })
+                    setEditModalReg({
+                      ...editModalReg,
+                      age: e.target.value ? Number.parseInt(e.target.value, 10) : null,
+                    })
                   }
                 />
               </div>
               <div className="field">
-                <label>{t.admin.regFields.course}</label>
+                <label>{t.admin.regFields.district}</label>
                 <input
-                  value={editModalReg.course}
+                  value={editModalReg.district}
                   onChange={(e) =>
-                    setEditModalReg({ ...editModalReg, course: e.target.value })
+                    setEditModalReg({ ...editModalReg, district: e.target.value })
                   }
                 />
               </div>

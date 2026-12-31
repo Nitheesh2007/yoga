@@ -4,11 +4,12 @@ export type RegPass = {
   registration_code: string;
   name: string;
   dob: string | null;
+  age?: number | null;
   gender: string;
   phone: string;
   institution_type?: string;
-  institution: string;
-  course: string;
+  institution?: string;
+  course?: string;
   district: string;
   guardian: string;
   t_shirt_size: string;
@@ -217,14 +218,21 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
   }
 
   // Details grid (left 3 columns beside QR)
+  const ageLabel =
+    pass.age && pass.age > 0
+      ? `${pass.age} Years`
+      : pass.course && !pass.course.toLowerCase().includes('general')
+        ? pass.course
+        : '—';
+
   const fields: Array<[string, string]> = [
-    ['SCHOOL / COLLEGE', pass.institution],
-    ['CLASS / DEPARTMENT', pass.course],
+    ['AGE', ageLabel],
+    ['GENDER', pass.gender || '—'],
     ['T-SHIRT SIZE', pass.t_shirt_size || '—'],
     ['MOBILE NUMBER', pass.phone],
     ['DATE OF BIRTH', pass.dob || '—'],
     ['DISTRICT', pass.district || '—'],
-    ['GUARDIAN', pass.guardian || '—'],
+    ['GUARDIAN / CONTACT', pass.guardian || '—'],
     ['PAYMENT REF / UTR', pass.payment_ref || '—'],
   ];
 
