@@ -48,6 +48,37 @@ create table if not exists public.registrations (
   created_at timestamptz not null default now()
 );
 
+-- Safe column upgrades for existing projects BEFORE creating policies/indexes/functions.
+alter table public.sponsors add column if not exists category text not null default 'Supporting Sponsor';
+alter table public.sponsors add column if not exists amount numeric(12,2) not null default 0;
+alter table public.sponsors add column if not exists contact_name text default '';
+alter table public.sponsors add column if not exists phone text default '';
+alter table public.sponsors add column if not exists email text default '';
+alter table public.sponsors add column if not exists status text not null default 'Prospective';
+alter table public.sponsors add column if not exists notes text default '';
+alter table public.sponsors add column if not exists logo_url text not null default '';
+alter table public.sponsors add column if not exists show_on_site boolean not null default false;
+
+alter table public.registrations add column if not exists registration_code text;
+alter table public.registrations add column if not exists t_shirt_size text not null default '';
+alter table public.registrations add column if not exists parent_consent boolean not null default false;
+alter table public.registrations add column if not exists t_shirt_distributed boolean not null default false;
+alter table public.registrations add column if not exists certificate_issued boolean not null default false;
+alter table public.registrations add column if not exists institution_type text not null default 'School';
+alter table public.registrations add column if not exists payment_status text not null default 'pending';
+alter table public.registrations add column if not exists reservation_expires_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'registrations_registration_code_key'
+  ) and not exists (
+    select 1 from pg_indexes where schemaname = 'public' and tablename = 'registrations' and indexdef ilike '%unique%registration_code%'
+  ) then
+    alter table public.registrations add constraint registrations_registration_code_key unique (registration_code);
+  end if;
+end $$;
+
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public
 as $$ select exists(select 1 from public.profiles where id = auth.uid() and role = 'admin'); $$;
@@ -92,15 +123,7 @@ set data = data
   )
 where id = 1;
 
--- Safe upgrades for existing projects (preserves all existing records).
-alter table public.registrations add column if not exists registration_code text unique;
-alter table public.registrations add column if not exists t_shirt_size text not null default '';
-alter table public.registrations add column if not exists parent_consent boolean not null default false;
-alter table public.registrations add column if not exists t_shirt_distributed boolean not null default false;
-alter table public.registrations add column if not exists certificate_issued boolean not null default false;
-alter table public.registrations add column if not exists institution_type text not null default 'School';
-alter table public.registrations add column if not exists payment_status text not null default 'pending';
-alter table public.registrations add column if not exists reservation_expires_at timestamptz;
+-- Ensure constraints & existing confirmed payment_status sync (preserves all existing records).
 
 do $$
 begin
@@ -118,9 +141,15 @@ set payment_status = 'confirmed'
 where upi_paid = true and payment_status <> 'confirmed';
 
 -- Prevent duplicate UTR / payment references on active or confirmed registrations.
-create unique index if not exists registrations_unique_payment_ref_idx
-on public.registrations (lower(trim(payment_ref)))
-where coalesce(trim(payment_ref), '') <> '' and payment_status <> 'failed';
+do $$
+begin
+  create unique index if not exists registrations_unique_payment_ref_idx
+  on public.registrations (lower(trim(payment_ref)))
+  where coalesce(trim(payment_ref), '') <> '' and payment_status <> 'failed';
+exception
+  when unique_violation then
+    raise notice 'Skipped creating unique payment_ref index because legacy duplicate payment_ref rows exist; submit_registration still blocks new duplicates.';
+end $$;
 
 -- Drop any stale column default or NOT NULL constraint so pending/failed rows hold NULL registration_code
 -- until payment is verified & confirmed, preserving all existing valid Registration IDs.
@@ -384,15 +413,6 @@ set data = jsonb_set(
   '{qr_url}', to_jsonb('/upi-qr.png'::text), true
 )
 where id = 1 and (coalesce(data->>'upi_id','') = '' or coalesce(data->>'qr_url','') = '');
-
--- Sponsor industry logo and public visibility additions (safe to run on an existing project).
-alter table public.sponsors add column if not exists logo_url text not null default '';
-alter table public.sponsors add column if not exists show_on_site boolean not null default false;
-
-drop policy if exists "public read confirmed sponsors" on public.sponsors;
-create policy "public read confirmed sponsors" on public.sponsors
-for select to anon, authenticated
-using (show_on_site = true or public.is_admin());
 
 -- Public pass lookup by mobile number and/or date of birth.
 do $$
