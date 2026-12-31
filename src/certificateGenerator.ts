@@ -36,32 +36,32 @@ export async function downloadCertificatePng(pass: RegPass, meta: PassEventMeta)
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // Cream / Ivory certificate paper background
-  ctx.fillStyle = '#fbf8ef';
+  // Crisp White paper background
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle corner radial accents
-  const glow = ctx.createRadialGradient(width / 2, height / 2, 120, width / 2, height / 2, 760);
-  glow.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
-  glow.addColorStop(1, 'rgba(236, 228, 204, 0.45)');
+  // Subtle corner athletic wash
+  const glow = ctx.createRadialGradient(width / 2, height / 2, 140, width / 2, height / 2, 820);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+  glow.addColorStop(1, 'rgba(255, 90, 31, 0.08)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
-  // Outer Deep Forest Green border
-  ctx.strokeStyle = '#144a24';
-  ctx.lineWidth = 8;
+  // Outer Jet-Black border
+  ctx.strokeStyle = '#0d0e12';
+  ctx.lineWidth = 10;
   drawRoundedRect(ctx, 42, 42, width - 84, height - 84, 18);
   ctx.stroke();
 
-  // Inner Elegant Gold double frame
-  ctx.strokeStyle = '#b8892b';
-  ctx.lineWidth = 3;
-  drawRoundedRect(ctx, 64, 64, width - 128, height - 128, 12);
+  // Inner Energetic Orange frame
+  ctx.strokeStyle = '#ff5a1f';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, 66, 66, width - 132, height - 132, 12);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(20, 74, 36, 0.35)';
+  ctx.strokeStyle = 'rgba(13, 14, 18, 0.25)';
   ctx.lineWidth = 1.5;
-  drawRoundedRect(ctx, 78, 78, width - 156, height - 156, 8);
+  drawRoundedRect(ctx, 80, 80, width - 160, height - 160, 8);
   ctx.stroke();
 
   // Emblem at top center
@@ -77,8 +77,8 @@ export async function downloadCertificatePng(pass: RegPass, meta: PassEventMeta)
     ctx.drawImage(logoImg, width / 2 - 58, 117, 116, 116);
     ctx.restore();
 
-    ctx.strokeStyle = '#b8892b';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ff5a1f';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.arc(width / 2, 175, 58, 0, Math.PI * 2);
     ctx.stroke();
@@ -87,104 +87,108 @@ export async function downloadCertificatePng(pass: RegPass, meta: PassEventMeta)
   ctx.textAlign = 'center';
 
   // Foundation & Event Header
-  ctx.fillStyle = '#144a24';
-  ctx.font = '800 32px Georgia, serif';
+  ctx.fillStyle = '#0d0e12';
+  ctx.font = '800 30px sans-serif';
   ctx.fillText(meta.organiser.toUpperCase(), width / 2, 276);
 
-  ctx.fillStyle = '#b8892b';
-  ctx.font = '700 26px Georgia, serif';
-  ctx.fillText(meta.title.toUpperCase(), width / 2, 322);
+  ctx.fillStyle = '#ff5a1f';
+  ctx.font = '800 34px sans-serif';
+  ctx.fillText(meta.title.toUpperCase(), width / 2, 324);
 
-  ctx.fillStyle = '#334034';
+  ctx.fillStyle = '#334155';
   ctx.font = '600 18px sans-serif';
-  ctx.fillText(`${meta.date}  •  ${meta.venue}, ${meta.district}`, width / 2, 358);
+  ctx.fillText(`${meta.date}  •  ${meta.venue}`, width / 2, 360);
 
-  // Ornamental divider
-  ctx.strokeStyle = '#b8892b';
-  ctx.lineWidth = 2;
+  // Ornamental orange divider
+  ctx.strokeStyle = '#ff5a1f';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(width / 2 - 260, 386);
-  ctx.lineTo(width / 2 + 260, 386);
+  ctx.moveTo(width / 2 - 260, 388);
+  ctx.lineTo(width / 2 + 260, 388);
   ctx.stroke();
 
   // Certificate Title
-  ctx.fillStyle = '#144a24';
-  ctx.font = '800 54px Georgia, serif';
-  ctx.fillText('PARTICIPATION CERTIFICATE', width / 2, 466);
+  ctx.fillStyle = '#0d0e12';
+  ctx.font = '800 56px Georgia, serif';
+  ctx.fillText('FINISHER CERTIFICATE', width / 2, 468);
 
-  ctx.fillStyle = '#4e594f';
+  ctx.fillStyle = '#475569';
   ctx.font = 'italic 24px Georgia, serif';
   ctx.fillText('This certificate is proudly presented to', width / 2, 534);
 
   // Dynamic Participant Name
-  ctx.fillStyle = '#101812';
-  ctx.font = '800 54px Georgia, serif';
+  ctx.fillStyle = '#0d0e12';
+  ctx.font = '800 56px Georgia, serif';
   ctx.fillText(pass.name || 'Participant Name', width / 2, 622);
 
   // Name underline
-  ctx.strokeStyle = '#144a24';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ff5a1f';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(width / 2 - 360, 646);
   ctx.lineTo(width / 2 + 360, 646);
   ctx.stroke();
 
-  // Institution & Course line
-  ctx.fillStyle = '#2d372e';
-  ctx.font = '600 23px sans-serif';
-  const ageText = pass.age && pass.age > 0 ? `Age: ${pass.age} Years` : '';
-  const instLine = [ageText, pass.district].filter(Boolean).join('  •  ');
-  ctx.fillText(instLine, width / 2, 694);
+  // Category & Details line
+  const categoryName = pass.marathon_category || pass.course || '5 KM Marathon';
+  const metaParts = [
+    categoryName,
+    pass.gender || '',
+    pass.district || '',
+  ].filter(Boolean);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '700 24px sans-serif';
+  ctx.fillText(metaParts.join('  •  '), width / 2, 696);
 
   // Recognition paragraph
-  ctx.fillStyle = '#3f4a40';
+  ctx.fillStyle = '#334155';
   ctx.font = '500 22px Georgia, serif';
   ctx.fillText(
-    `for enthusiastic participation in the ${meta.title} (${meta.time})`,
+    `for successfully participating in ${meta.title} on ${meta.date}`,
     width / 2,
-    746
+    748,
   );
   ctx.fillText(
-    'promoting mindfulness, physical discipline, and community wellbeing.',
+    'celebrating fitness, community unity, and a healthier tomorrow.',
     width / 2,
-    780
+    782,
   );
 
   // Certificate Number & Registration ID Pill
   const certNumber = pass.registration_code ? `CERT-${pass.registration_code}` : 'CERT-PENDING';
-  drawRoundedRect(ctx, width / 2 - 210, 818, 420, 48, 24);
-  ctx.fillStyle = 'rgba(184, 137, 43, 0.12)';
+  drawRoundedRect(ctx, width / 2 - 230, 818, 460, 50, 25);
+  ctx.fillStyle = 'rgba(255, 90, 31, 0.1)';
   ctx.fill();
-  ctx.strokeStyle = '#b8892b';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#ff5a1f';
+  ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = '#144a24';
-  ctx.font = '700 18px sans-serif';
-  ctx.fillText(`Certificate No: ${certNumber}`, width / 2, 849);
+  ctx.fillStyle = '#0d0e12';
+  ctx.font = '800 19px sans-serif';
+  ctx.fillText(`Certificate No: ${certNumber}`, width / 2, 850);
 
-  // Official Gold Seal in bottom center
+  // Official Stamp in bottom center
   ctx.beginPath();
-  ctx.arc(width / 2, 976, 50, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(184, 137, 43, 0.14)';
+  ctx.arc(width / 2, 976, 52, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 90, 31, 0.12)';
   ctx.fill();
-  ctx.strokeStyle = '#b8892b';
+  ctx.strokeStyle = '#ff5a1f';
   ctx.lineWidth = 3;
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(width / 2, 976, 40, 0, Math.PI * 2);
-  ctx.strokeStyle = '#144a24';
+  ctx.arc(width / 2, 976, 42, 0, Math.PI * 2);
+  ctx.strokeStyle = '#0d0e12';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  ctx.fillStyle = '#144a24';
+  ctx.fillStyle = '#0d0e12';
   ctx.font = '800 12px sans-serif';
   ctx.fillText('OFFICIAL', width / 2, 971);
-  ctx.fillText('EVENT 2027', width / 2, 990);
+  ctx.fillText('FINISHER 2027', width / 2, 990);
 
-  // Blank Signature Placeholders (no fake handwritten signatures)
-  ctx.strokeStyle = '#144a24';
+  // Signature placeholders
+  ctx.strokeStyle = '#0d0e12';
   ctx.lineWidth = 2;
 
   ctx.beginPath();
@@ -197,18 +201,18 @@ export async function downloadCertificatePng(pass: RegPass, meta: PassEventMeta)
   ctx.lineTo(width - 220, 976);
   ctx.stroke();
 
-  ctx.fillStyle = '#1c2a1e';
-  ctx.font = '700 20px Georgia, serif';
-  ctx.fillText('Organising Committee', 380, 1012);
-  ctx.fillText('Event Coordinator', width - 380, 1012);
+  ctx.fillStyle = '#0d0e12';
+  ctx.font = '700 18px sans-serif';
+  ctx.fillText('Organising Committee', 380, 1006);
+  ctx.fillText('Event Coordinator', width - 380, 1006);
 
-  ctx.fillStyle = '#6c756c';
+  ctx.fillStyle = '#64748b';
   ctx.font = '500 14px sans-serif';
-  ctx.fillText(meta.organiser, 380, 1038);
-  ctx.fillText(meta.organiser, width - 380, 1038);
+  ctx.fillText(meta.organiser, 380, 1030);
+  ctx.fillText(meta.title, width - 380, 1030);
 
   const link = document.createElement('a');
-  link.download = `${pass.registration_code || 'participant'}-certificate.png`;
+  link.download = `${pass.registration_code || 'participant'}-finisher-certificate.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
