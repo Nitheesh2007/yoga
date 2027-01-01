@@ -23,7 +23,15 @@ export const INDIAN_STATES = [
   'Other',
 ] as const;
 
-export const TSHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
+export const TSHIRT_SIZES = [
+  'XS (34 inches)',
+  'S (36 inches)',
+  'M (38 inches)',
+  'L (40 inches)',
+  'XL (42 inches)',
+  'XXL (44 inches)',
+  '3XL (46 inches)',
+] as const;
 
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 
@@ -60,6 +68,54 @@ export const VOLUNTEER_AVAILABILITY = [
   'Race Day Morning (7 June 2027)',
   'World Environment Day Setup (6 June 2027) & Race Day (7 June 2027)',
   'Full Event Week Preparation & Race Day',
+] as const;
+
+export const DONATION_PRESET_AMOUNTS = [500, 1000, 2500, 5000] as const;
+
+export const DONATION_PROJECTS = [
+  {
+    value: 'General Allocation',
+    en: '-- General Foundation Allocation --',
+    ta: '-- பொது அறக்கட்டளை நல நிதி --',
+  },
+  {
+    value: 'Farmers & Sustainable Agriculture Support',
+    en: 'NUF-AGRI-01 — Farmers & Sustainable Agriculture Support',
+    ta: 'NUF-AGRI-01 — உழவர்கள் & இயற்கை விவசாய ஆதரவு',
+  },
+  {
+    value: 'World Environment Day Tree & Water Drive',
+    en: 'NUF-ENV-02 — World Environment Day Tree Planting & Water Conservation',
+    ta: 'NUF-ENV-02 — உலக சுற்றுச்சூழல் தின மரம் நடுதல் & நீர் பாதுகாப்பு',
+  },
+  {
+    value: 'Youth Sports & Rural Fitness Initiative',
+    en: 'NUF-SPR-03 — Grand Marathon 2027 & Youth Sports Empowerment',
+    ta: 'NUF-SPR-03 — மாபெரும் மாரத்தான் 2027 & இளைஞர் விளையாட்டு மேம்பாடு',
+  },
+  {
+    value: 'Rural Healthcare & Community Welfare',
+    en: 'NUF-WEL-04 — Rural Education, Medical Camps & Community Welfare',
+    ta: 'NUF-WEL-04 — கிராமப்புற கல்வி, மருத்துவ முகாம் & சமூக நலன்',
+  },
+] as const;
+
+export const DONATION_CAMPAIGNS = [
+  {
+    value: 'No Specific Campaign',
+    en: '-- No Specific Campaign --',
+    ta: '-- குறிப்பிட்ட பிரச்சாரம் இல்லை --',
+  },
+  {
+    value: 'Support Grand Marathon 2027 (World Environment Day Edition)',
+    en: 'Support Grand Marathon 2027 (World Environment Day Edition)',
+    ta: 'மாபெரும் மாரத்தான் 2027 & சுற்றுச்சூழல் தின ஆதரவு',
+  },
+  {
+    value: 'Join & Support Sustainable Agriculture Mission',
+    en: 'Join & Support Sustainable Agriculture Mission',
+    ta: 'இணைந்து விவசாயத்தை ஆதரிக்கும் இயக்கம்',
+  },
 ] as const;
 
 export type MarathonCategory = {
@@ -328,7 +384,7 @@ export type BenefitsGalleryItem = {
 };
 
 export const BENEFITS_MEDIA: BenefitsGalleryItem[] = [
-  { id: 'tshirt', image: '/gallery/tshirt.jpg', sampleLabel: true },
+  { id: 'tshirt', image: '/gallery/tshirt.jpg', sampleLabel: false },
   { id: 'certificate', image: '/gallery/certificate.jpg', sampleLabel: true },
   { id: 'food', image: '/gallery/food.jpg', sampleLabel: true },
   { id: 'benefits', image: '/gallery/benefits.jpg', sampleLabel: true },

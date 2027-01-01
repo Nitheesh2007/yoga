@@ -41,11 +41,12 @@ import {
   isVolunteerApproved,
 } from './volunteerCardGenerator';
 import {
-  buildCertificatesZipBlob,
+  buildDirectCertificatesZipBlob,
   createCertificateSignedPreviewUrl,
   downloadBlob,
   downloadStoredCertificateBlob,
   generateAndStoreCertificate,
+  generateCertificatePdfBlob,
   getCertificateNumber,
   matchesDistanceFilter,
 } from './certificateGenerator';
@@ -58,6 +59,7 @@ import {
   isSchemaError,
   normalizeStatus,
   type AdminRegistration,
+  type DonationRecord,
   type MarathonCertificateRecord,
   type RegistrationStats,
   type SiteSettings,
@@ -79,6 +81,7 @@ type AdminPanelProps = {
   adminCerts: MarathonCertificateRecord[];
   adminSponsors: Sponsor[];
   adminVolunteers: VolunteerRecord[];
+  adminDonations: DonationRecord[];
   passMeta: PassEventMeta;
   refreshAllData: () => Promise<void>;
   showToast: (msg: string) => void;
@@ -97,6 +100,7 @@ export function AdminPanel({
   adminCerts,
   adminSponsors,
   adminVolunteers,
+  adminDonations,
   passMeta,
   refreshAllData,
   showToast,
@@ -107,7 +111,13 @@ export function AdminPanel({
   const [authError, setAuthError] = useState('');
 
   const [tab, setTab] = useState<
-    'registrations' | 'certificates' | 'config' | 'sponsorsGallery' | 'volunteers' | 'website'
+    | 'registrations'
+    | 'certificates'
+    | 'config'
+    | 'sponsorsGallery'
+    | 'volunteers'
+    | 'donations'
+    | 'website'
   >('registrations');
 
   // Registration management states
@@ -369,22 +379,34 @@ export function AdminPanel({
   };
 
   const handleIssueCert = async (reg: AdminRegistration) => {
-    const certRecord = certByRegId.get(reg.id);
-    const verified = Boolean(reg.attendance_verified || certRecord?.attendance_verified);
-    if (!verified) {
-      showToast('Verify participant attendance in Digital Certificate Management before generating.');
-      setTab('certificates');
+    if (normalizeStatus(reg) === 'failed') {
+      showToast('Failed / cancelled registrations cannot receive a certificate.');
       return;
     }
+    const certRecord = certByRegId.get(reg.id);
+    const verified = Boolean(reg.attendance_verified || certRecord?.attendance_verified);
     try {
       setCertError('');
-      const res = await generateAndStoreCertificate(reg, passMeta, {
+      if (verified && !certSchemaPending) {
+        try {
+          const res = await generateAndStoreCertificate(reg, passMeta, {
+            eventDate: certTemplateDate,
+            venue: certTemplateVenue,
+          });
+          downloadBlob(res.blob, res.fileName);
+          await refreshAllData();
+          showToast(`${t.admin.notices.certDone} ${reg.name} (${res.record.certificate_number})`);
+          return;
+        } catch {
+          // Fall back cleanly to direct in-memory A4 PDF download
+        }
+      }
+      const generated = await generateCertificatePdfBlob(reg, passMeta, {
         eventDate: certTemplateDate,
         venue: certTemplateVenue,
       });
-      downloadBlob(res.blob, res.fileName);
-      await refreshAllData();
-      showToast(`${t.admin.notices.certDone} ${reg.name} (${res.record.certificate_number})`);
+      downloadBlob(generated.blob, generated.fileName);
+      showToast(`${t.admin.notices.certDone} ${reg.name} (${generated.certificateNumber})`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to generate certificate PDF.');
     }
@@ -420,6 +442,10 @@ export function AdminPanel({
     const storedCount = eligibleCertRegs.filter((r) =>
       Boolean(certByRegId.get(r.id)?.storage_path),
     ).length;
+    const countConfirmedDist = (d: '10' | '5' | '3') =>
+      confirmedActiveRegs.filter((r) =>
+        matchesDistanceFilter(r.marathon_category || r.course || '', d),
+      ).length;
     const countDist = (d: '10' | '5' | '3') =>
       eligibleCertRegs.filter((r) =>
         matchesDistanceFilter(r.marathon_category || r.course || '', d),
@@ -433,6 +459,9 @@ export function AdminPanel({
 
     return {
       confirmedCount: confirmedActiveRegs.length,
+      confirmed10k: countConfirmedDist('10'),
+      confirmed5k: countConfirmedDist('5'),
+      confirmed3k: countConfirmedDist('3'),
       eligibleCount: eligibleCertRegs.length,
       storedCount,
       pendingGenCount: Math.max(0, eligibleCertRegs.length - storedCount),
@@ -606,32 +635,46 @@ export function AdminPanel({
     try {
       let cert = certByRegId.get(reg.id);
       let directBlob: Blob | undefined;
+      const isVerified = Boolean(reg.attendance_verified || cert?.attendance_verified);
 
       if (!cert?.storage_path) {
         setCertProgress({
           done: 1,
           total: 1,
-          label: `Generating PDF preview for ${reg.registration_code}…`,
+          label: `Generating PDF preview for ${reg.registration_code || reg.name}…`,
         });
-        const generated = await generateAndStoreCertificate(reg, passMeta, {
-          eventDate: certTemplateDate,
-          venue: certTemplateVenue,
-        });
-        cert = generated.record;
-        directBlob = generated.blob;
-        await refreshAllData();
+        if (isVerified && !certSchemaPending) {
+          try {
+            const generated = await generateAndStoreCertificate(reg, passMeta, {
+              eventDate: certTemplateDate,
+              venue: certTemplateVenue,
+            });
+            cert = generated.record;
+            directBlob = generated.blob;
+            await refreshAllData();
+          } catch {
+            // Fall back to direct in-memory preview
+          }
+        }
+        if (!directBlob) {
+          const generatedDirect = await generateCertificatePdfBlob(reg, passMeta, {
+            eventDate: certTemplateDate,
+            venue: certTemplateVenue,
+          });
+          directBlob = generatedDirect.blob;
+        }
       }
 
-      const certNo = cert.certificate_number || getCertificateNumber(reg.registration_code);
-      const fileName = `${reg.registration_code}-${reg.name.replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`;
+      const certNo = cert?.certificate_number || getCertificateNumber(reg.registration_code);
+      const codePrefix = reg.registration_code || cert?.registration_code || 'REG';
+      const fileName = `${codePrefix}-${reg.name.replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`;
 
       let previewUrl = '';
       if (directBlob) {
         previewUrl = URL.createObjectURL(directBlob);
-      } else {
+      } else if (cert?.storage_path) {
         const blob = await downloadStoredCertificateBlob(cert.storage_path);
         directBlob = blob;
-        // Also request a signed URL on the server to enforce private bucket RLS check
         try {
           await createCertificateSignedPreviewUrl(cert.storage_path);
         } catch {
@@ -653,16 +696,27 @@ export function AdminPanel({
 
   const handleDownloadStoredSingle = async (reg: AdminRegistration) => {
     const cert = certByRegId.get(reg.id);
-    if (!cert?.storage_path) {
-      showToast('Generate the certificate first.');
-      return;
-    }
     setCertBusy(true);
     setCertError('');
     try {
-      const blob = await downloadStoredCertificateBlob(cert.storage_path);
-      downloadBlob(blob, `${reg.registration_code}-${reg.name.replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`);
-      showToast(`Downloaded ${cert.certificate_number}.pdf`);
+      let blob: Blob | null = null;
+      if (cert?.storage_path) {
+        try {
+          blob = await downloadStoredCertificateBlob(cert.storage_path);
+        } catch {
+          blob = null;
+        }
+      }
+      if (!blob) {
+        const generated = await generateCertificatePdfBlob(reg, passMeta, {
+          eventDate: certTemplateDate,
+          venue: certTemplateVenue,
+        });
+        blob = generated.blob;
+      }
+      const codePrefix = reg.registration_code || cert?.registration_code || 'REG';
+      downloadBlob(blob, `${codePrefix}-${reg.name.replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`);
+      showToast(`Downloaded ${cert?.certificate_number || getCertificateNumber(codePrefix)}.pdf`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Download failed.';
       setCertError(msg);
@@ -672,20 +726,29 @@ export function AdminPanel({
     }
   };
 
-  const handleDownloadZipByDistance = async (target: 'ALL' | '10' | '5' | '3') => {
-    const matchingEntries = eligibleCertRegs
-      .filter((r) => matchesDistanceFilter(r.marathon_category || r.course || '', target))
-      .map((r) => ({ reg: r, cert: certByRegId.get(r.id) }))
+  const handleDownloadZipByDistance = async (
+    target: 'ALL' | '10' | '5' | '3',
+    customList?: AdminRegistration[],
+  ) => {
+    const sourceRegs = customList ?? confirmedActiveRegs;
+    const matchingEntries = sourceRegs
       .filter(
-        (pair): pair is { reg: AdminRegistration; cert: MarathonCertificateRecord } =>
-          Boolean(pair.cert?.storage_path),
-      );
+        (r) =>
+          normalizeStatus(r) !== 'failed' &&
+          matchesDistanceFilter(r.marathon_category || r.course || '', target),
+      )
+      .map((r) => ({ reg: r, cert: certByRegId.get(r.id) }));
 
     if (matchingEntries.length === 0) {
       setCertError(
-        `No generated certificates found in private storage for ${
-          target === 'ALL' ? 'eligible participants' : `${target} KM`
-        }. Verify attendance and run "Generate All Eligible Certificates" first.`,
+        `No active registrations found for ${
+          target === 'ALL' ? 'all categories' : `${target} KM`
+        }.`,
+      );
+      showToast(
+        `No active registrations found for ${
+          target === 'ALL' ? 'all categories' : `${target} KM`
+        }.`,
       );
       return;
     }
@@ -693,10 +756,15 @@ export function AdminPanel({
     setCertBusy(true);
     setCertError('');
     try {
-      const { zipBlob, includedCount } = await buildCertificatesZipBlob(
+      const { zipBlob, includedCount } = await buildDirectCertificatesZipBlob(
         matchingEntries,
+        passMeta,
+        {
+          eventDate: certTemplateDate,
+          venue: certTemplateVenue,
+        },
         (done, total, code) =>
-          setCertProgress({ done, total, label: `Packaging ZIP (${code})…` }),
+          setCertProgress({ done, total, label: `Preparing certificate ZIP (${code})…` }),
       );
       const label = target === 'ALL' ? 'all-categories' : `${target}km`;
       downloadBlob(zipBlob, `grand-marathon-2027-certificates-${label}.zip`);
@@ -952,6 +1020,70 @@ export function AdminPanel({
     showToast(t.admin.notices.deleted);
   };
 
+  const handleDonationStatus = async (
+    d: DonationRecord,
+    status: 'pending' | 'confirmed' | 'failed',
+  ) => {
+    const { error } = await supabase.from('donations').update({ status }).eq('id', d.id);
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    await refreshAllData();
+    showToast(`${d.donor_name} (${d.donation_code || 'Donation'}): ${status.toUpperCase()}`);
+  };
+
+  const handleDeleteDonation = async (d: DonationRecord) => {
+    if (!window.confirm(`Delete donation record from ${d.donor_name} (₹${d.amount})?`)) return;
+    const { error } = await supabase.from('donations').delete().eq('id', d.id);
+    if (error) {
+      showToast(error.message);
+      return;
+    }
+    await refreshAllData();
+    showToast(t.admin.notices.deleted);
+  };
+
+  const handleExportDonationsCsv = () => {
+    const headers = [
+      'Donation ID',
+      'Donor Name',
+      'Mobile',
+      'Email',
+      'PAN',
+      'City / Address',
+      'Amount (INR)',
+      'Frequency',
+      'Payment Mode',
+      'Project Allocation',
+      'Campaign',
+      'UTR / Ref',
+      'Status',
+      'Created At',
+    ];
+    const rows = adminDonations.map((d) => [
+      d.donation_code || '',
+      d.donor_name,
+      d.mobile,
+      d.email || '',
+      d.pan_number || '',
+      d.city_address || '',
+      String(d.amount ?? 0),
+      d.frequency,
+      d.payment_mode,
+      d.project_allocation,
+      d.campaign || '',
+      d.payment_ref,
+      d.status,
+      d.created_at || '',
+    ]);
+    const csv = [headers, ...rows]
+      .map((line) => line.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    downloadBlob(blob, 'namma-uzhavargal-donations.csv');
+  };
+
   if (!configured) {
     return (
       <main className="adminShell">
@@ -1082,6 +1214,16 @@ export function AdminPanel({
               }}
             >
               {t.admin.tabs.volunteers} ({adminVolunteers.length})
+            </button>
+            <button
+              type="button"
+              className={`btn btnSm ${tab === 'donations' ? 'btnPrimary' : 'btnSecondary'}`}
+              onClick={() => {
+                setTab('donations');
+                refreshAllData();
+              }}
+            >
+              {t.admin.tabs.donations} ({adminDonations.length})
             </button>
             <button
               type="button"
@@ -1349,8 +1491,47 @@ export function AdminPanel({
                   <FileText size={14} />
                   {t.admin.exportReport}
                 </button>
+                <button
+                  type="button"
+                  className="btn btnPrimary btnSm"
+                  disabled={
+                    certBusy ||
+                    filteredRegs.filter((r) => normalizeStatus(r) !== 'failed').length === 0
+                  }
+                  onClick={() =>
+                    handleDownloadZipByDistance(
+                      'ALL',
+                      filteredRegs.filter((r) => normalizeStatus(r) !== 'failed'),
+                    )
+                  }
+                >
+                  <FileArchive size={14} />
+                  Download All Certificates (ZIP) (
+                  {filteredRegs.filter((r) => normalizeStatus(r) !== 'failed').length})
+                </button>
               </div>
             </div>
+
+            {certProgress && (
+              <div className="certProgressWrap" role="status" style={{ marginBottom: 14 }}>
+                <div className="certProgressMeta">
+                  <span>{certProgress.label}</span>
+                  <strong>
+                    {certProgress.done} / {certProgress.total}
+                  </strong>
+                </div>
+                <div className="progressTrack">
+                  <div
+                    className="progressFill"
+                    style={{
+                      width: `${Math.round(
+                        (certProgress.done / Math.max(1, certProgress.total)) * 100,
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Table */}
             <div className="tableWrap">
@@ -1394,14 +1575,11 @@ export function AdminPanel({
                           <button
                             type="button"
                             className="btn btnSecondary btnSm"
-                            disabled={
-                              st !== 'confirmed' ||
-                              !(r.attendance_verified || certByRegId.get(r.id)?.attendance_verified)
-                            }
+                            disabled={st === 'failed'}
                             title={
-                              !(r.attendance_verified || certByRegId.get(r.id)?.attendance_verified)
-                                ? 'Verify attendance in Digital Certificate Management first'
-                                : 'Download A4 PDF Certificate'
+                              st === 'failed'
+                                ? 'Cancelled / failed registrations are excluded'
+                                : 'Download A4 PDF Certificate directly'
                             }
                             onClick={() => handleIssueCert(r)}
                           >
@@ -1585,38 +1763,38 @@ export function AdminPanel({
                 <button
                   type="button"
                   className="btn btnDark btnSm"
-                  disabled={certBusy || certMetrics.storedCount === 0}
+                  disabled={certBusy || certMetrics.confirmedCount === 0}
                   onClick={() => handleDownloadZipByDistance('ALL')}
                 >
                   <FileArchive size={15} />
-                  Download All Certificates as ZIP ({certMetrics.storedCount})
+                  Download All Certificates as ZIP ({certMetrics.confirmedCount})
                 </button>
                 <button
                   type="button"
                   className="btn btnSecondary btnSm"
-                  disabled={certBusy || certMetrics.stored10k === 0}
+                  disabled={certBusy || certMetrics.confirmed10k === 0}
                   onClick={() => handleDownloadZipByDistance('10')}
                 >
                   <Download size={14} />
-                  Download 10 KM Certificates ({certMetrics.stored10k})
+                  Download 10 KM Certificates ({certMetrics.confirmed10k})
                 </button>
                 <button
                   type="button"
                   className="btn btnSecondary btnSm"
-                  disabled={certBusy || certMetrics.stored5k === 0}
+                  disabled={certBusy || certMetrics.confirmed5k === 0}
                   onClick={() => handleDownloadZipByDistance('5')}
                 >
                   <Download size={14} />
-                  Download 5 KM Certificates ({certMetrics.stored5k})
+                  Download 5 KM Certificates ({certMetrics.confirmed5k})
                 </button>
                 <button
                   type="button"
                   className="btn btnSecondary btnSm"
-                  disabled={certBusy || certMetrics.stored3k === 0}
+                  disabled={certBusy || certMetrics.confirmed3k === 0}
                   onClick={() => handleDownloadZipByDistance('3')}
                 >
                   <Download size={14} />
-                  Download 3 KM Certificates ({certMetrics.stored3k})
+                  Download 3 KM Certificates ({certMetrics.confirmed3k})
                 </button>
               </div>
 
@@ -1764,7 +1942,7 @@ export function AdminPanel({
                             <button
                               type="button"
                               className="btn btnSecondary btnSm"
-                              disabled={certBusy || !isVerified}
+                              disabled={certBusy}
                               onClick={() => handlePreviewCert(r)}
                             >
                               <Eye size={13} />
@@ -1777,19 +1955,17 @@ export function AdminPanel({
                               onClick={() => handleGenerateSingleCert(r, hasPdf)}
                             >
                               <RefreshCw size={13} />
-                              {hasPdf ? 'Regenerate Certificate' : 'Generate PDF'}
+                              {hasPdf ? 'Regenerate Certificate' : 'Store Private PDF'}
                             </button>
-                            {hasPdf && (
-                              <button
-                                type="button"
-                                className="btn btnPrimary btnSm"
-                                disabled={certBusy}
-                                onClick={() => handleDownloadStoredSingle(r)}
-                              >
-                                <Download size={13} />
-                                PDF
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              className="btn btnPrimary btnSm"
+                              disabled={certBusy}
+                              onClick={() => handleDownloadStoredSingle(r)}
+                            >
+                              <Download size={13} />
+                              PDF
+                            </button>
                           </td>
                         </tr>
                       );
@@ -2576,6 +2752,132 @@ export function AdminPanel({
           </div>
         )}
 
+        {/* TAB 4B: DONATIONS */}
+        {tab === 'donations' && (
+          <div className="card">
+            <div className="adminToolbar">
+              <div>
+                <h3>Benevolent Donations ({adminDonations.length})</h3>
+                <p style={{ color: 'var(--muted)', fontSize: '0.88rem', marginTop: 4 }}>
+                  Confirmed Total:{' '}
+                  <strong style={{ color: 'var(--success)' }}>
+                    ₹
+                    {adminDonations
+                      .filter((d) => d.status === 'confirmed')
+                      .reduce((sum, d) => sum + Number(d.amount || 0), 0)
+                      .toLocaleString('en-IN')}
+                  </strong>{' '}
+                  • Pending:{' '}
+                  <strong>{adminDonations.filter((d) => d.status === 'pending').length}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btnSecondary btnSm"
+                disabled={adminDonations.length === 0}
+                onClick={handleExportDonationsCsv}
+              >
+                <Download size={14} /> Export Donations CSV
+              </button>
+            </div>
+            <div className="tableWrap" style={{ marginTop: 14 }}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Donation ID</th>
+                    <th>Donor Name</th>
+                    <th>Amount</th>
+                    <th>Frequency</th>
+                    <th>Project / Cause</th>
+                    <th>Mobile</th>
+                    <th>Email / PAN</th>
+                    <th>UTR / Ref</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {adminDonations.map((d) => (
+                    <tr key={d.id}>
+                      <td>
+                        <code>{d.donation_code || '-'}</code>
+                      </td>
+                      <td>
+                        <strong>{d.donor_name}</strong>
+                        {d.city_address && (
+                          <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                            {d.city_address}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <strong style={{ color: 'var(--accent)' }}>₹{d.amount}</strong>
+                      </td>
+                      <td>{d.frequency}</td>
+                      <td>{d.project_allocation}</td>
+                      <td>{d.mobile}</td>
+                      <td>
+                        {d.email || '-'}
+                        {d.pan_number && (
+                          <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                            PAN: {d.pan_number}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <code>{d.payment_ref}</code>
+                      </td>
+                      <td>
+                        <span
+                          className={`statusPill statusPill--${
+                            d.status === 'confirmed'
+                              ? 'confirmed'
+                              : d.status === 'failed'
+                                ? 'failed'
+                                : 'pending'
+                          }`}
+                        >
+                          {d.status}
+                        </span>
+                      </td>
+                      <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btnPrimary btnSm"
+                          onClick={() => handleDonationStatus(d, 'confirmed')}
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btnSecondary btnSm"
+                          onClick={() => handleDonationStatus(d, 'failed')}
+                        >
+                          Fail
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btnDanger btnSm"
+                          onClick={() => handleDeleteDonation(d)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {adminDonations.length === 0 && (
+                    <tr>
+                      <td colSpan={10} style={{ textAlign: 'center', padding: 24, color: 'var(--muted)' }}>
+                        No donations submitted yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* TAB 5: WEBSITE CONTENT & DEADLINE */}
         {tab === 'website' && (
           <form
@@ -3125,6 +3427,10 @@ export function AdminPanel({
                   value={editReg.t_shirt_size}
                   onChange={(e) => setEditReg({ ...editReg, t_shirt_size: e.target.value })}
                 >
+                  {editReg.t_shirt_size &&
+                    !TSHIRT_SIZES.some((s) => s === editReg.t_shirt_size) && (
+                      <option value={editReg.t_shirt_size}>{editReg.t_shirt_size}</option>
+                    )}
                   {TSHIRT_SIZES.map((s) => (
                     <option key={s} value={s}>
                       {s}

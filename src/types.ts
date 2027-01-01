@@ -83,6 +83,24 @@ export type VolunteerRecord = {
   created_at?: string;
 };
 
+export type DonationRecord = {
+  id: string;
+  donation_code?: string | null;
+  donor_name: string;
+  email?: string | null;
+  mobile: string;
+  pan_number?: string | null;
+  city_address?: string | null;
+  amount: number;
+  frequency: string;
+  payment_mode: string;
+  project_allocation: string;
+  campaign?: string | null;
+  payment_ref: string;
+  status: 'pending' | 'confirmed' | 'failed' | string;
+  created_at?: string;
+};
+
 export type AdminRegistration = RegPass & {
   id: string;
   email?: string | null;

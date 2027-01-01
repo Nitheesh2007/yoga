@@ -37,6 +37,9 @@ import {
   BENEFITS_MEDIA,
   BLOOD_GROUPS,
   DISTRICT_OPTIONS,
+  DONATION_CAMPAIGNS,
+  DONATION_PRESET_AMOUNTS,
+  DONATION_PROJECTS,
   INDIAN_STATES,
   INSTITUTION_TYPES,
   SPONSOR_TIERS,
@@ -74,6 +77,7 @@ import {
   normalizeStatus,
   sanitizeSiteFromDb,
   type AdminRegistration,
+  type DonationRecord,
   type MarathonCertificateRecord,
   type RegistrationStats,
   type SiteSettings,
@@ -222,6 +226,30 @@ export default function App() {
   const [adminCerts, setAdminCerts] = useState<MarathonCertificateRecord[]>([]);
   const [adminSponsors, setAdminSponsors] = useState<Sponsor[]>([]);
   const [adminVolunteers, setAdminVolunteers] = useState<VolunteerRecord[]>([]);
+  const [adminDonations, setAdminDonations] = useState<DonationRecord[]>([]);
+
+  // Benevolent Donation State (Bilingual EN & TA)
+  const [donAmount, setDonAmount] = useState<number>(1000);
+  const [donCustomAmount, setDonCustomAmount] = useState<string>('');
+  const [donFrequency, setDonFrequency] = useState<'One-Time' | 'Monthly'>('One-Time');
+  const [donPaymentMode, setDonPaymentMode] = useState<string>('UPI (Google Pay, PhonePe, Paytm)');
+  const [donProject, setDonProject] = useState<string>(DONATION_PROJECTS[0].value);
+  const [donCampaign, setDonCampaign] = useState<string>(DONATION_CAMPAIGNS[0].value);
+  const [donForm, setDonForm] = useState({
+    donor_name: '',
+    email: '',
+    mobile: '',
+    pan_number: '',
+    city_address: '',
+  });
+  const [donErrors, setDonErrors] = useState<Record<string, string>>({});
+  const [donModalOpen, setDonModalOpen] = useState(false);
+  const [donUtr, setDonUtr] = useState('');
+  const [donUtrError, setDonUtrError] = useState('');
+  const [donSubmitting, setDonSubmitting] = useState(false);
+  const [donError, setDonError] = useState('');
+  const [donReceipt, setDonReceipt] = useState<DonationRecord | null>(null);
+  const [donQr, setDonQr] = useState('');
 
   const t = COPY[lang];
 
@@ -348,6 +376,7 @@ export default function App() {
       setAdminCerts([]);
       setAdminSponsors([]);
       setAdminVolunteers([]);
+      setAdminDonations([]);
       return;
     }
     const { data: prof } = await supabase
@@ -363,15 +392,17 @@ export default function App() {
       setAdminCerts([]);
       setAdminSponsors([]);
       setAdminVolunteers([]);
+      setAdminDonations([]);
       return;
     }
 
-    const [{ data: regs }, { data: spList }, { data: vols }, { data: certs, error: certErr }] =
+    const [{ data: regs }, { data: spList }, { data: vols }, { data: certs, error: certErr }, { data: dons }] =
       await Promise.all([
         supabase.from('registrations').select('*').order('created_at', { ascending: false }),
         supabase.from('sponsors').select('*').order('created_at', { ascending: false }),
         supabase.from('volunteers').select('*').order('created_at', { ascending: false }),
         supabase.from('marathon_certificates').select('*'),
+        supabase.from('donations').select('*').order('created_at', { ascending: false }),
       ]);
 
     if (regs) {
@@ -389,6 +420,7 @@ export default function App() {
     }
     if (spList) setAdminSponsors(spList as Sponsor[]);
     if (vols) setAdminVolunteers(vols as VolunteerRecord[]);
+    if (dons) setAdminDonations(dons as DonationRecord[]);
 
     if (certErr) {
       setCertSchemaDetail(certErr.message || 'Unknown database error');
@@ -578,6 +610,34 @@ export default function App() {
       }),
     ).then((entries) => setCategoryQrMap(Object.fromEntries(entries)));
   }, [activeCategories, site.payment_enabled, site.upi_id, site.organiser, site.fee]);
+
+  const effectiveDonationAmount = useMemo(() => {
+    const customNum = Number(donCustomAmount);
+    if (donCustomAmount.trim() && Number.isFinite(customNum) && customNum > 0) {
+      return Math.round(customNum * 100) / 100;
+    }
+    return donAmount;
+  }, [donCustomAmount, donAmount]);
+
+  const donUpiUri = useMemo(
+    () =>
+      `upi://pay?pa=${encodeURIComponent(site.upi_id)}&pn=${encodeURIComponent(
+        site.organiser,
+      )}&am=${encodeURIComponent(String(effectiveDonationAmount || 500))}&cu=INR&tn=${encodeURIComponent(
+        `Namma Uzhavargal Donation - ${donProject}`,
+      )}`,
+    [site.upi_id, site.organiser, effectiveDonationAmount, donProject],
+  );
+
+  useEffect(() => {
+    if (!site.upi_id || effectiveDonationAmount < 10) {
+      setDonQr('');
+      return;
+    }
+    generateQrDataUrl(donUpiUri)
+      .then(setDonQr)
+      .catch(() => setDonQr(''));
+  }, [donUpiUri, site.upi_id, effectiveDonationAmount]);
 
   const validateMarathonForm = (): Record<string, string> => {
     const errs: Record<string, string> = {};
@@ -888,6 +948,98 @@ export default function App() {
     showToast(t.volunteer.successMsg);
   };
 
+  const handleDonationInitiate = (e: FormEvent) => {
+    e.preventDefault();
+    setDonError('');
+    setDonUtrError('');
+    const errs: Record<string, string> = {};
+    const mobileDigits = donForm.mobile.replace(/\D/g, '');
+    const panClean = donForm.pan_number.trim().toUpperCase();
+
+    if (effectiveDonationAmount < 10 || !Number.isFinite(effectiveDonationAmount)) {
+      errs.amount =
+        lang === 'ta'
+          ? 'குறைந்தபட்சம் ₹10 நன்கொடைத் தொகையைத் தேர்ந்தெடுக்கவும்.'
+          : 'Please enter a valid donation amount of at least ₹10.';
+    }
+    if (!donForm.donor_name.trim()) {
+      errs.donor_name =
+        lang === 'ta' ? 'நன்கொடையாளர் பெயரை உள்ளிடவும்.' : 'Please enter your full name.';
+    }
+    if (!/^[6-9][0-9]{9}$/.test(mobileDigits)) {
+      errs.mobile =
+        lang === 'ta'
+          ? 'சரியான 10 இலக்க கைபேசி எண்ணை உள்ளிடவும்.'
+          : 'Please enter a valid 10-digit mobile number.';
+    }
+    if (donForm.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(donForm.email.trim())) {
+      errs.email =
+        lang === 'ta' ? 'சரியான மின்னஞ்சலை உள்ளிடவும்.' : 'Please enter a valid email address.';
+    }
+    if (panClean && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panClean)) {
+      errs.pan_number =
+        lang === 'ta'
+          ? 'சரியான PAN எண்ணை உள்ளிடவும் (உதா: ABCDE1234F).'
+          : 'Invalid PAN format (example: ABCDE1234F).';
+    }
+
+    setDonErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setDonUtr('');
+    setDonModalOpen(true);
+  };
+
+  const handleDonationConfirm = async (e: FormEvent) => {
+    e.preventDefault();
+    const utrClean = donUtr.trim().toUpperCase();
+    if (!utrClean || utrClean.length < 6) {
+      setDonUtrError(
+        lang === 'ta'
+          ? 'சரியான UPI UTR / பரிவர்த்தனை எண்ணை உள்ளிடவும் (குறைந்தது 6 எழுத்துகள்).'
+          : 'Enter a valid UPI Transaction ID / UTR (at least 6 characters).',
+      );
+      return;
+    }
+    if (!configured) {
+      setDonUtrError(t.volunteer.notConfigured);
+      return;
+    }
+
+    setDonSubmitting(true);
+    setDonUtrError('');
+    setDonError('');
+
+    const { data, error } = await supabase.rpc('submit_donation', {
+      p_donor_name: donForm.donor_name.trim(),
+      p_email: donForm.email.trim(),
+      p_mobile: donForm.mobile.replace(/\D/g, ''),
+      p_pan_number: donForm.pan_number.trim().toUpperCase(),
+      p_city_address: donForm.city_address.trim(),
+      p_amount: effectiveDonationAmount,
+      p_frequency: donFrequency,
+      p_payment_mode: donPaymentMode,
+      p_project_allocation: donProject,
+      p_campaign: donCampaign,
+      p_payment_ref: utrClean,
+    });
+
+    setDonSubmitting(false);
+
+    if (error) {
+      setDonUtrError(error.message);
+      return;
+    }
+
+    setDonModalOpen(false);
+    setDonReceipt(data as DonationRecord);
+    setDonForm({ donor_name: '', email: '', mobile: '', pan_number: '', city_address: '' });
+    setDonCustomAmount('');
+    setDonUtr('');
+    await refreshAllData();
+    showToast(t.donate.receiptHeading);
+  };
+
   const handleLookupPass = async (e: FormEvent) => {
     e.preventDefault();
     setLookupError('');
@@ -1078,6 +1230,7 @@ export default function App() {
               <a href="#gallery">{t.nav.gallery}</a>
               <a href="#sponsors">{t.nav.sponsors}</a>
               <a href="#volunteer">{t.nav.volunteer}</a>
+              <a href="#donate">{t.nav.donate}</a>
               <a href="#faq">{t.nav.faq}</a>
               <a href="#contact">{t.nav.contact}</a>
             </nav>
@@ -1170,6 +1323,9 @@ export default function App() {
             <a href="#volunteer" onClick={() => setMobileMenuOpen(false)}>
               {t.nav.volunteer}
             </a>
+            <a href="#donate" onClick={() => setMobileMenuOpen(false)}>
+              {t.nav.donate}
+            </a>
             <a href="#verify" onClick={() => setMobileMenuOpen(false)}>
               {t.nav.verify}
             </a>
@@ -1204,6 +1360,7 @@ export default function App() {
           adminCerts={adminCerts}
           adminSponsors={adminSponsors}
           adminVolunteers={adminVolunteers}
+          adminDonations={adminDonations}
           passMeta={passMeta}
           refreshAllData={refreshAllData}
           showToast={showToast}
@@ -1576,88 +1733,138 @@ export default function App() {
               </div>
 
               <div className="grid4">
-                {activeCategories.map((cat) => (
-                  <article className="categoryCard" key={cat.id}>
-                    <div>
-                      <div className="distanceBadge">{cat.distance}</div>
-                      <h3 style={{ fontSize: '1.55rem', marginTop: 12 }}>
-                        {lang === 'ta'
-                          ? cat.nameTa || cat.name
-                          : cat.name.startsWith(cat.distance)
-                            ? cat.name.slice(cat.distance.length).trim()
-                            : cat.name}
-                      </h3>
-                      <div className="categoryFeeTag" style={{ marginTop: 6 }}>
-                        {cat.fee && cat.fee !== '0'
-                          ? `₹${cat.fee}`
-                          : t.categories.labels.feeUnset}
-                      </div>
-                      <span
-                        className="statusPill statusPill--confirmed"
-                        style={{ marginTop: 10 }}
-                      >
-                        {t.categories.allGendersBadge}
-                      </span>
+                {activeCategories.map((cat, idx) => {
+                  const isWalk =
+                    cat.id === 'cat-1-5k' ||
+                    cat.distance?.includes('1.5') ||
+                    cat.name?.toLowerCase().includes('awareness walk');
+                  const tierClass = isWalk
+                    ? 'categoryCard--walk'
+                    : cat.distance?.includes('10')
+                      ? 'categoryCard--10k'
+                      : cat.distance?.includes('5')
+                        ? 'categoryCard--5k'
+                        : 'categoryCard--3k';
+                  const catTitle =
+                    lang === 'ta'
+                      ? cat.nameTa || cat.name
+                      : cat.name.startsWith(cat.distance)
+                        ? cat.name.slice(cat.distance.length).trim()
+                        : cat.name;
 
-                      <div className="categoryMetaList" style={{ marginTop: 16 }}>
-                        <div className="categoryMetaRow">
-                          <small>{t.categories.labels.ageLimit}</small>
-                          <span>{lang === 'ta' ? cat.ageLimitTa || cat.ageLimit : cat.ageLimit}</span>
-                        </div>
-                        <div className="categoryMetaRow">
-                          <small>{t.categories.labels.eligibility}</small>
-                          <span>
-                            {lang === 'ta' ? cat.eligibilityTa || cat.eligibility : cat.eligibility}
+                  return (
+                    <article
+                      className={`categoryCard ${tierClass}`}
+                      key={cat.id}
+                      style={{ animationDelay: `${idx * 85}ms` }}
+                    >
+                      <div className="categoryCardTop">
+                        <div className="categoryTopRow">
+                          <span className="distanceBadge">
+                            <Flag size={12} aria-hidden="true" />
+                            <span>{cat.distance}</span>
+                          </span>
+                          <span className="statusPill statusPill--confirmed categoryGenderPill">
+                            {t.categories.allGendersBadge}
                           </span>
                         </div>
-                        <div className="categoryMetaRow">
-                          <small>{t.categories.labels.inclusions}</small>
-                          <span>
-                            {lang === 'ta' ? cat.inclusionsTa || cat.inclusions : cat.inclusions}
+
+                        <h3 className="categoryTitle">{catTitle}</h3>
+
+                        <div className="categoryFeeBar">
+                          <div className="categoryFeeTag">
+                            {cat.fee && cat.fee !== '0'
+                              ? `₹${cat.fee}`
+                              : t.categories.labels.feeUnset}
+                          </div>
+                          <span className="categoryFeeSub">
+                            {lang === 'ta' ? 'ஒரு பங்கேற்பாளர்' : 'Per Runner'}
                           </span>
                         </div>
-                        {!(
-                          cat.id === 'cat-1-5k' ||
-                          cat.distance?.includes('1.5') ||
-                          cat.name?.toLowerCase().includes('awareness walk')
-                        ) &&
-                          (cat.prizeNote || cat.prize1 || cat.prize2 || cat.prize3) && (
-                            <div className="categoryMetaRow">
-                              <small>{t.categories.labels.prizes}</small>
-                              {(cat.prizeNoteTa || cat.prizeNote) && (
-                                <span style={{ color: 'var(--accent)' }}>
-                                  {lang === 'ta' ? cat.prizeNoteTa || cat.prizeNote : cat.prizeNote}
-                                </span>
-                              )}
-                              <div
-                                style={{
-                                  marginTop: 6,
-                                  padding: '8px 10px',
-                                  borderRadius: 8,
-                                  background: 'var(--accent-light)',
-                                  border: '1px solid var(--accent-border)',
-                                  fontSize: '0.8rem',
-                                  lineHeight: 1.5,
-                                }}
-                              >
-                                <div>1st: {cat.prize1 || '₹3,000'}</div>
-                                <div>2nd: {cat.prize2 || '₹2,000'}</div>
-                                <div>3rd: {cat.prize3 || '₹1,000'}</div>
+
+                        <div className="categoryMetaList">
+                          <div className="categoryMetaRow">
+                            <small>{t.categories.labels.ageLimit}</small>
+                            <span>
+                              {lang === 'ta' ? cat.ageLimitTa || cat.ageLimit : cat.ageLimit}
+                            </span>
+                          </div>
+                          <div className="categoryMetaRow">
+                            <small>{t.categories.labels.eligibility}</small>
+                            <span>
+                              {lang === 'ta'
+                                ? cat.eligibilityTa || cat.eligibility
+                                : cat.eligibility}
+                            </span>
+                          </div>
+                          <div className="categoryMetaRow">
+                            <small>{t.categories.labels.inclusions}</small>
+                            <span>
+                              {lang === 'ta'
+                                ? cat.inclusionsTa || cat.inclusions
+                                : cat.inclusions}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="categoryCardFoot">
+                        {!isWalk && (cat.prizeNote || cat.prize1 || cat.prize2 || cat.prize3) ? (
+                          <div className="categoryHighlightDock categoryPrizeDock">
+                            <div className="categoryDockHead">
+                              <Trophy size={13} aria-hidden="true" />
+                              <span>
+                                {(lang === 'ta' ? cat.prizeNoteTa || cat.prizeNote : cat.prizeNote) ||
+                                  t.categories.labels.prizes}
+                              </span>
+                            </div>
+                            <div className="categoryPrizeGrid">
+                              <div className="catPrizeChip catPrizeChip--gold">
+                                <small>1st</small>
+                                <strong>{cat.prize1 || '₹3,000'}</strong>
+                              </div>
+                              <div className="catPrizeChip catPrizeChip--silver">
+                                <small>2nd</small>
+                                <strong>{cat.prize2 || '₹2,000'}</strong>
+                              </div>
+                              <div className="catPrizeChip catPrizeChip--bronze">
+                                <small>3rd</small>
+                                <strong>{cat.prize3 || '₹1,000'}</strong>
                               </div>
                             </div>
-                          )}
-                      </div>
-                    </div>
+                          </div>
+                        ) : (
+                          <div className="categoryHighlightDock categoryWalkDock">
+                            <div className="categoryDockHead">
+                              <Users size={13} aria-hidden="true" />
+                              <span>
+                                {lang === 'ta'
+                                  ? 'குடும்பம் & விழிப்புணர்வு நடை'
+                                  : 'Non-Competitive Awareness Walk'}
+                              </span>
+                            </div>
+                            <p className="categoryWalkNote">
+                              {lang === 'ta'
+                                ? 'அனைத்து வயதினருக்கும் • டி-ஷர்ட், சான்றிதழ் & உணவு வழங்கப்படும்'
+                                : 'Ideal for families, seniors & beginners • Full runner kit included'}
+                            </p>
+                          </div>
+                        )}
 
-                    <button
-                      type="button"
-                      className="btn btnPrimary"
-                      onClick={() => handleSelectCategoryAndRegister(cat.name)}
-                    >
-                      {t.categories.cta} — {cat.distance}
-                    </button>
-                  </article>
-                ))}
+                        <button
+                          type="button"
+                          className="btn btnPrimary categoryCtaBtn"
+                          onClick={() => handleSelectCategoryAndRegister(cat.name)}
+                        >
+                          <span>
+                            {t.categories.cta} — {cat.distance}
+                          </span>
+                          <Sparkles size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -2375,7 +2582,7 @@ export default function App() {
                               setFieldErrors((p) => ({ ...p, t_shirt_size: '' }));
                             }}
                           >
-                            <option value="">Select T-shirt size</option>
+                            <option value="">Select</option>
                             {TSHIRT_SIZES.map((s) => (
                               <option key={s} value={s}>
                                 {s}
@@ -3264,8 +3471,433 @@ export default function App() {
             </div>
           </section>
 
-          {/* 14. FAQ */}
-          <section id="faq" className="section sectionMuted">
+          {/* 14. BENEVOLENT DONATION SECTION (EN & TA) */}
+          <section id="donate" className="section sectionMuted">
+            <div className="wrap">
+              <div className="sectionHead">
+                <span className="eyebrow">{t.donate.eyebrow}</span>
+                <h2>{t.donate.heading}</h2>
+                <p>{t.donate.lead}</p>
+              </div>
+
+              {donReceipt ? (
+                <div className="verifyCard" style={{ maxWidth: 760 }}>
+                  <span className="eyebrow" style={{ color: 'var(--success)' }}>
+                    {t.donate.receiptEyebrow}: {donReceipt.donation_code}
+                  </span>
+                  <h3 style={{ fontSize: '1.65rem', marginBottom: 8 }}>
+                    {t.donate.receiptHeading}
+                  </h3>
+                  <p style={{ color: 'var(--muted)', marginBottom: 18 }}>
+                    {t.donate.receiptNote}
+                  </p>
+                  <div className="passFieldsGrid">
+                    <div className="passField">
+                      <small>Donation ID</small>
+                      <strong style={{ color: 'var(--accent)' }}>
+                        {donReceipt.donation_code || 'DON27-0001'}
+                      </strong>
+                    </div>
+                    <div className="passField">
+                      <small>Donor Name</small>
+                      <strong>{donReceipt.donor_name}</strong>
+                    </div>
+                    <div className="passField">
+                      <small>Amount</small>
+                      <strong style={{ color: 'var(--success)' }}>₹{donReceipt.amount}</strong>
+                    </div>
+                    <div className="passField">
+                      <small>Frequency</small>
+                      <strong>{donReceipt.frequency}</strong>
+                    </div>
+                    <div className="passField">
+                      <small>Allocated Project</small>
+                      <strong>{donReceipt.project_allocation}</strong>
+                    </div>
+                    <div className="passField">
+                      <small>Payment Ref / UTR</small>
+                      <strong>{donReceipt.payment_ref}</strong>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 20 }}>
+                    <button
+                      type="button"
+                      className="btn btnPrimary btnSm"
+                      onClick={() => window.print()}
+                    >
+                      <Printer size={14} /> {t.donate.printReceiptBtn}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btnSecondary btnSm"
+                      onClick={() => setDonReceipt(null)}
+                    >
+                      {t.donate.donateAgainBtn}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="regGrid">
+                  <form className="card" noValidate onSubmit={handleDonationInitiate}>
+                    {donError && <div className="alertBox alertError">{donError}</div>}
+
+                    <fieldset className="raceFieldset">
+                      <legend className="raceLegend">{t.donate.presetLabel}</legend>
+                      <div className="donatePresets">
+                        {DONATION_PRESET_AMOUNTS.map((amt) => {
+                          const isSelected = !donCustomAmount.trim() && donAmount === amt;
+                          return (
+                            <button
+                              type="button"
+                              key={amt}
+                              className={`donatePresetBtn ${isSelected ? 'selected' : ''}`}
+                              onClick={() => {
+                                setDonAmount(amt);
+                                setDonCustomAmount('');
+                                setDonErrors((p) => ({ ...p, amount: '' }));
+                              }}
+                            >
+                              ₹{amt.toLocaleString('en-IN')}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className={`field ${donErrors.amount ? 'invalid' : ''}`} style={{ marginTop: 14 }}>
+                        <label>{t.donate.customLabel}</label>
+                        <input
+                          type="number"
+                          min={10}
+                          step={1}
+                          value={donCustomAmount}
+                          onChange={(e) => {
+                            setDonCustomAmount(e.target.value);
+                            setDonErrors((p) => ({ ...p, amount: '' }));
+                          }}
+                          placeholder={t.donate.customPh}
+                        />
+                        {donErrors.amount && <span className="errorText">{donErrors.amount}</span>}
+                      </div>
+
+                      <div className="formGrid" style={{ marginTop: 14 }}>
+                        <div className="field">
+                          <label>{t.donate.freqLabel}</label>
+                          <div className="choicePills">
+                            {(['One-Time', 'Monthly'] as const).map((fq) => (
+                              <label
+                                key={fq}
+                                className={`choicePill ${donFrequency === fq ? 'selected' : ''}`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="donFrequency"
+                                  checked={donFrequency === fq}
+                                  onChange={() => setDonFrequency(fq)}
+                                />
+                                <span>
+                                  {fq === 'One-Time'
+                                    ? t.donate.freqOneTime
+                                    : t.donate.freqMonthly}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="field">
+                          <label>{t.donate.modeLabel}</label>
+                          <select
+                            value={donPaymentMode}
+                            onChange={(e) => setDonPaymentMode(e.target.value)}
+                          >
+                            <option value="UPI (Google Pay, PhonePe, Paytm)">
+                              {t.donate.modeUpi}
+                            </option>
+                            <option value="Direct Bank Transfer / NEFT">
+                              {t.donate.modeBank}
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    <fieldset className="raceFieldset">
+                      <legend className="raceLegend">{t.donate.projectLabel}</legend>
+                      <div className="formGrid">
+                        <div className="field">
+                          <label>{t.donate.projectLabel}</label>
+                          <select
+                            value={donProject}
+                            onChange={(e) => setDonProject(e.target.value)}
+                          >
+                            {DONATION_PROJECTS.map((p) => (
+                              <option key={p.value} value={p.value}>
+                                {lang === 'ta' ? p.ta : p.en}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label>{t.donate.campaignLabel}</label>
+                          <select
+                            value={donCampaign}
+                            onChange={(e) => setDonCampaign(e.target.value)}
+                          >
+                            {DONATION_CAMPAIGNS.map((c) => (
+                              <option key={c.value} value={c.value}>
+                                {lang === 'ta' ? c.ta : c.en}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    <fieldset className="raceFieldset">
+                      <legend className="raceLegend">
+                        {lang === 'ta' ? 'நன்கொடையாளர் விவரங்கள்' : 'Donor Information'}
+                      </legend>
+                      <div className="formGrid">
+                        <div className={`field ${donErrors.donor_name ? 'invalid' : ''}`}>
+                          <label>{t.donate.fields.name}</label>
+                          <input
+                            value={donForm.donor_name}
+                            onChange={(e) => {
+                              setDonForm({ ...donForm, donor_name: e.target.value });
+                              setDonErrors((p) => ({ ...p, donor_name: '' }));
+                            }}
+                            placeholder={t.donate.fields.namePh}
+                          />
+                          {donErrors.donor_name && (
+                            <span className="errorText">{donErrors.donor_name}</span>
+                          )}
+                        </div>
+                        <div className={`field ${donErrors.mobile ? 'invalid' : ''}`}>
+                          <label>{t.donate.fields.mobile}</label>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            value={donForm.mobile}
+                            onChange={(e) => {
+                              setDonForm({
+                                ...donForm,
+                                mobile: e.target.value.replace(/\D/g, ''),
+                              });
+                              setDonErrors((p) => ({ ...p, mobile: '' }));
+                            }}
+                            placeholder={t.donate.fields.mobilePh}
+                          />
+                          {donErrors.mobile && (
+                            <span className="errorText">{donErrors.mobile}</span>
+                          )}
+                        </div>
+                        <div className={`field ${donErrors.email ? 'invalid' : ''}`}>
+                          <label>{t.donate.fields.email}</label>
+                          <input
+                            type="email"
+                            value={donForm.email}
+                            onChange={(e) => {
+                              setDonForm({ ...donForm, email: e.target.value });
+                              setDonErrors((p) => ({ ...p, email: '' }));
+                            }}
+                            placeholder={t.donate.fields.emailPh}
+                          />
+                          {donErrors.email && (
+                            <span className="errorText">{donErrors.email}</span>
+                          )}
+                        </div>
+                        <div className={`field ${donErrors.pan_number ? 'invalid' : ''}`}>
+                          <label>{t.donate.fields.pan}</label>
+                          <input
+                            maxLength={10}
+                            value={donForm.pan_number}
+                            onChange={(e) => {
+                              setDonForm({
+                                ...donForm,
+                                pan_number: e.target.value.toUpperCase(),
+                              });
+                              setDonErrors((p) => ({ ...p, pan_number: '' }));
+                            }}
+                            placeholder={t.donate.fields.panPh}
+                          />
+                          {donErrors.pan_number && (
+                            <span className="errorText">{donErrors.pan_number}</span>
+                          )}
+                        </div>
+                        <div className="field fieldFull">
+                          <label>{t.donate.fields.city}</label>
+                          <input
+                            value={donForm.city_address}
+                            onChange={(e) =>
+                              setDonForm({ ...donForm, city_address: e.target.value })
+                            }
+                            placeholder={t.donate.fields.cityPh}
+                          />
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    <div className="donateSecurityBanner">
+                      <Lock size={16} aria-hidden="true" />
+                      <span>{t.donate.securityNote}</span>
+                    </div>
+
+                    <button type="submit" className="btn btnPrimary" style={{ width: '100%' }}>
+                      <HeartHandshake size={16} />
+                      {t.donate.proceedBtn} — ₹
+                      {(effectiveDonationAmount || 0).toLocaleString('en-IN')}
+                    </button>
+                  </form>
+
+                  <aside className="upiBox">
+                    <span className="eyebrow">{t.donate.sideEyebrow}</span>
+                    <h3 style={{ fontSize: '1.35rem', marginBottom: 4 }}>
+                      {t.donate.sideSummaryTitle}
+                    </h3>
+                    <div className="upiMetaRow">
+                      <span>{t.donate.presetLabel}</span>
+                      <strong style={{ color: 'var(--accent)', fontSize: '1.2rem' }}>
+                        ₹{(effectiveDonationAmount || 0).toLocaleString('en-IN')}
+                      </strong>
+                    </div>
+                    <div className="upiMetaRow">
+                      <span>{t.donate.sideFreqLabel}</span>
+                      <strong>
+                        {donFrequency === 'One-Time' ? t.donate.freqOneTime : t.donate.freqMonthly}
+                      </strong>
+                    </div>
+                    <div className="upiMetaRow">
+                      <span>{t.donate.sideCauseLabel}</span>
+                      <strong>
+                        {lang === 'ta'
+                          ? DONATION_PROJECTS.find((p) => p.value === donProject)?.ta || donProject
+                          : donProject}
+                      </strong>
+                    </div>
+
+                    <div className="upiQrFrame">
+                      <img
+                        src={donQr || site.qr_url || '/upi-qr.png'}
+                        alt={`Donation UPI QR ₹${effectiveDonationAmount}`}
+                      />
+                    </div>
+                    <div className="upiMetaRow">
+                      <span>{t.register.upiIdLabel}</span>
+                      <strong>{site.upi_id}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btnSecondary btnSm"
+                      style={{ width: '100%', marginTop: 12 }}
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(site.upi_id);
+                        showToast(t.register.copiedUpi);
+                      }}
+                    >
+                      <Copy size={14} /> {t.register.copyUpi}
+                    </button>
+                    <p style={{ color: 'var(--muted)', fontSize: '0.84rem', marginTop: 12 }}>
+                      {t.donate.sideModeNote}
+                    </p>
+                  </aside>
+                </div>
+              )}
+
+              {donModalOpen && (
+                <div
+                  className="modalOverlay"
+                  onClick={() => {
+                    if (!donSubmitting) setDonModalOpen(false);
+                  }}
+                >
+                  <div
+                    className="modalCard"
+                    style={{ maxWidth: 520 }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="checkoutHeader">
+                      <div>
+                        <span className="eyebrow" style={{ marginBottom: 2 }}>
+                          {effectiveSite.organiser}
+                        </span>
+                        <h3 style={{ color: '#ffffff', fontSize: '1.3rem' }}>
+                          {t.donate.modalTitle}
+                        </h3>
+                      </div>
+                      <strong style={{ color: 'var(--accent)', fontSize: '1.45rem' }}>
+                        ₹{effectiveDonationAmount}
+                      </strong>
+                    </div>
+
+                    <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: 14 }}>
+                      {t.donate.modalSub}
+                    </p>
+
+                    <div className="upiQrFrame" style={{ maxWidth: 210, margin: '10px auto 14px' }}>
+                      <img
+                        src={donQr || site.qr_url || '/upi-qr.png'}
+                        alt={`Donation UPI QR ₹${effectiveDonationAmount}`}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+                      <a className="btn btnSecondary btnSm" style={{ flex: 1 }} href={donUpiUri}>
+                        <ExternalLink size={14} /> {t.register.openUpiBtn}
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btnSecondary btnSm"
+                        style={{ flex: 1 }}
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(site.upi_id);
+                          showToast(t.register.copiedUpi);
+                        }}
+                      >
+                        <Copy size={14} /> {site.upi_id}
+                      </button>
+                    </div>
+
+                    {donUtrError && <div className="alertBox alertError">{donUtrError}</div>}
+
+                    <form onSubmit={handleDonationConfirm}>
+                      <div className="field" style={{ marginBottom: 14 }}>
+                        <label>{t.donate.utrLabel}</label>
+                        <input
+                          required
+                          autoFocus
+                          value={donUtr}
+                          onChange={(e) => setDonUtr(e.target.value.toUpperCase())}
+                          placeholder={t.donate.utrPh}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                        <button
+                          type="submit"
+                          className="btn btnPrimary"
+                          style={{ flex: 1 }}
+                          disabled={donSubmitting}
+                        >
+                          {donSubmitting ? t.donate.submittingBtn : t.donate.confirmBtn}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btnSecondary"
+                          disabled={donSubmitting}
+                          onClick={() => setDonModalOpen(false)}
+                        >
+                          {t.donate.cancelBtn}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 15. FAQ */}
+          <section id="faq" className="section">
             <div className="wrap">
               <div className="sectionHead">
                 <span className="eyebrow">{t.faq.eyebrow}</span>
@@ -3301,8 +3933,8 @@ export default function App() {
             </div>
           </section>
 
-          {/* 15. CONTACT SECTION */}
-          <section id="contact" className="section">
+          {/* 16. CONTACT SECTION */}
+          <section id="contact" className="section sectionMuted">
             <div className="wrap">
               <div className="sectionHead">
                 <span className="eyebrow">{t.contact.eyebrow}</span>
@@ -3460,6 +4092,8 @@ export default function App() {
                 <a href="#schedule">{t.nav.schedule}</a>
                 <br />
                 <a href="#volunteer">{t.nav.volunteer}</a>
+                <br />
+                <a href="#donate">{t.nav.donate}</a>
                 <br />
                 <a href="#register">{t.nav.register}</a>
               </p>

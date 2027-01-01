@@ -758,6 +758,49 @@ export async function buildCertificatesZipBlob(
     includedCount += 1;
   }
 
+  const zipBlob = await zip.generateAsync({ type: 'blob' });
+  return { zipBlob, includedCount };
+}
+
+/**
+ * Generates or reuses A4 Landscape certificate PDFs for any list of confirmed/registered
+ * participants directly in browser memory and packages them into a single ZIP file,
+ * without requiring attendance verification or prior Storage uploads.
+ */
+export async function buildDirectCertificatesZipBlob(
+  entries: Array<{ reg: AdminRegistration; cert?: MarathonCertificateRecord }>,
+  meta: PassEventMeta,
+  overrides?: CertificateTemplateOverrides,
+  onProgress?: (done: number, total: number, currentCode: string) => void,
+): Promise<{ zipBlob: Blob; includedCount: number }> {
+  const zip = new JSZip();
+  let includedCount = 0;
+
+  for (let i = 0; i < entries.length; i++) {
+    const { reg, cert } = entries[i];
+    const regCode = (reg.registration_code || cert?.registration_code || `REG-${i + 1}`).trim();
+    if (onProgress) {
+      onProgress(i + 1, entries.length, regCode);
+    }
+
+    let pdfBlob: Blob | null = null;
+    if (cert?.storage_path) {
+      try {
+        pdfBlob = await downloadStoredCertificateBlob(cert.storage_path);
+      } catch {
+        pdfBlob = null;
+      }
+    }
+    if (!pdfBlob) {
+      const generated = await generateCertificatePdfBlob(reg, meta, overrides);
+      pdfBlob = generated.blob;
+    }
+
+    const cleanName = `${regCode}-${sanitizeFileSegment(reg.name)}.pdf`;
+    zip.file(cleanName, pdfBlob);
+    includedCount += 1;
+  }
+
   const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
   return { zipBlob, includedCount };
 }
