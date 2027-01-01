@@ -250,7 +250,7 @@ export async function downloadPassPng(pass: RegPass, meta: PassEventMeta) {
     ['BLOOD GROUP', pass.blood_group || 'Not specified'],
     ['DISTRICT / STATE / PIN', [pass.district, pass.state, pass.pincode].filter(Boolean).join(', ')],
     ['EMERGENCY CONTACT', [pass.emergency_person, pass.emergency || pass.guardian].filter(Boolean).join(' • ') || '—'],
-    ['INSTITUTION / ORG', pass.institution || pass.institution_type || 'Open Participant'],
+    ['ADDRESS', pass.address || pass.district || '—'],
     ['PAYMENT REF / UTR', pass.payment_ref || '—'],
   ];
 

@@ -39,6 +39,8 @@ export type SiteSettings = {
   founder_contact: string;
   lead_coordinator_name: string;
   lead_coordinator_contact: string;
+  event_organizer_name: string;
+  event_organizer_contact: string;
   upi_id: string;
   qr_url: string;
   registration_open: boolean;
@@ -160,6 +162,8 @@ export const DEFAULT_SITE: SiteSettings = {
   founder_contact: '+91 93448 28072',
   lead_coordinator_name: 'Lead Coordinator – Grand Marathon 2027',
   lead_coordinator_contact: '+91 93448 28072',
+  event_organizer_name: 'Vidhyakar S',
+  event_organizer_contact: '+91 88078 07243',
   upi_id: 'nitheeshyuvaraj0@okhdfcbank',
   qr_url: '/upi-qr.png',
   registration_open: true,
@@ -327,7 +331,13 @@ export function sanitizeSiteFromDb(raw: Record<string, unknown>): SiteSettings {
         p.tier?.includes('Age Category Awards') ||
         !p.firstPrize,
     );
-  const prizes = isLegacyPrizes ? DEFAULT_PRIZES : rawPrizes;
+  const prizes = (isLegacyPrizes ? DEFAULT_PRIZES : rawPrizes).map((p) => {
+    const def = DEFAULT_PRIZES.find((d) => d.id === p.id);
+    return {
+      ...p,
+      image: p.image || def?.image || '/prizes/prize-10k.jpg',
+    };
+  });
   const gallery_items =
     Array.isArray(raw.gallery_items) && raw.gallery_items.length > 0
       ? (raw.gallery_items as EventGalleryPhoto[])
@@ -412,6 +422,11 @@ export function sanitizeSiteFromDb(raw: Record<string, unknown>): SiteSettings {
     lead_coordinator_contact: pick(
       'lead_coordinator_contact',
       DEFAULT_SITE.lead_coordinator_contact,
+    ),
+    event_organizer_name: pick('event_organizer_name', DEFAULT_SITE.event_organizer_name),
+    event_organizer_contact: pick(
+      'event_organizer_contact',
+      DEFAULT_SITE.event_organizer_contact,
     ),
     upi_id: String(raw.upi_id ?? DEFAULT_SITE.upi_id).trim() || DEFAULT_SITE.upi_id,
     qr_url: String(raw.qr_url ?? DEFAULT_SITE.qr_url).trim() || DEFAULT_SITE.qr_url,

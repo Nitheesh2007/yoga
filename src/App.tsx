@@ -945,6 +945,11 @@ export default function App() {
           )}
         </div>
 
+        <div className="passMandatoryBanner">
+          <ShieldCheck size={16} aria-hidden="true" />
+          <span>{t.register.pass.mandatoryStrip}</span>
+        </div>
+
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
           <button
             type="button"
@@ -1222,7 +1227,7 @@ export default function App() {
                       {Math.max(
                         0,
                         (stats.max_capacity > 0 ? stats.max_capacity : site.target || 1000) -
-                          stats.total_count,
+                        stats.total_count,
                       ).toLocaleString()}{' '}
                       / {(stats.max_capacity > 0 ? stats.max_capacity : site.target || 1000).toLocaleString()}
                     </span>
@@ -1375,7 +1380,7 @@ export default function App() {
                                   1,
                                   stats.max_capacity > 0 ? stats.max_capacity : site.target || 1000,
                                 )) *
-                                100,
+                              100,
                             ),
                           )}%`,
                         }}
@@ -1437,6 +1442,9 @@ export default function App() {
                         {isRegistrationClosed ? t.info.labels.closed : t.info.labels.open}
                       </span>
                     </div>
+                  </div>
+                  <div className="alertBox alertWarn" style={{ marginTop: 18, marginBottom: 0 }}>
+                    {t.info.mandatoryNotice}
                   </div>
                 </div>
 
@@ -1705,6 +1713,38 @@ export default function App() {
                 <p>{t.rules.lead}</p>
               </div>
 
+              <div className="instructionsGrid">
+                <div className="instructionPanel instructionPanel--general">
+                  <div className="instructionPanelHead">
+                    <CheckCircle2 size={18} aria-hidden="true" />
+                    <h3>{t.rules.generalTitle}</h3>
+                  </div>
+                  <ul className="listCheck">
+                    {t.rules.generalList.map((item) => (
+                      <li key={item}>
+                        <CheckCircle2 size={16} />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="instructionPanel instructionPanel--mandatory">
+                  <div className="instructionPanelHead">
+                    <ShieldCheck size={18} aria-hidden="true" />
+                    <h3>{t.rules.mandatoryTitle}</h3>
+                  </div>
+                  <ul className="listCheck">
+                    {t.rules.mandatoryList.map((item) => (
+                      <li key={item}>
+                        <ShieldCheck size={16} />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
               <div className="grid3">
                 {t.rules.items.map((rule) => (
                   <div className="card" key={rule.title}>
@@ -1728,26 +1768,27 @@ export default function App() {
                 <p>{t.awards.lead}</p>
               </div>
 
-              {/* Common Prize Structure Banner */}
+              {/* Common Prize Structure Podium Showcase */}
               <div className="commonPrizeStrip" aria-label={t.awards.commonTitle}>
                 <div className="commonPrizeHeader">
                   <Trophy size={16} aria-hidden="true" />
                   <span>{t.awards.commonTitle}</span>
                 </div>
-                <div className="commonPrizeTiers">
-                  <div className="commonPrizeBadge commonPrizeBadge--gold">
-                    <span className="rankDot">1st</span>
-                    <span>{t.awards.firstPrize}</span>
-                    <strong>₹3,000</strong>
-                  </div>
-                  <div className="commonPrizeBadge commonPrizeBadge--silver">
+                <div className="podiumTrio">
+                  <div className="podiumStep podiumStep--silver">
                     <span className="rankDot">2nd</span>
-                    <span>{t.awards.secondPrize}</span>
+                    <span className="podiumLabel">{t.awards.secondPrize}</span>
                     <strong>₹2,000</strong>
                   </div>
-                  <div className="commonPrizeBadge commonPrizeBadge--bronze">
+                  <div className="podiumStep podiumStep--gold">
+                    <Trophy size={22} className="podiumHeroIcon" aria-hidden="true" />
+                    <span className="rankDot">1st</span>
+                    <span className="podiumLabel">{t.awards.firstPrize}</span>
+                    <strong>₹3,000</strong>
+                  </div>
+                  <div className="podiumStep podiumStep--bronze">
                     <span className="rankDot">3rd</span>
-                    <span>{t.awards.thirdPrize}</span>
+                    <span className="podiumLabel">{t.awards.thirdPrize}</span>
                     <strong>₹1,000</strong>
                   </div>
                 </div>
@@ -1761,9 +1802,40 @@ export default function App() {
                   const cardTitle = lang === 'ta' ? prz.tierTa || prz.tier : prz.tier;
                   const distanceLabel =
                     prz.distance || cardTitle.match(/^\d+(\.\d+)?\s*KM/i)?.[0] || '';
+                  const prizeImg =
+                    prz.image ||
+                    (distanceLabel.includes('10')
+                      ? '/prizes/prize-10k.jpg'
+                      : distanceLabel.includes('5')
+                        ? '/prizes/prize-5k.jpg'
+                        : '/prizes/prize-3k.jpg');
 
                   return (
                     <article className="prizeCategoryCard" key={prz.id}>
+                      <div
+                        className="prizeMediaWrap"
+                        onClick={() =>
+                          setLightbox({
+                            src: prizeImg,
+                            title: cardTitle,
+                            caption: `${t.awards.firstPrize}: ${firstAmt} • ${t.awards.secondPrize}: ${secondAmt} • ${t.awards.thirdPrize}: ${thirdAmt}`,
+                          })
+                        }
+                      >
+                        <img
+                          src={prizeImg}
+                          alt={cardTitle}
+                          className="prizeMediaImg"
+                          loading="lazy"
+                        />
+                        {distanceLabel && (
+                          <span className="prizeMediaBadge">{distanceLabel}</span>
+                        )}
+                        <span className="prizeMediaZoomHint" aria-hidden="true">
+                          <ZoomIn size={14} />
+                        </span>
+                      </div>
+
                       <div className="prizeCardTop">
                         <div>
                           {distanceLabel && (
@@ -2084,6 +2156,15 @@ export default function App() {
                   <form className="card" noValidate onSubmit={handleRegisterSubmit}>
                     {regError && <div className="alertBox alertError">{regError}</div>}
 
+                    <div className="regNoticeBox">
+                      <strong>{t.register.instructionsTitle}</strong>
+                      <ul>
+                        {t.register.instructionsList.map((note) => (
+                          <li key={note}>{note}</li>
+                        ))}
+                      </ul>
+                    </div>
+
                     {/* Fieldset 1: Race Category (Kaapom Kalingarayan pattern) */}
                     <fieldset className="raceFieldset">
                       <legend className="raceLegend">{t.register.raceLegend}</legend>
@@ -2230,31 +2311,6 @@ export default function App() {
                           {fieldErrors.t_shirt_size && (
                             <span className="errorText">{fieldErrors.t_shirt_size}</span>
                           )}
-                        </div>
-                        <div className="field">
-                          <label>{t.register.fields.institutionType}</label>
-                          <select
-                            value={regForm.institution_type}
-                            onChange={(e) =>
-                              setRegForm({ ...regForm, institution_type: e.target.value })
-                            }
-                          >
-                            {INSTITUTION_TYPES.map((it) => (
-                              <option key={it} value={it}>
-                                {it}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="field">
-                          <label>{t.register.fields.institution}</label>
-                          <input
-                            value={regForm.institution}
-                            onChange={(e) =>
-                              setRegForm({ ...regForm, institution: e.target.value })
-                            }
-                            placeholder={t.register.fields.institutionPh}
-                          />
                         </div>
                       </div>
                     </fieldset>
@@ -2434,29 +2490,31 @@ export default function App() {
                             <span className="errorText">{fieldErrors.emergency_contact}</span>
                           )}
                         </div>
-                        <div
-                          className={`field fieldFull ${fieldErrors.guardian ? 'invalid' : ''}`}
-                        >
-                          <label>
-                            {t.register.fields.guardian}
-                            {isMinor ? ' *' : ''}
-                          </label>
-                          <input
-                            value={regForm.guardian}
-                            onChange={(e) => {
-                              setRegForm({ ...regForm, guardian: e.target.value });
-                              setFieldErrors((p) => ({ ...p, guardian: '' }));
-                            }}
-                            placeholder={t.register.fields.guardianPh}
-                          />
-                          {fieldErrors.guardian && (
-                            <span className="errorText">{fieldErrors.guardian}</span>
-                          )}
-                        </div>
                         {isMinor && (
-                          <div className="fieldFull alertBox alertWarn" style={{ marginBottom: 0 }}>
-                            {t.register.minorAlert}
-                          </div>
+                          <>
+                            <div
+                              className={`field fieldFull ${fieldErrors.guardian ? 'invalid' : ''}`}
+                            >
+                              <label>
+                                {t.register.fields.guardian}
+                                {' *'}
+                              </label>
+                              <input
+                                value={regForm.guardian}
+                                onChange={(e) => {
+                                  setRegForm({ ...regForm, guardian: e.target.value });
+                                  setFieldErrors((p) => ({ ...p, guardian: '' }));
+                                }}
+                                placeholder={t.register.fields.guardianPh}
+                              />
+                              {fieldErrors.guardian && (
+                                <span className="errorText">{fieldErrors.guardian}</span>
+                              )}
+                            </div>
+                            <div className="fieldFull alertBox alertWarn" style={{ marginBottom: 0 }}>
+                              {t.register.minorAlert}
+                            </div>
+                          </>
                         )}
                       </div>
                     </fieldset>
@@ -2710,6 +2768,9 @@ export default function App() {
                     {checkoutError && <div className="alertBox alertError">{checkoutError}</div>}
 
                     <form onSubmit={handleCheckoutConfirm}>
+                      <div className="alertBox alertWarn" style={{ marginBottom: 14 }}>
+                        {t.register.checkoutMandatoryNote}
+                      </div>
                       <div className="field" style={{ marginBottom: 14 }}>
                         <label>{t.register.fields.utr}</label>
                         <input
@@ -2884,6 +2945,27 @@ export default function App() {
                   )}
                 </div>
               )}
+
+              {/* Join And Support Agriculture Banner */}
+              <div className="joinAgriCard">
+                <div className="joinAgriContent">
+                  <span className="eyebrow" style={{ marginBottom: 4 }}>
+                    {t.joinAgri.eyebrow}
+                  </span>
+                  <h3>{t.joinAgri.heading}</h3>
+                  <p>{t.joinAgri.desc}</p>
+                </div>
+                <a
+                  href="https://namma-uzhavargal26.vercel.app/#join"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btnPrimary"
+                >
+                  <HeartHandshake size={17} />
+                  {t.joinAgri.btn}
+                  <ExternalLink size={15} />
+                </a>
+              </div>
             </div>
           </section>
 
@@ -3116,6 +3198,18 @@ export default function App() {
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, color: 'var(--accent)' }}
                     >
                       <Phone size={15} /> {site.lead_coordinator_contact}
+                    </a>
+                  </div>
+                  <div className="card">
+                    <span className="eyebrow">{t.contact.organizerRole}</span>
+                    <h4 style={{ fontSize: '1.15rem', marginBottom: 6 }}>
+                      {site.event_organizer_name}
+                    </h4>
+                    <a
+                      href={`tel:${site.event_organizer_contact.replace(/\s+/g, '')}`}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, color: 'var(--accent)' }}
+                    >
+                      <Phone size={15} /> {site.event_organizer_contact}
                     </a>
                   </div>
                 </div>

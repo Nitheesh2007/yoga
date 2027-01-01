@@ -2734,6 +2734,24 @@ export function AdminPanel({
                   }
                 />
               </div>
+              <div className="field">
+                <label>Event Organizer Name</label>
+                <input
+                  value={draft.event_organizer_name}
+                  onChange={(e) =>
+                    setDraft({ ...draft, event_organizer_name: e.target.value })
+                  }
+                />
+              </div>
+              <div className="field">
+                <label>Event Organizer Contact</label>
+                <input
+                  value={draft.event_organizer_contact}
+                  onChange={(e) =>
+                    setDraft({ ...draft, event_organizer_contact: e.target.value })
+                  }
+                />
+              </div>
               <div className="field fieldFull">
                 <label>About Event</label>
                 <textarea

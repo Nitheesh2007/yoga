@@ -212,6 +212,8 @@ insert into public.site_settings(id,data) values (
     'founder_contact', '+91 93448 28072',
     'lead_coordinator_name', 'Lead Coordinator – Grand Marathon 2027',
     'lead_coordinator_contact', '+91 93448 28072',
+    'event_organizer_name', 'Vidhyakar S',
+    'event_organizer_contact', '+91 88078 07243',
     'upi_id', 'nitheeshyuvaraj0@okhdfcbank',
     'qr_url', '/upi-qr.png',
     'registration_open', 'true',

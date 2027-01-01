@@ -116,6 +116,8 @@ export const COPY = {
         closed: 'Closed',
       },
       aboutTitle: 'About GRAND MARATHON 2027',
+      mandatoryNotice:
+        'Mandatory Check-In: Report from 5:00 AM on Race Day (7 June 2027) with your MY27 QR Pass and valid Photo ID. Venue attendance verification is mandatory for BIB collection & Finisher Benefits.',
       eligibleGroupsTitle: 'Open to Everyone — Who Can Join?',
       eligibleGroups: [
         'Men & Women (All Fitness Levels)',
@@ -177,6 +179,21 @@ export const COPY = {
       eyebrow: 'RULES & SAFETY',
       heading: 'Marathon Rules and Guidelines',
       lead: 'Simple guidelines so every runner enjoys a safe, fair, and inspiring race morning.',
+      generalTitle: 'General Instructions',
+      generalList: [
+        'Arrive rested, hydrated, and dressed in comfortable athletic attire and running shoes.',
+        'Wear the Official Event T-Shirt and pin your assigned running BIB visibly on your chest.',
+        'Support the World Environment Day pledge: dispose of water cups only in designated bins.',
+        'Join the guided warm-up session at 6:15 AM and clear the finish area promptly after refreshments.',
+      ],
+      mandatoryTitle: 'Mandatory Race-Day Instructions',
+      mandatoryList: [
+        'Online registration with verified UPI payment and MY27-* Registration ID must be completed before 1 May 2027.',
+        'Reporting from 5:00 AM and carrying your MY27 QR Confirmation Pass + Photo ID is mandatory for BIB collection.',
+        'Registrations are personal and non-transferable; fees are non-refundable and T-shirt sizes cannot be changed after submission.',
+        'Participants under 18 years must provide Parent / Guardian details and mandatory parental consent.',
+        'Cycles, motorised vehicles, pets, or unauthorised pacers are strictly prohibited on the course; follow route marshals at all times.',
+      ],
       items: [
         {
           title: 'Eligibility Requirements',
@@ -375,14 +392,14 @@ export const COPY = {
         state: 'State *',
         pincode: 'Pincode *',
         pincodePh: '6-digit pincode',
-        phone: 'WhatsApp / Mobile No *',
+        phone: 'WhatsApp No *',
         phonePh: '10-digit mobile number',
         email: 'Email ID *',
         emailPh: 'runner@example.com',
-        emergencyPerson: 'Emergency Contact Name *',
-        emergencyPersonPh: 'Parent / spouse / friend name',
-        emergency: 'Emergency Contact Phone *',
-        emergencyPh: '10-digit phone number',
+        emergencyPerson: 'Name *',
+        emergencyPersonPh: 'Emergency contact name',
+        emergency: 'Phone Number *',
+        emergencyPh: '10-digit number',
         guardian: 'Parent / Guardian Name (Required if under 18)',
         guardianPh: 'Parent or guardian full name',
         utr: 'UPI Transaction ID / UTR *',
@@ -423,6 +440,15 @@ export const COPY = {
       ],
       minorAlert:
         'Participant is under 18 years old: Parent / Guardian name and consent are mandatory.',
+      instructionsTitle: 'General & Mandatory Registration Instructions',
+      instructionsList: [
+        'Enter your exact full name and Date of Birth (printed on your BIB pass & certificate records).',
+        'Verify your T-shirt size carefully — size changes are not permitted after registration.',
+        'Keep your 10-digit WhatsApp number accurate to download your confirmation pass anytime.',
+        'Registration completes only after genuine UPI UTR submission (duplicate references are blocked).',
+      ],
+      checkoutMandatoryNote:
+        'Mandatory: Pay the exact category fee via UPI and enter your valid 12-digit Transaction ID / UTR. Duplicate or unverified references will be rejected.',
       submitPay: 'Register & Pay',
       submitFree: 'Register',
       submitClosed: 'Registration Closed',
@@ -458,6 +484,8 @@ export const COPY = {
         verified: 'Confirmed',
         pending: 'Pending Verification',
         failed: 'Failed',
+        mandatoryStrip:
+          'Mandatory Race-Day Check-In: Present this MY27 QR Pass (printed or mobile) + valid Photo ID at Sri Amman Kalaiarangam from 5:00 AM on 7 June 2027 for BIB collection & attendance verification.',
         labels: {
           id: 'Registration ID',
           name: 'Runner Name',
@@ -487,6 +515,7 @@ export const COPY = {
       mapsBtn: 'Google Maps Directions',
       founderRole: 'Founder',
       coordinatorRole: 'Lead Coordinator',
+      organizerRole: 'Event Organizer',
     },
     footer: {
       motto: 'Run for Fitness. Run for Unity. Run for a Better Tomorrow.',
@@ -495,6 +524,12 @@ export const COPY = {
       notice:
         'NAMMA UZHAVARGAL FOUNDATION • GRAND MARATHON 2027 (World Environment Day Edition) • 7 June 2027 • Sri Amman Kalaiarangam, Near Kombanai Pudur Bus Stop, Kolathupalayam, Erode – 638152, Tamil Nadu.',
       topBtn: 'Back to Top',
+    },
+    joinAgri: {
+      eyebrow: 'NAMMA UZHAVARGAL FOUNDATION MISSION',
+      heading: 'Join And Support Agriculture',
+      desc: 'Become a part of Namma Uzhavargal Foundation’s community initiative to support farmers, sustainable agriculture, and greenery.',
+      btn: 'Join And Support Agriculture',
     },
     admin: {
       eyebrow: 'PROTECTED ORGANISER PORTAL',
@@ -651,6 +686,8 @@ export const COPY = {
         closed: 'மூடப்பட்டது',
       },
       aboutTitle: 'மாபெரும் மாரத்தான் 2027 பற்றி',
+      mandatoryNotice:
+        'கட்டாய வருகைப் பதிவு: நிகழ்வு நாளில் (7 ஜூன் 2027) காலை 5:00 AM மணிக்குள் MY27 QR சீட்டு மற்றும் செல்லுபடியாகும் புகைப்பட அடையாள அட்டையுடன் வர வேண்டும். BIB பெற வருகை சரிபார்ப்பு கட்டாயம்.',
       eligibleGroupsTitle: 'யாரெல்லாம் பங்கேற்கலாம்? (அனைவருக்கும் திறந்த நிகழ்வு)',
       eligibleGroups: [
         'ஆண்கள் & பெண்கள் (அனைத்து உடற்பயிற்சி நிலைகளும்)',
@@ -712,6 +749,21 @@ export const COPY = {
       eyebrow: 'விதிமுறைகள் & பாதுகாப்பு',
       heading: 'மாரத்தான் விதிமுறைகள் & வழிகாட்டுதல்கள்',
       lead: 'அனைத்துப் பங்கேற்பாளர்களும் பாதுகாப்பாகவும் மகிழ்ச்சியாகவும் ஓட கீழ்க்காணும் விதிகளைப் பின்பற்றவும்.',
+      generalTitle: 'பொது அறிவுறுத்தல்கள் (General Instructions)',
+      generalList: [
+        'தளர்வான விளையாட்டு ஆடை மற்றும் தகுந்த ஓட்ட காலணிகளுடன் (Running Shoes) வரவும்.',
+        'அதிகாரப்பூர்வ நிகழ்வு டி-ஷர்ட் அணிந்து, BIB எண்ணை மார்புப் பகுதியில் தெளிவாகப் பொருத்தவும்.',
+        'உலக சுற்றுச்சூழல் தின உறுதிமொழியாக, குடிநீர் குவளைகளைக் குப்பைத் தொட்டிகளில் மட்டுமே போடவும்.',
+        'காலை 6:15 AM Warm-Up பயிற்சியில் கலந்துகொண்டு பாதை வழிகாட்டிகளைப் பின்பற்றவும்.',
+      ],
+      mandatoryTitle: 'கட்டாய விதிமுறைகள் (Mandatory Instructions)',
+      mandatoryList: [
+        '1 மே 2027-க்குள் ஆன்லைன் பதிவு, UPI கட்டணம் மற்றும் MY27-* பதிவு எண் பெற்றிருப்பது கட்டாயம்.',
+        'காலை 5:00 AM முதல் MY27 QR சீட்டு மற்றும் புகைப்பட அடையாள அட்டையைக் காண்பித்த பிறகே BIB வழங்கப்படும்.',
+        'பதிவுகள் தனிநபருக்கு மட்டுமே; கட்டணம் திரும்பத் தரப்படாது மற்றும் டி-ஷர்ட் அளவு மாற்றப்படாது.',
+        '18 வயதுக்குட்பட்டோருக்கு பெற்றோர் / பாதுகாவலர் பெயர் மற்றும் சம்மதம் கட்டாயம்.',
+        'ஓட்டப் பாதையில் மிதிவண்டி, இருசக்கர வாகனங்கள் மற்றும் அனுமதியற்ற நபர்களுக்கு அனுமதியில்லை.',
+      ],
       items: [
         {
           title: 'தகுதி விதிகள்',
@@ -909,14 +961,14 @@ export const COPY = {
         state: 'மாநிலம் *',
         pincode: 'அஞ்சல் குறியீடு (Pincode) *',
         pincodePh: '6 இலக்க அஞ்சல் குறியீடு',
-        phone: 'WhatsApp / கைபேசி எண் *',
+        phone: 'WhatsApp எண் *',
         phonePh: '10 இலக்க கைபேசி எண்',
         email: 'மின்னஞ்சல் *',
         emailPh: 'runner@example.com',
-        emergencyPerson: 'அவசரத் தொடர்பு நபர் பெயர் *',
-        emergencyPersonPh: 'பெற்றோர் / குடும்பத்தினர் பெயர்',
-        emergency: 'அவசரத் தொடர்பு எண் *',
-        emergencyPh: '10 இலக்க அவசர எண்',
+        emergencyPerson: 'பெயர் *',
+        emergencyPersonPh: 'அவசரத் தொடர்பு நபர் பெயர்',
+        emergency: 'தொலைபேசி எண் *',
+        emergencyPh: '10 இலக்க எண்',
         guardian: 'பெற்றோர் / பாதுகாவலர் பெயர் (18 வயதுக்குட்பட்டவர்களுக்கு அவசியம்)',
         guardianPh: 'பெற்றோர் அல்லது பாதுகாவலர் பெயர்',
         utr: 'UPI பரிவர்த்தனை எண் / UTR *',
@@ -955,6 +1007,15 @@ export const COPY = {
       ],
       minorAlert:
         '18 வயதுக்குட்பட்ட பங்கேற்பாளர்: பெற்றோர் / பாதுகாவலர் பெயர் மற்றும் சம்மதம் கட்டாயம்.',
+      instructionsTitle: 'பதிவு செய்வதற்கான பொது & கட்டாய அறிவுறுத்தல்கள்',
+      instructionsList: [
+        'உங்கள் முழுப் பெயர் மற்றும் பிறந்த தேதியைச் சரியாக உள்ளிடவும் (சான்றிதழ் & BIB-க்கு இதுவே பயன்படும்).',
+        'டி-ஷர்ட் அளவைக் கவனமாகத் தேர்வு செய்யவும் — பதிவுக்குப் பிறகு மாற்ற இயலாது.',
+        'உங்கள் 10 இலக்க WhatsApp எண்ணைச் சரியாகக் கொடுக்கவும் (உறுதிப்படுத்தல் சீட்டு பதிவிறக்க உதவும்).',
+        'சரியான UPI பிரிவுக் கட்டணத்தைச் செலுத்தி உண்மையான UTR எண்ணை உள்ளிடவும் (போலி/நகல் எண்கள் ஏற்கப்படாது).',
+      ],
+      checkoutMandatoryNote:
+        'கட்டாயம்: சரியான பிரிவுக் கட்டணத்தை UPI மூலம் செலுத்தி, 12 இலக்க UTR எண்ணை மட்டும் உள்ளிடவும். போலி அல்லது ஏற்கனவே பயன்படுத்திய UTR எண்கள் நிராகரிக்கப்படும்.',
       submitPay: 'பதிவு செய் & கட்டணம் செலுத்து',
       submitFree: 'பதிவு செய்',
       submitClosed: 'பதிவு மூடப்பட்டது',
@@ -989,6 +1050,8 @@ export const COPY = {
         verified: 'உறுதி செய்யப்பட்டது',
         pending: 'சரிபார்ப்பு நிலுவையில்',
         failed: 'தோல்வி',
+        mandatoryStrip:
+          'கட்டாய வருகை விதி: 7 ஜூன் 2027 காலை 5:00 AM மணிக்குள் ஸ்ரீ அம்மன் கலையரங்கத்திற்கு இந்த MY27 QR சீட்டு மற்றும் புகைப்பட அடையாள அட்டையுடன் வருகை தரவும்.',
         labels: {
           id: 'பதிவு எண்',
           name: 'பங்கேற்பாளர் பெயர்',
@@ -1018,6 +1081,7 @@ export const COPY = {
       mapsBtn: 'Google Maps வழித்தடம்',
       founderRole: 'நிறுவனர்',
       coordinatorRole: 'தலைமை ஒருங்கிணைப்பாளர்',
+      organizerRole: 'நிகழ்வு அமைப்பாளர் (Event Organizer)',
     },
     footer: {
       motto: 'உடல் நலத்திற்காக ஓடுவோம். ஒற்றுமைக்காக ஓடுவோம். சிறந்த நாளைக்காக ஓடுவோம்.',
@@ -1026,6 +1090,12 @@ export const COPY = {
       notice:
         'நம்ம உழவர்கள் அறக்கட்டளை • மாபெரும் மாரத்தான் 2027 (உலக சுற்றுச்சூழல் தினம்) • 7 ஜூன் 2027 • ஸ்ரீ அம்மன் கலையரங்கம், கொம்பனைப் புதூர் பேருந்து நிறுத்தம் அருகில், கொளத்துப்பாளையம், ஈரோடு – 638152.',
       topBtn: 'மேலே செல்',
+    },
+    joinAgri: {
+      eyebrow: 'நம்ம உழவர்கள் அறக்கட்டளை இயக்கம்',
+      heading: 'இணைந்து விவசாயத்தை ஆதரிக்கவும் (Join And Support Agriculture)',
+      desc: 'விவசாயிகள் மற்றும் பசுமை வளர்ச்சியை ஊக்குவிக்கும் நம்ம உழவர்கள் அறக்கட்டளையின் சமூக முயற்சியில் நீங்களும் இணையுங்கள்.',
+      btn: 'Join And Support Agriculture',
     },
     admin: {
       eyebrow: 'பாதுகாக்கப்பட்ட நிர்வாகப் பலகம்',

@@ -264,6 +264,7 @@ export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
 export type PrizeEntry = {
   id: string;
   distance?: string;
+  image?: string;
   tier: string;
   tierTa: string;
   division: string;
@@ -279,6 +280,7 @@ export const DEFAULT_PRIZES: PrizeEntry[] = [
   {
     id: 'prz-10k',
     distance: '10 KM',
+    image: '/prizes/prize-10k.jpg',
     tier: '10 KM Marathon',
     tierTa: '10 கி.மீ மாரத்தான்',
     division: "Men's Category & Women's Category",
@@ -292,6 +294,7 @@ export const DEFAULT_PRIZES: PrizeEntry[] = [
   {
     id: 'prz-5k',
     distance: '5 KM',
+    image: '/prizes/prize-5k.jpg',
     tier: '5 KM Marathon',
     tierTa: '5 கி.மீ மாரத்தான்',
     division: "Men's Category & Women's Category",
@@ -305,6 +308,7 @@ export const DEFAULT_PRIZES: PrizeEntry[] = [
   {
     id: 'prz-3k',
     distance: '3 KM',
+    image: '/prizes/prize-3k.jpg',
     tier: '3 KM Fun Run',
     tierTa: '3 கி.மீ வேடிக்கை ஓட்டம்',
     division: "Men's Category & Women's Category",
