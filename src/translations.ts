@@ -79,10 +79,12 @@ export const COPY = {
       limitedSlotsLabel: 'Slots Available',
       feesTitle: 'Registration Fees',
       prizesTitle: 'Cash Prizes (3 KM, 5 KM & 10 KM — Men & Women Separately)',
+      totalPrizeLabel: 'Total Cash Prizes Worth',
+      totalPrizeSub: '18 Winners Across 3 KM, 5 KM & 10 KM (Men & Women Separately)',
       inclusivePill:
         'OPEN TO EVERYONE • 1.5 KM Awareness Walk + Top 3 Cash Prizes for 3 KM, 5 KM & 10 KM',
       marqueeText:
-        'LIMITED REGISTRATIONS: ONLY 1,000 PARTICIPANTS • GRAND MARATHON 2027 (7 JUNE 2027) • 1.5 KM WALK ₹299 • 3 KM RUN ₹499 • 5 KM MARATHON ₹499 • 10 KM PRO ₹599 • CASH PRIZES ₹3,000 / ₹2,000 / ₹1,000',
+        'LIMITED REGISTRATIONS: ONLY 1,000 PARTICIPANTS • GRAND MARATHON 2027 (7 JUNE 2027) • TOTAL PRIZES WORTH ₹36,000 • 1.5 KM WALK ₹299 • 3 KM RUN ₹499 • 5 KM MARATHON ₹499 • 10 KM PRO ₹599',
       closedBanner: 'ONLINE REGISTRATION IS CURRENTLY CLOSED.',
       ctaRegister: 'REGISTER NOW',
       ctaCategories: 'VIEW RACE CATEGORIES',
@@ -726,10 +728,12 @@ export const COPY = {
       limitedSlotsLabel: 'மீதமுள்ள இடங்கள்',
       feesTitle: 'பதிவுக் கட்டணங்கள்',
       prizesTitle: 'ரொக்கப் பரிசுகள் (3 கி.மீ, 5 கி.மீ & 10 கி.மீ — ஆண்கள் & பெண்கள் தனித்தனியே)',
+      totalPrizeLabel: 'மொத்த ரொக்கப் பரிசு மதிப்பு',
+      totalPrizeSub: '3 கி.மீ, 5 கி.மீ & 10 கி.மீ (ஆண்கள் & பெண்கள் தனித்தனியே • 18 வெற்றியாளர்கள்)',
       inclusivePill:
         'அனைவருக்கும் திறந்த நிகழ்வு • 1.5 கி.மீ விழிப்புணர்வு நடை + 3 கி.மீ, 5 கி.மீ & 10 கி.மீ பிரிவுகளுக்கு முதல் 3 ரொக்கப் பரிசுகள்!',
       marqueeText:
-        'வரையறுக்கப்பட்ட பதிவுகள்: 1,000 பங்கேற்பாளர்கள் மட்டுமே • மாபெரும் மாரத்தான் 2027 (7 ஜூன் 2027) • 1.5 கி.மீ ₹299 • 3 கி.மீ ₹499 • 5 கி.மீ ₹499 • 10 கி.மீ ₹599 • ரொக்கப் பரிசு ₹3,000 / ₹2,000 / ₹1,000',
+        'வரையறுக்கப்பட்ட பதிவுகள்: 1,000 பங்கேற்பாளர்கள் மட்டுமே • மாபெரும் மாரத்தான் 2027 (7 ஜூன் 2027) • மொத்தப் பரிசு மதிப்பு ₹36,000 • 1.5 கி.மீ ₹299 • 3 கி.மீ ₹499 • 5 கி.மீ ₹499 • 10 கி.மீ ₹599',
       closedBanner: 'ஆன்லைன் பதிவு தற்போது மூடப்பட்டுள்ளது.',
       ctaRegister: 'இப்போது பதிவு செய்க',
       ctaCategories: 'பந்தயப் பிரிவுகளைப் பார்க்க',

@@ -320,6 +320,27 @@ export default function App() {
     [site.categories],
   );
 
+  const prizeSummary = useMemo(() => {
+    const parseInr = (val?: string) => Number(String(val || '').replace(/[^0-9]/g, '')) || 0;
+    let totalWorth = 0;
+    let winnerCount = 0;
+    for (const p of site.prizes) {
+      const p1 = parseInr(p.firstPrize || '3000');
+      const p2 = parseInr(p.secondPrize || '2000');
+      const p3 = parseInr(p.thirdPrize || '1000');
+      const hasBothDivisions =
+        (p.division || '').toLowerCase().includes('men') &&
+        (p.division || '').toLowerCase().includes('women');
+      const multiplier = hasBothDivisions ? 2 : 1;
+      totalWorth += (p1 + p2 + p3) * multiplier;
+      winnerCount += 3 * multiplier;
+    }
+    return {
+      totalWorth: totalWorth > 0 ? totalWorth : 36000,
+      winnerCount: winnerCount > 0 ? winnerCount : 18,
+    };
+  }, [site.prizes]);
+
   const selectedCategoryObj = useMemo(
     () =>
       activeCategories.find((c) => c.name === selectedCategory) ||
@@ -1488,7 +1509,13 @@ export default function App() {
                       </div>
                     </div>
                     <div className="heroPricesSection">
-                      <span className="heroPricesHeading">{t.hero.prizesTitle}</span>
+                      <div className="heroPrizeHeadRow">
+                        <span className="heroPricesHeading">{t.hero.prizesTitle}</span>
+                        <span className="heroTotalPrizeBadge">
+                          <Trophy size={13} aria-hidden="true" />
+                          {t.hero.totalPrizeLabel}: ₹{prizeSummary.totalWorth.toLocaleString('en-IN')}
+                        </span>
+                      </div>
                       <div className="heroPricePills">
                         <span className="heroPrizeChip heroPrizeChip--gold">1st: ₹3,000</span>
                         <span className="heroPrizeChip heroPrizeChip--silver">2nd: ₹2,000</span>
@@ -1730,6 +1757,14 @@ export default function App() {
                 <span className="eyebrow">{t.categories.eyebrow}</span>
                 <h2>{t.categories.heading}</h2>
                 <p>{t.categories.lead}</p>
+                <div className="totalPrizeBannerChip">
+                  <Trophy size={16} aria-hidden="true" />
+                  <span>
+                    {t.hero.totalPrizeLabel}:{' '}
+                    <strong>₹{prizeSummary.totalWorth.toLocaleString('en-IN')}</strong> ({prizeSummary.winnerCount}{' '}
+                    {lang === 'ta' ? 'ரொக்கப் பரிசுகள்' : 'Cash Winners'})
+                  </span>
+                </div>
               </div>
 
               <div className="grid4">
@@ -2051,6 +2086,16 @@ export default function App() {
 
               {/* Common Prize Structure Podium Showcase */}
               <div className="commonPrizeStrip" aria-label={t.awards.commonTitle}>
+                <div className="totalPrizeHeroCallout">
+                  <Trophy size={20} className="podiumHeroIcon" aria-hidden="true" />
+                  <div>
+                    <span className="totalPrizeCalloutLabel">{t.hero.totalPrizeLabel}</span>
+                    <strong className="totalPrizeCalloutValue">
+                      ₹{prizeSummary.totalWorth.toLocaleString('en-IN')}
+                    </strong>
+                    <span className="totalPrizeCalloutSub">{t.hero.totalPrizeSub}</span>
+                  </div>
+                </div>
                 <div className="commonPrizeHeader">
                   <Trophy size={16} aria-hidden="true" />
                   <span>{t.awards.commonTitle}</span>
