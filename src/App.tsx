@@ -58,6 +58,12 @@ import {
   type PassEventMeta,
   type RegPass,
 } from './passGenerator';
+import {
+  downloadVolunteerIdCardPng,
+  getVolunteerCode,
+  getVolunteerVerifyUrl,
+  isVolunteerApproved,
+} from './volunteerCardGenerator';
 import { AdminPanel } from './AdminPanel';
 import {
   computeAgeFromDob,
@@ -200,6 +206,11 @@ export default function App() {
   const [volSubmitting, setVolSubmitting] = useState(false);
   const [volError, setVolError] = useState('');
   const [volSuccess, setVolSuccess] = useState(false);
+  const [volLookupPhone, setVolLookupPhone] = useState('');
+  const [volLookupLoading, setVolLookupLoading] = useState(false);
+  const [volLookupError, setVolLookupError] = useState('');
+  const [volLookupCard, setVolLookupCard] = useState<VolunteerRecord | null>(null);
+  const [volCardQr, setVolCardQr] = useState('');
 
   // Admin State
   const [session, setSession] = useState<Session | null>(null);
@@ -411,6 +422,10 @@ export default function App() {
       setVerifyCodeInput(vCode.toUpperCase());
       runVerificationLookup(vCode);
     }
+    const volParam = params.get('vol');
+    if (volParam) {
+      runVolunteerQrLookup(volParam);
+    }
     if (window.location.pathname === '/admin' || params.get('admin') === '1') {
       setView('admin');
     }
@@ -446,6 +461,17 @@ export default function App() {
         ]),
     ).then((entries) => setLookupQrs(Object.fromEntries(entries)));
   }, [lookupPasses]);
+
+  useEffect(() => {
+    if (!volLookupCard || !isVolunteerApproved(volLookupCard)) {
+      setVolCardQr('');
+      return;
+    }
+    const volCode = getVolunteerCode(volLookupCard);
+    generateQrDataUrl(getVolunteerVerifyUrl(volCode))
+      .then(setVolCardQr)
+      .catch(() => setVolCardQr(''));
+  }, [volLookupCard]);
 
   const isRegistrationClosed =
     !site.registration_open ||
@@ -578,7 +604,7 @@ export default function App() {
     if (!/^[6-9][0-9]{9}$/.test(phoneDigits)) {
       errs.phone = 'Enter a valid 10-digit WhatsApp / mobile number.';
     }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(regForm.email.trim())) {
+    if (regForm.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(regForm.email.trim())) {
       errs.email = 'Please enter a valid email ID.';
     }
     if (!regForm.emergency_person.trim()) {
@@ -767,6 +793,48 @@ export default function App() {
     await completeRegistrationSubmission(utrClean);
   };
 
+  const runVolunteerQrLookup = async (volCodeRaw: string) => {
+    const clean = volCodeRaw.trim().toUpperCase();
+    if (!clean || !configured) return;
+    setVolLookupLoading(true);
+    setVolLookupError('');
+    const { data, error } = await supabase.rpc('verify_volunteer_code', { p_code: clean });
+    setVolLookupLoading(false);
+    if (error || !data || !data.found) {
+      setVolLookupCard(null);
+      setVolLookupError(t.volunteer.cardNotFound);
+      return;
+    }
+    setVolLookupCard(data as VolunteerRecord);
+    window.setTimeout(() => {
+      const el = document.getElementById('volunteer');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 120);
+  };
+
+  const handleVolunteerLookup = async (e: FormEvent) => {
+    e.preventDefault();
+    setVolLookupError('');
+    setVolLookupCard(null);
+    const digits = volLookupPhone.replace(/\D/g, '');
+    if (digits.length !== 10) {
+      setVolLookupError('Please enter a valid 10-digit registered mobile number.');
+      return;
+    }
+    setVolLookupLoading(true);
+    const { data, error } = await supabase.rpc('lookup_volunteer_card', { p_mobile: digits });
+    setVolLookupLoading(false);
+    if (error) {
+      setVolLookupError(error.message);
+      return;
+    }
+    if (!data || !data.found) {
+      setVolLookupError(t.volunteer.cardNotFound);
+      return;
+    }
+    setVolLookupCard(data as VolunteerRecord);
+  };
+
   const handleVolunteerSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setVolError('');
@@ -806,6 +874,9 @@ export default function App() {
       return;
     }
     setVolSuccess(true);
+    setVolLookupPhone(mobileDigits);
+    setVolLookupCard(null);
+    setVolLookupError('');
     setVolForm({
       full_name: '',
       mobile: '',
@@ -1042,13 +1113,16 @@ export default function App() {
             <button
               type="button"
               className="btn btnSm topbarAdminBtn"
+              aria-label={view === 'public' ? t.nav.admin : t.admin.backToSite}
               onClick={() => {
                 setView(view === 'public' ? 'admin' : 'public');
                 refreshAllData();
               }}
             >
               <Lock size={14} />
-              {view === 'public' ? t.nav.admin : t.admin.backToSite}
+              <span className="topbarAdminLabel">
+                {view === 'public' ? t.nav.admin : t.admin.backToSite}
+              </span>
             </button>
 
             {view === 'public' && (
@@ -3057,6 +3131,136 @@ export default function App() {
                   </div>
                 </div>
               </form>
+
+              {/* Volunteer Approval Check & ID Card Download (Unlocked Only After Admin Approval) */}
+              <div className="verifyCard" style={{ marginTop: 24 }}>
+                <span className="eyebrow">VOLUNTEER CREDENTIAL</span>
+                <h3 style={{ fontSize: '1.45rem', marginBottom: 6 }}>{t.volunteer.cardTitle}</h3>
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: 14 }}>
+                  {t.volunteer.cardSub}
+                </p>
+                <form className="verifyForm" onSubmit={handleVolunteerLookup}>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={volLookupPhone}
+                    onChange={(e) => setVolLookupPhone(e.target.value.replace(/\D/g, ''))}
+                    placeholder={t.volunteer.cardPhonePh}
+                    style={{
+                      flex: 1,
+                      padding: '11px 14px',
+                      borderRadius: 10,
+                      border: '1px solid var(--border-strong)',
+                      background: 'var(--input-bg)',
+                    }}
+                  />
+                  <button type="submit" className="btn btnPrimary" disabled={volLookupLoading}>
+                    <Search size={15} />
+                    {volLookupLoading ? t.volunteer.cardChecking : t.volunteer.cardCheckBtn}
+                  </button>
+                </form>
+
+                {volLookupError && <div className="alertBox alertError">{volLookupError}</div>}
+
+                {volLookupCard && !isVolunteerApproved(volLookupCard) && (
+                  <div className="alertBox alertWarn" style={{ marginBottom: 0 }}>
+                    <strong>
+                      {volLookupCard.full_name} ({getVolunteerCode(volLookupCard)}) —{' '}
+                      {t.volunteer.cardPendingBadge}
+                    </strong>
+                    <div style={{ marginTop: 4 }}>{t.volunteer.cardPendingMsg}</div>
+                  </div>
+                )}
+
+                {volLookupCard && isVolunteerApproved(volLookupCard) && (
+                  <div className="passCard" style={{ marginTop: 14 }}>
+                    <div className="passHeader">
+                      <div>
+                        <span className="eyebrow">{effectiveSite.organiser}</span>
+                        <h3 style={{ fontSize: '1.4rem' }}>{effectiveSite.title} — VOLUNTEER</h3>
+                        <p style={{ color: 'var(--muted)', fontSize: '0.86rem' }}>
+                          {effectiveSite.date} • {effectiveSite.venue}
+                        </p>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--accent)' }}>
+                          {getVolunteerCode(volLookupCard)}
+                        </div>
+                        <span className="statusPill statusPill--confirmed">
+                          {t.volunteer.cardApprovedBadge} ({volLookupCard.status.toUpperCase()})
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="passBodyGrid">
+                      <div className="passFieldsGrid">
+                        <div className="passField">
+                          <small>Volunteer Name</small>
+                          <strong>{volLookupCard.full_name}</strong>
+                        </div>
+                        <div className="passField">
+                          <small>Role / Duty</small>
+                          <strong style={{ color: 'var(--accent)' }}>{volLookupCard.interest}</strong>
+                        </div>
+                        <div className="passField">
+                          <small>Availability</small>
+                          <strong>{volLookupCard.availability}</strong>
+                        </div>
+                        <div className="passField">
+                          <small>District</small>
+                          <strong>{volLookupCard.district}</strong>
+                        </div>
+                        <div className="passField">
+                          <small>Mobile</small>
+                          <strong>{volLookupCard.mobile}</strong>
+                        </div>
+                        <div className="passField">
+                          <small>Email</small>
+                          <strong>{volLookupCard.email || '—'}</strong>
+                        </div>
+                        <div className="passField" style={{ gridColumn: '1 / -1' }}>
+                          <small>{t.volunteer.cardOrganizerLabel}</small>
+                          <strong>
+                            {site.event_organizer_name} — Event Organizer (
+                            {site.event_organizer_contact})
+                          </strong>
+                        </div>
+                      </div>
+
+                      {volCardQr && (
+                        <div className="passQrWrap">
+                          <img src={volCardQr} alt="Volunteer QR Verification" className="passQrImg" />
+                          <small>{getVolunteerCode(volLookupCard)}</small>
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
+                      <button
+                        type="button"
+                        className="btn btnPrimary btnSm"
+                        onClick={() =>
+                          downloadVolunteerIdCardPng(volLookupCard, {
+                            ...passMeta,
+                            organizerName: site.event_organizer_name,
+                            organizerContact: site.event_organizer_contact,
+                          })
+                        }
+                      >
+                        <Download size={14} /> {t.volunteer.cardDownloadBtn}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btnSecondary btnSm"
+                        onClick={() => window.print()}
+                      >
+                        <Printer size={14} /> {t.volunteer.cardPrintBtn}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </section>
 

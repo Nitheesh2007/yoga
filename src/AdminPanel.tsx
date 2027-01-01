@@ -36,6 +36,11 @@ import {
 } from './eventContent';
 import { downloadPassPng, type PassEventMeta } from './passGenerator';
 import {
+  downloadVolunteerIdCardPng,
+  getVolunteerCode,
+  isVolunteerApproved,
+} from './volunteerCardGenerator';
+import {
   buildCertificatesZipBlob,
   createCertificateSignedPreviewUrl,
   downloadBlob,
@@ -2480,6 +2485,7 @@ export function AdminPanel({
               <table>
                 <thead>
                   <tr>
+                    <th>Volunteer ID</th>
                     <th>Full Name</th>
                     <th>Mobile</th>
                     <th>Email</th>
@@ -2491,53 +2497,75 @@ export function AdminPanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {adminVolunteers.map((v) => (
-                    <tr key={v.id}>
-                      <td><strong>{v.full_name}</strong></td>
-                      <td>{v.mobile}</td>
-                      <td>{v.email || '-'}</td>
-                      <td>{v.district}</td>
-                      <td>{v.interest}</td>
-                      <td>{v.availability}</td>
-                      <td>
-                        <span
-                          className={`statusPill statusPill--${
-                            v.status === 'approved' || v.status === 'assigned'
-                              ? 'confirmed'
-                              : 'pending'
-                          }`}
-                        >
-                          {v.status}
-                        </span>
-                      </td>
-                      <td style={{ display: 'flex', gap: 6 }}>
-                        <button
-                          type="button"
-                          className="btn btnPrimary btnSm"
-                          onClick={() => handleVolunteerStatus(v, 'approved')}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btnSecondary btnSm"
-                          onClick={() => handleVolunteerStatus(v, 'assigned')}
-                        >
-                          Assign
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btnDanger btnSm"
-                          onClick={() => handleDeleteVolunteer(v)}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {adminVolunteers.map((v) => {
+                    const approved = isVolunteerApproved(v);
+                    const volCode = getVolunteerCode(v);
+                    return (
+                      <tr key={v.id}>
+                        <td><code>{volCode}</code></td>
+                        <td><strong>{v.full_name}</strong></td>
+                        <td>{v.mobile}</td>
+                        <td>{v.email || '-'}</td>
+                        <td>{v.district}</td>
+                        <td>{v.interest}</td>
+                        <td>{v.availability}</td>
+                        <td>
+                          <span
+                            className={`statusPill statusPill--${
+                              approved ? 'confirmed' : 'pending'
+                            }`}
+                          >
+                            {v.status}
+                          </span>
+                        </td>
+                        <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btnPrimary btnSm"
+                            onClick={() => handleVolunteerStatus(v, 'approved')}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btnSecondary btnSm"
+                            onClick={() => handleVolunteerStatus(v, 'assigned')}
+                          >
+                            Assign
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btnSecondary btnSm"
+                            disabled={!approved}
+                            title={
+                              approved
+                                ? 'Download Volunteer ID Card (PNG)'
+                                : 'Approve volunteer first to unlock ID Card'
+                            }
+                            onClick={() =>
+                              downloadVolunteerIdCardPng(v, {
+                                ...passMeta,
+                                organizerName: site.event_organizer_name,
+                                organizerContact: site.event_organizer_contact,
+                              })
+                            }
+                          >
+                            <Download size={13} /> ID Card
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btnDanger btnSm"
+                            onClick={() => handleDeleteVolunteer(v)}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {adminVolunteers.length === 0 && (
                     <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', padding: 24, color: 'var(--muted)' }}>
+                      <td colSpan={9} style={{ textAlign: 'center', padding: 24, color: 'var(--muted)' }}>
                         No volunteer applications submitted yet.
                       </td>
                     </tr>

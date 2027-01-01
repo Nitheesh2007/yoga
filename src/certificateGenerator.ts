@@ -186,7 +186,7 @@ export async function generateCertificatePdfBlob(
     meta.venue ||
     'Thamarai Matric Higher Secondary School, Thamaraipalayam'
   ).trim();
-  const signatoryTitle = (overrides?.signatoryName || 'Authorised Signatory').trim();
+  const signatoryTitle = (overrides?.signatoryName || 'Nitheesh').trim();
   const organiserName = (meta.organiser || 'Namma Uzhavargal Foundation').trim();
   const eventTitle = (meta.title || 'GRAND MARATHON 2027').trim();
   const regCode = String(pass.registration_code || '').trim().toUpperCase() || 'PENDING';
@@ -568,19 +568,49 @@ export async function generateCertificatePdfBlob(
   ctx.fillText('2027', width / 2, sealY + 44);
   ctx.restore();
 
-  // Right Block: Calligraphic Vector Signature Flourish + Authorised Signatory
+  // Right Block: Founder's Signature ("N" Monogram) + Nitheesh (Founder — Namma Uzhavargal Foundation)
   ctx.save();
+  const sigBoxW = 240;
+  const sigBoxH = 165;
+  const sx0 = width - 510 - sigBoxW / 2;
+  const sy0 = lineY - 178;
   ctx.strokeStyle = '#0b0c10';
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(width - 690, lineY - 38);
-  ctx.bezierCurveTo(width - 646, lineY - 126, width - 586, lineY - 110, width - 576, lineY - 40);
-  ctx.bezierCurveTo(width - 552, lineY - 88, width - 498, lineY - 94, width - 466, lineY - 44);
-  ctx.bezierCurveTo(width - 434, lineY - 78, width - 384, lineY - 68, width - 332, lineY - 42);
-  ctx.moveTo(width - 650, lineY - 24);
-  ctx.quadraticCurveTo(width - 490, lineY - 14, width - 348, lineY - 30);
+  // Long ascending diagonal slash
+  ctx.moveTo(sx0 + sigBoxW * 0.14, sy0 + sigBoxH * 0.88);
+  ctx.lineTo(sx0 + sigBoxW * 0.94, sy0 + sigBoxH * 0.06);
+  // Sweeping clockwise N-monogram dome & inward loop
+  ctx.moveTo(sx0 + sigBoxW * 0.14, sy0 + sigBoxH * 0.88);
+  ctx.bezierCurveTo(
+    sx0 + sigBoxW * 0.22,
+    sy0 + sigBoxH * 0.44,
+    sx0 + sigBoxW * 0.44,
+    sy0 + sigBoxH * 0.22,
+    sx0 + sigBoxW * 0.66,
+    sy0 + sigBoxH * 0.26,
+  );
+  ctx.bezierCurveTo(
+    sx0 + sigBoxW * 0.84,
+    sy0 + sigBoxH * 0.3,
+    sx0 + sigBoxW * 0.89,
+    sy0 + sigBoxH * 0.56,
+    sx0 + sigBoxW * 0.78,
+    sy0 + sigBoxH * 0.7,
+  );
+  ctx.bezierCurveTo(
+    sx0 + sigBoxW * 0.68,
+    sy0 + sigBoxH * 0.82,
+    sx0 + sigBoxW * 0.44,
+    sy0 + sigBoxH * 0.7,
+    sx0 + sigBoxW * 0.34,
+    sy0 + sigBoxH * 0.54,
+  );
+  // Downward crossing stem leg
+  ctx.moveTo(sx0 + sigBoxW * 0.35, sy0 + sigBoxH * 0.53);
+  ctx.lineTo(sx0 + sigBoxW * 0.5, sy0 + sigBoxH * 0.9);
   ctx.stroke();
   ctx.restore();
 
@@ -592,11 +622,11 @@ export async function generateCertificatePdfBlob(
   ctx.stroke();
 
   ctx.fillStyle = '#0b0c10';
-  ctx.font = '800 24px sans-serif';
+  ctx.font = '800 26px Georgia, serif';
   ctx.fillText(signatoryTitle, width - 510, lineY + 38);
   ctx.fillStyle = darkGoldText;
   ctx.font = '700 20px sans-serif';
-  ctx.fillText(truncateText(ctx, `Organiser — ${organiserName}`, 520), width - 510, lineY + 70);
+  ctx.fillText(truncateText(ctx, `Founder — ${organiserName}`, 520), width - 510, lineY + 70);
 
   // Convert High-DPI Canvas into Crisp Lossless Landscape A4 PDF (297mm x 210mm)
   const imgData = canvas.toDataURL('image/png');

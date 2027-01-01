@@ -64,6 +64,22 @@ create index if not exists marathon_certificates_category_idx
 create index if not exists marathon_certificates_attendance_idx
   on public.marathon_certificates (attendance_verified);
 
+-- Clean up orphaned or stale certificate rows whose registration was deleted or reassigned
+delete from public.marathon_certificates mc
+where mc.registration_id is null
+   or not exists (
+     select 1
+     from public.registrations r
+     where r.id::text = mc.registration_id::text
+   )
+   or exists (
+     select 1
+     from public.registrations r
+     where r.id::text = mc.registration_id::text
+       and upper(trim(coalesce(r.registration_code, ''))) <> ''
+       and upper(trim(coalesce(mc.registration_code, ''))) <> upper(trim(r.registration_code))
+   );
+
 -- 3. Strict permissions & Admin-only RLS on public.marathon_certificates (NO public/anon access)
 revoke all on table public.marathon_certificates from anon, public;
 grant select, insert, update, delete on table public.marathon_certificates to authenticated;
@@ -182,6 +198,14 @@ begin
   cert_no := 'CERT-' || upper(trim(reg_rec.registration_code));
   cat_name := coalesce(nullif(trim(reg_rec.marathon_category), ''), nullif(trim(reg_rec.course), ''), '5 KM Marathon');
 
+  -- Clear any stale certificate row holding a recycled registration_code or certificate_number
+  delete from public.marathon_certificates mc
+  where mc.registration_id::text is distinct from reg_rec.id::text
+    and (
+      upper(trim(coalesce(mc.certificate_number, ''))) = cert_no
+      or upper(trim(coalesce(mc.registration_code, ''))) = upper(trim(reg_rec.registration_code))
+    );
+
   insert into public.marathon_certificates (
     registration_id,
     registration_code,
@@ -268,6 +292,14 @@ begin
 
   cert_no := 'CERT-' || upper(trim(reg_rec.registration_code));
   cat_name := coalesce(nullif(trim(reg_rec.marathon_category), ''), nullif(trim(reg_rec.course), ''), '5 KM Marathon');
+
+  -- Clear any stale certificate row holding a recycled registration_code or certificate_number
+  delete from public.marathon_certificates mc
+  where mc.registration_id::text is distinct from reg_rec.id::text
+    and (
+      upper(trim(coalesce(mc.certificate_number, ''))) = cert_no
+      or upper(trim(coalesce(mc.registration_code, ''))) = upper(trim(reg_rec.registration_code))
+    );
 
   insert into public.marathon_certificates (
     registration_id,

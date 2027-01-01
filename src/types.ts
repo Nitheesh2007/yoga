@@ -71,6 +71,7 @@ export type Sponsor = {
 
 export type VolunteerRecord = {
   id: string;
+  volunteer_code?: string | null;
   full_name: string;
   mobile: string;
   email?: string | null;
