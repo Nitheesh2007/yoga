@@ -118,7 +118,7 @@ export const COPY = {
       },
       aboutTitle: 'About GRAND MARATHON 2027',
       mandatoryNotice:
-        'Mandatory Check-In: Report from 5:00 AM on Race Day (7 June 2027) with your MY27 QR Pass and valid Photo ID. Venue attendance verification is mandatory for BIB collection & Finisher Benefits.',
+        'Mandatory Check-In: Report from 5:00 AM on Race Day (7 June 2027) with your MY27 QR Pass and Photo ID (photo on phone or Xerox copy accepted). Venue attendance verification is mandatory for BIB collection & Finisher Benefits.',
       eligibleGroupsTitle: 'Open to Everyone — Who Can Join?',
       eligibleGroups: [
         'Men & Women (All Fitness Levels)',
@@ -196,7 +196,7 @@ export const COPY = {
       mandatoryTitle: 'Mandatory Race-Day Instructions',
       mandatoryList: [
         'Online registration with verified UPI payment and an active MY27-* Registration ID must be completed before 1 May 2027 (strictly capped at 1,000 participants).',
-        'Reporting from 5:00 AM on 7 June 2027 with your MY27 QR Confirmation Pass (printed or mobile) and an original valid Photo ID (Aadhaar / Student / Govt ID) is mandatory for BIB & T-shirt collection.',
+        'Reporting from 5:00 AM on 7 June 2027 with your MY27 QR Confirmation Pass (printed or mobile) and Photo ID (Aadhaar / Student / Govt ID — original, photo on phone, or Xerox copy accepted) is mandatory for BIB & T-shirt collection.',
         'Spot registrations are strictly unavailable once slots are filled or the deadline closes; entry to the holding zone is restricted to confirmed runners.',
         'Every participant must start strictly in their registered category (1.5 KM, 3 KM, 5 KM, or 10 KM) and pass all route checkpoints; shortcuts or category switching lead to automatic disqualification.',
         'Registrations are personal and strictly non-transferable; registration fees are non-refundable and T-shirt sizes (XS–3XL) cannot be exchanged after submission.',
@@ -225,7 +225,7 @@ export const COPY = {
         },
         {
           title: 'T-Shirt & BIB Collection',
-          body: 'Carry your MY27 confirmation pass (printed or mobile QR) and valid photo ID during BIB & Official Event T-Shirt collection.',
+          body: 'Carry your MY27 confirmation pass (printed or mobile QR) and Photo ID (photo on phone or Xerox copy accepted) during BIB & Official Event T-Shirt collection.',
         },
         {
           title: 'Running Safety Guidelines',
@@ -473,7 +473,7 @@ export const COPY = {
         'Provide an active 10-digit WhatsApp mobile number to retrieve and download your confirmation pass anytime.',
         'Enter a reliable Emergency Contact Person & phone number; participants under 18 must provide Parent / Guardian details.',
         'Pay the exact category fee via the official Foundation UPI QR and submit only your genuine 12-digit UTR reference (duplicate/fake UTRs are automatically blocked).',
-        'Save or print your MY27 Confirmation QR Pass immediately after payment verification and carry it along with your Photo ID on Race Day (5:00 AM check-in).',
+        'Save or print your MY27 Confirmation QR Pass immediately after payment verification and carry it along with your Photo ID (a clear photo on your phone or Xerox copy is accepted) on Race Day (5:00 AM check-in).',
       ],
       checkoutMandatoryNote:
         'Mandatory: Pay the exact category fee via UPI and enter your valid 12-digit Transaction ID / UTR. Duplicate or unverified references will be rejected.',
@@ -513,7 +513,7 @@ export const COPY = {
         pending: 'Pending Verification',
         failed: 'Failed',
         mandatoryStrip:
-          'Mandatory Race-Day Check-In: Present this MY27 QR Pass (printed or mobile) + valid Photo ID at Sri Amman Kalaiarangam from 5:00 AM on 7 June 2027 for BIB collection & attendance verification.',
+          'Mandatory Race-Day Check-In: Present this MY27 QR Pass (printed or mobile) + Photo ID (photo on phone or Xerox copy accepted) at Sri Amman Kalaiarangam from 5:00 AM on 7 June 2027 for BIB collection & attendance verification.',
         labels: {
           id: 'Registration ID',
           name: 'Runner Name',
@@ -765,7 +765,7 @@ export const COPY = {
       },
       aboutTitle: 'மாபெரும் மாரத்தான் 2027 பற்றி',
       mandatoryNotice:
-        'கட்டாய வருகைப் பதிவு: நிகழ்வு நாளில் (7 ஜூன் 2027) காலை 5:00 AM மணிக்குள் MY27 QR சீட்டு மற்றும் செல்லுபடியாகும் புகைப்பட அடையாள அட்டையுடன் வர வேண்டும். BIB பெற வருகை சரிபார்ப்பு கட்டாயம்.',
+        'கட்டாய வருகைப் பதிவு: நிகழ்வு நாளில் (7 ஜூன் 2027) காலை 5:00 AM மணிக்குள் MY27 QR சீட்டு மற்றும் புகைப்பட அடையாள அட்டையுடன் (போனில் உள்ள புகைப்படம் அல்லது ஜெராக்ஸ் நகல் போதுமானது) வர வேண்டும். BIB பெற வருகை சரிபார்ப்பு கட்டாயம்.',
       eligibleGroupsTitle: 'யாரெல்லாம் பங்கேற்கலாம்? (அனைவருக்கும் திறந்த நிகழ்வு)',
       eligibleGroups: [
         'ஆண்கள் & பெண்கள் (அனைத்து உடற்பயிற்சி நிலைகளும்)',
@@ -843,7 +843,7 @@ export const COPY = {
       mandatoryTitle: 'கட்டாய விதிமுறைகள் (Mandatory Instructions)',
       mandatoryList: [
         '1 மே 2027-க்குள் ஆன்லைன் பதிவு, UPI கட்டணம் மற்றும் MY27-* பதிவு எண் பெற்றிருப்பது கட்டாயம் (மொத்த இடங்கள் 1,000 மட்டுமே).',
-        '7 ஜூன் 2027 காலை 5:00 AM முதல் ஸ்ரீ அம்மன் கலையரங்கத்தில் MY27 QR உறுதிப்படுத்தல் சீட்டு மற்றும் செல்லுபடியாகும் புகைப்பட அடையாள அட்டை (Aadhaar / பள்ளி-கல்லூரி அட்டை) காண்பிப்பது கட்டாயம்.',
+        '7 ஜூன் 2027 காலை 5:00 AM முதல் ஸ்ரீ அம்மன் கலையரங்கத்தில் MY27 QR உறுதிப்படுத்தல் சீட்டு மற்றும் புகைப்பட அடையாள அட்டை (Aadhaar / பள்ளி-கல்லூரி அட்டை — அசல், போனில் புகைப்படம் அல்லது ஜெராக்ஸ் நகல்) காண்பிப்பது கட்டாயம்.',
         'இடங்கள் நிரம்பியவுடன் அல்லது கடைசி நாளுக்குப் பிறகு நேரடிப் பதிவு (Spot Registration) கிடையாது; உறுதிப்படுத்தப்பட்ட சீட்டு உள்ளவர்கள் மட்டுமே அனுமதிக்கப்படுவர்.',
         'நீங்கள் பதிவு செய்த பிரிவில் (1.5 கி.மீ, 3 கி.மீ, 5 கி.மீ அல்லது 10 கி.மீ) மட்டுமே ஓட வேண்டும்; குறுக்கு வழிகள் அல்லது பிரிவு மாற்றம் செய்தால் தகுதி நீக்கம் செய்யப்படுவீர்கள்.',
         'பதிவுகள் தனிநபருக்கு மட்டுமே — மற்றவருக்கு மாற்ற இயலாது. கட்டணம் திரும்பத் தரப்படாது; தேர்ந்தெடுத்த டி-ஷர்ட் அளவு (XS–3XL) மாற்றப்படாது.',
@@ -872,7 +872,7 @@ export const COPY = {
         },
         {
           title: 'டி-ஷர்ட் & BIB பெறுதல்',
-          body: 'BIB மற்றும் டி-ஷர்ட் பெற உங்கள் MY27 உறுதிப்படுத்தல் சீட்டு (QR குறியீடு) மற்றும் அடையாள அட்டையைக் கொண்டு வரவும்.',
+          body: 'BIB மற்றும் டி-ஷர்ட் பெற உங்கள் MY27 உறுதிப்படுத்தல் சீட்டு (QR குறியீடு) மற்றும் அடையாள அட்டையை (போனில் புகைப்படம் அல்லது ஜெராக்ஸ் நகல்) கொண்டு வரவும்.',
         },
         {
           title: 'ஓட்டப் பாதுகாப்பு விதிகள்',
@@ -1118,7 +1118,7 @@ export const COPY = {
         'உறுதிப்படுத்தல் சீட்டை எந்த நேரமும் பதிவிறக்க உங்கள் செயல்பாட்டில் உள்ள 10 இலக்க WhatsApp எண்ணைச் சரியாகக் கொடுக்கவும்.',
         'நம்பகமான அவசரத் தொடர்பு நபர் & எண் அளிக்கவும்; 18 வயதுக்குட்பட்டோருக்கு பெற்றோர் / பாதுகாவலர் விவரம் மற்றும் சம்மதம் கட்டாயம்.',
         'அதிகாரப்பூர்வ அறக்கட்டளை UPI QR மூலம் சரியான பிரிவுக் கட்டணத்தைச் செலுத்தி, உண்மையான 12 இலக்க UTR எண்ணை மட்டுமே உள்ளிடவும் (போலி/நகல் எண்கள் ஏற்கப்படாது).',
-        'பதிவு முடிந்தவுடன் MY27 உறுதிப்படுத்தல் QR சீட்டைப் பதிவிறக்கி/சேமித்து, நிகழ்வு நாளில் (காலை 5:00 AM) அடையாள அட்டையுடன் கட்டாயம் கொண்டு வரவும்.',
+        'பதிவு முடிந்தவுடன் MY27 உறுதிப்படுத்தல் QR சீட்டைப் பதிவிறக்கி/சேமித்து, நிகழ்வு நாளில் (காலை 5:00 AM) அடையாள அட்டையுடன் (போனில் உள்ள தெளிவான புகைப்படம் அல்லது ஜெராக்ஸ் நகல் போதுமானது) கட்டாயம் கொண்டு வரவும்.',
       ],
       checkoutMandatoryNote:
         'கட்டாயம்: சரியான பிரிவுக் கட்டணத்தை UPI மூலம் செலுத்தி, 12 இலக்க UTR எண்ணை மட்டும் உள்ளிடவும். போலி அல்லது ஏற்கனவே பயன்படுத்திய UTR எண்கள் நிராகரிக்கப்படும்.',
@@ -1157,7 +1157,7 @@ export const COPY = {
         pending: 'சரிபார்ப்பு நிலுவையில்',
         failed: 'தோல்வி',
         mandatoryStrip:
-          'கட்டாய வருகை விதி: 7 ஜூன் 2027 காலை 5:00 AM மணிக்குள் ஸ்ரீ அம்மன் கலையரங்கத்திற்கு இந்த MY27 QR சீட்டு மற்றும் புகைப்பட அடையாள அட்டையுடன் வருகை தரவும்.',
+          'கட்டாய வருகை விதி: 7 ஜூன் 2027 காலை 5:00 AM மணிக்குள் ஸ்ரீ அம்மன் கலையரங்கத்திற்கு இந்த MY27 QR சீட்டு மற்றும் புகைப்பட அடையாள அட்டையுடன் (போனில் புகைப்படம் அல்லது ஜெராக்ஸ் நகல்) வருகை தரவும்.',
         labels: {
           id: 'பதிவு எண்',
           name: 'பங்கேற்பாளர் பெயர்',
