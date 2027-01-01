@@ -118,6 +118,12 @@ export const DONATION_CAMPAIGNS = [
   },
 ] as const;
 
+export type ExtraPrizeRank = {
+  rank: string;
+  rankTa: string;
+  amount: string;
+};
+
 export type MarathonCategory = {
   id: string;
   name: string;
@@ -135,6 +141,9 @@ export type MarathonCategory = {
   prize1?: string;
   prize2?: string;
   prize3?: string;
+  extraPrizes?: ExtraPrizeRank[];
+  prizeSummaryTag?: string;
+  prizeSummaryTagTa?: string;
   upiId?: string;
   active: boolean;
 };
@@ -173,9 +182,11 @@ export const DEFAULT_MARATHON_CATEGORIES: MarathonCategory[] = [
     inclusionsTa: 'நிகழ்வு டி-ஷர்ட், நிறைவுச் சான்றிதழ் & உணவு / பானம்',
     prizeNote: 'Top 3 Cash Prizes (Men & Women Separately)',
     prizeNoteTa: 'முதல் 3 ரொக்கப் பரிசுகள் (ஆண்கள் & பெண்கள் தனித்தனியே)',
-    prize1: '₹3,000',
-    prize2: '₹2,000',
-    prize3: '₹1,000',
+    prize1: '₹3,500',
+    prize2: '₹2,500',
+    prize3: '₹1,500',
+    prizeSummaryTag: 'Total Pool ₹15,000 (Men & Women Separate)',
+    prizeSummaryTagTa: 'மொத்தப் பரிசு ₹15,000 (ஆண்கள் & பெண்கள் தனித்தனியே)',
     active: true,
   },
   {
@@ -190,11 +201,17 @@ export const DEFAULT_MARATHON_CATEGORIES: MarathonCategory[] = [
     eligibilityTa: 'ஆண்கள், பெண்கள், பள்ளி & கல்லூரி மாணவர்கள், பணியாளர்கள்',
     inclusions: 'Official Event T-Shirt, Finisher Certificate & Refreshments',
     inclusionsTa: 'நிகழ்வு டி-ஷர்ட், நிறைவுச் சான்றிதழ் & உணவு / பானம்',
-    prizeNote: 'Top 3 Cash Prizes (Men & Women Separately)',
-    prizeNoteTa: 'முதல் 3 ரொக்கப் பரிசுகள் (ஆண்கள் & பெண்கள் தனித்தனியே)',
-    prize1: '₹3,000',
-    prize2: '₹2,000',
-    prize3: '₹1,000',
+    prizeNote: 'Top 5 Cash Prizes (Men & Women Separately)',
+    prizeNoteTa: 'முதல் 5 இடங்களுக்கு ரொக்கப் பரிசுகள் (ஆண்கள் & பெண்கள் தனித்தனியே)',
+    prize1: '₹5,000',
+    prize2: '₹3,500',
+    prize3: '₹2,500',
+    extraPrizes: [
+      { rank: '4th Prize', rankTa: '4-ம் பரிசு', amount: '₹1,500' },
+      { rank: '5th Prize', rankTa: '5-ம் பரிசு', amount: '₹1,500' },
+    ],
+    prizeSummaryTag: '4th & 5th: ₹1,500 each • Total Pool ₹28,000',
+    prizeSummaryTagTa: '4 & 5-ம் இடம்: தலா ₹1,500 • மொத்தம் ₹28,000',
     active: true,
   },
   {
@@ -209,11 +226,22 @@ export const DEFAULT_MARATHON_CATEGORIES: MarathonCategory[] = [
     eligibilityTa: 'ஆண்கள், பெண்கள், அனுபவ & உடற்பயிற்சி ஓட்டப்பந்தய வீரர்கள்',
     inclusions: 'Official Event T-Shirt, Finisher Certificate & Refreshments',
     inclusionsTa: 'நிகழ்வு டி-ஷர்ட், நிறைவுச் சான்றிதழ் & உணவு / பானம்',
-    prizeNote: 'Top 3 Cash Prizes (Men & Women Separately)',
-    prizeNoteTa: 'முதல் 3 ரொக்கப் பரிசுகள் (ஆண்கள் & பெண்கள் தனித்தனியே)',
-    prize1: '₹3,000',
-    prize2: '₹2,000',
-    prize3: '₹1,000',
+    prizeNote: 'Top 10 Cash Prizes (Men & Women Separately)',
+    prizeNoteTa: 'முதல் 10 இடங்களுக்கு ரொக்கப் பரிசுகள் (ஆண்கள் & பெண்கள் தனித்தனியே)',
+    prize1: '₹8,000',
+    prize2: '₹5,000',
+    prize3: '₹3,500',
+    extraPrizes: [
+      { rank: '4th Prize', rankTa: '4-ம் பரிசு', amount: '₹2,500' },
+      { rank: '5th Prize', rankTa: '5-ம் பரிசு', amount: '₹2,000' },
+      { rank: '6th Prize', rankTa: '6-ம் பரிசு', amount: '₹1,500' },
+      { rank: '7th Prize', rankTa: '7-ம் பரிசு', amount: '₹1,500' },
+      { rank: '8th Prize', rankTa: '8-ம் பரிசு', amount: '₹1,500' },
+      { rank: '9th Prize', rankTa: '9-ம் பரிசு', amount: '₹1,500' },
+      { rank: '10th Prize', rankTa: '10-ம் பரிசு', amount: '₹1,500' },
+    ],
+    prizeSummaryTag: '4th ₹2,500 • 5th ₹2,000 • 6th–10th ₹1,500 • Total Pool ₹57,000',
+    prizeSummaryTagTa: '4: ₹2,500 • 5: ₹2,000 • 6–10: ₹1,500 • மொத்தம் ₹57,000',
     active: true,
   },
 ];
@@ -328,6 +356,7 @@ export type PrizeEntry = {
   firstPrize?: string;
   secondPrize?: string;
   thirdPrize?: string;
+  extraPrizes?: ExtraPrizeRank[];
   details: string;
   detailsTa: string;
 };
@@ -337,43 +366,56 @@ export const DEFAULT_PRIZES: PrizeEntry[] = [
     id: 'prz-10k',
     distance: '10 KM',
     image: '/prizes/prize-10k.jpg',
-    tier: '10 KM Marathon',
-    tierTa: '10 கி.மீ மாரத்தான்',
+    tier: '10 KM Marathon — Top 10 Prizes',
+    tierTa: '10 கி.மீ மாரத்தான் — முதல் 10 பரிசுகள்',
     division: "Men's Category & Women's Category",
     divisionTa: 'ஆண்கள் பிரிவு & பெண்கள் பிரிவு',
-    firstPrize: '₹3,000',
-    secondPrize: '₹2,000',
-    thirdPrize: '₹1,000',
-    details: 'Separate cash prizes for Men and Women — First: ₹3,000, Second: ₹2,000, Third: ₹1,000.',
-    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி பரிசுகள் — முதல்: ₹3,000, இரண்டாம்: ₹2,000, மூன்றாம்: ₹1,000.',
+    firstPrize: '₹8,000',
+    secondPrize: '₹5,000',
+    thirdPrize: '₹3,500',
+    extraPrizes: [
+      { rank: '4th Prize', rankTa: '4-ம் பரிசு', amount: '₹2,500' },
+      { rank: '5th Prize', rankTa: '5-ம் பரிசு', amount: '₹2,000' },
+      { rank: '6th Prize', rankTa: '6-ம் பரிசு', amount: '₹1,500' },
+      { rank: '7th Prize', rankTa: '7-ம் பரிசு', amount: '₹1,500' },
+      { rank: '8th Prize', rankTa: '8-ம் பரிசு', amount: '₹1,500' },
+      { rank: '9th Prize', rankTa: '9-ம் பரிசு', amount: '₹1,500' },
+      { rank: '10th Prize', rankTa: '10-ம் பரிசு', amount: '₹1,500' },
+    ],
+    details: 'Top 10 Cash Prizes separately for Men & Women — 1st ₹8,000, 2nd ₹5,000, 3rd ₹3,500, 4th ₹2,500, 5th ₹2,000, 6th–10th ₹1,500 each (Total ₹57,000).',
+    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி முதல் 10 பரிசுகள் — 1: ₹8,000, 2: ₹5,000, 3: ₹3,500, 4: ₹2,500, 5: ₹2,000, 6–10: தலா ₹1,500 (மொத்தம் ₹57,000).',
   },
   {
     id: 'prz-5k',
     distance: '5 KM',
     image: '/prizes/prize-5k.jpg',
-    tier: '5 KM Marathon',
-    tierTa: '5 கி.மீ மாரத்தான்',
+    tier: '5 KM Marathon — Top 5 Prizes',
+    tierTa: '5 கி.மீ மாரத்தான் — முதல் 5 பரிசுகள்',
     division: "Men's Category & Women's Category",
     divisionTa: 'ஆண்கள் பிரிவு & பெண்கள் பிரிவு',
-    firstPrize: '₹3,000',
-    secondPrize: '₹2,000',
-    thirdPrize: '₹1,000',
-    details: 'Separate cash prizes for Men and Women — First: ₹3,000, Second: ₹2,000, Third: ₹1,000.',
-    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி பரிசுகள் — முதல்: ₹3,000, இரண்டாம்: ₹2,000, மூன்றாம்: ₹1,000.',
+    firstPrize: '₹5,000',
+    secondPrize: '₹3,500',
+    thirdPrize: '₹2,500',
+    extraPrizes: [
+      { rank: '4th Prize', rankTa: '4-ம் பரிசு', amount: '₹1,500' },
+      { rank: '5th Prize', rankTa: '5-ம் பரிசு', amount: '₹1,500' },
+    ],
+    details: 'Top 5 Cash Prizes separately for Men & Women — 1st ₹5,000, 2nd ₹3,500, 3rd ₹2,500, 4th–5th ₹1,500 each (Total ₹28,000).',
+    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி முதல் 5 பரிசுகள் — 1: ₹5,000, 2: ₹3,500, 3: ₹2,500, 4–5: தலா ₹1,500 (மொத்தம் ₹28,000).',
   },
   {
     id: 'prz-3k',
     distance: '3 KM',
     image: '/prizes/prize-3k.jpg',
-    tier: '3 KM Fun Run',
-    tierTa: '3 கி.மீ வேடிக்கை ஓட்டம்',
+    tier: '3 KM Fun Run — Top 3 Prizes',
+    tierTa: '3 கி.மீ வேடிக்கை ஓட்டம் — முதல் 3 பரிசுகள்',
     division: "Men's Category & Women's Category",
     divisionTa: 'ஆண்கள் பிரிவு & பெண்கள் பிரிவு',
-    firstPrize: '₹3,000',
-    secondPrize: '₹2,000',
-    thirdPrize: '₹1,000',
-    details: 'Separate cash prizes for Men and Women — First: ₹3,000, Second: ₹2,000, Third: ₹1,000.',
-    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி பரிசுகள் — முதல்: ₹3,000, இரண்டாம்: ₹2,000, மூன்றாம்: ₹1,000.',
+    firstPrize: '₹3,500',
+    secondPrize: '₹2,500',
+    thirdPrize: '₹1,500',
+    details: 'Top 3 Cash Prizes separately for Men & Women — 1st ₹3,500, 2nd ₹2,500, 3rd ₹1,500 (Total ₹15,000).',
+    detailsTa: 'ஆண்கள் & பெண்களுக்குத் தனித்தனி முதல் 3 பரிசுகள் — 1: ₹3,500, 2: ₹2,500, 3: ₹1,500 (மொத்தம் ₹15,000).',
   },
 ];
 

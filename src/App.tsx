@@ -328,16 +328,18 @@ export default function App() {
       const p1 = parseInr(p.firstPrize || '3000');
       const p2 = parseInr(p.secondPrize || '2000');
       const p3 = parseInr(p.thirdPrize || '1000');
+      const extras = Array.isArray(p.extraPrizes) ? p.extraPrizes : [];
+      const extraSum = extras.reduce((sum, ex) => sum + parseInr(ex.amount), 0);
       const hasBothDivisions =
         (p.division || '').toLowerCase().includes('men') &&
         (p.division || '').toLowerCase().includes('women');
       const multiplier = hasBothDivisions ? 2 : 1;
-      totalWorth += (p1 + p2 + p3) * multiplier;
-      winnerCount += 3 * multiplier;
+      totalWorth += (p1 + p2 + p3 + extraSum) * multiplier;
+      winnerCount += (3 + extras.length) * multiplier;
     }
     return {
-      totalWorth: totalWorth > 0 ? totalWorth : 36000,
-      winnerCount: winnerCount > 0 ? winnerCount : 18,
+      totalWorth: totalWorth > 0 ? totalWorth : 100000,
+      winnerCount: winnerCount > 0 ? winnerCount : 36,
     };
   }, [site.prizes]);
 
@@ -1517,9 +1519,15 @@ export default function App() {
                         </span>
                       </div>
                       <div className="heroPricePills">
-                        <span className="heroPrizeChip heroPrizeChip--gold">1st: ₹3,000</span>
-                        <span className="heroPrizeChip heroPrizeChip--silver">2nd: ₹2,000</span>
-                        <span className="heroPrizeChip heroPrizeChip--bronze">3rd: ₹1,000</span>
+                        <span className="heroPrizeChip heroPrizeChip--gold">
+                          10 KM (Top 10): ₹8,000 – ₹1,500
+                        </span>
+                        <span className="heroPrizeChip heroPrizeChip--silver">
+                          5 KM (Top 5): ₹5,000 – ₹1,500
+                        </span>
+                        <span className="heroPrizeChip heroPrizeChip--bronze">
+                          3 KM (Top 3): ₹3,500 – ₹1,500
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1867,6 +1875,13 @@ export default function App() {
                                 <strong>{cat.prize3 || '₹1,000'}</strong>
                               </div>
                             </div>
+                            {(cat.prizeSummaryTagTa || cat.prizeSummaryTag) && (
+                              <div className="catPrizeExtraNote">
+                                {lang === 'ta'
+                                  ? cat.prizeSummaryTagTa || cat.prizeSummaryTag
+                                  : cat.prizeSummaryTag}
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <div className="categoryHighlightDock categoryWalkDock">
@@ -2102,20 +2117,20 @@ export default function App() {
                 </div>
                 <div className="podiumTrio">
                   <div className="podiumStep podiumStep--silver">
-                    <span className="rankDot">2nd</span>
-                    <span className="podiumLabel">{t.awards.secondPrize}</span>
-                    <strong>₹2,000</strong>
+                    <span className="rankDot">5 KM • TOP 5</span>
+                    <span className="podiumLabel">1st ₹5,000 • 2nd ₹3,500 • 3rd ₹2,500 • 4th–5th ₹1,500</span>
+                    <strong>₹28,000</strong>
                   </div>
                   <div className="podiumStep podiumStep--gold">
                     <Trophy size={22} className="podiumHeroIcon" aria-hidden="true" />
-                    <span className="rankDot">1st</span>
-                    <span className="podiumLabel">{t.awards.firstPrize}</span>
-                    <strong>₹3,000</strong>
+                    <span className="rankDot">10 KM • TOP 10</span>
+                    <span className="podiumLabel">1st ₹8,000 • 2nd ₹5,000 • 3rd ₹3,500 • 4th ₹2,500 • 5th ₹2,000 • 6th–10th ₹1,500</span>
+                    <strong>₹57,000</strong>
                   </div>
                   <div className="podiumStep podiumStep--bronze">
-                    <span className="rankDot">3rd</span>
-                    <span className="podiumLabel">{t.awards.thirdPrize}</span>
-                    <strong>₹1,000</strong>
+                    <span className="rankDot">3 KM • TOP 3</span>
+                    <span className="podiumLabel">1st ₹3,500 • 2nd ₹2,500 • 3rd ₹1,500</span>
+                    <strong>₹15,000</strong>
                   </div>
                 </div>
               </div>
@@ -2237,6 +2252,21 @@ export default function App() {
                               <strong className="prizeAmount">{thirdAmt}</strong>
                             </li>
                           </ul>
+                          {Array.isArray(prz.extraPrizes) && prz.extraPrizes.length > 0 && (
+                            <div className="prizeExtraBox">
+                              <span className="prizeExtraHeading">
+                                {t.awards.additionalHeading}
+                              </span>
+                              <div className="prizeExtraGrid">
+                                {prz.extraPrizes.map((ex) => (
+                                  <div className="prizeExtraRow" key={`men-${prz.id}-${ex.rank}`}>
+                                    <span>{lang === 'ta' ? ex.rankTa || ex.rank : ex.rank}</span>
+                                    <strong>{ex.amount}</strong>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
 
                         {/* Women's Category */}
@@ -2268,6 +2298,21 @@ export default function App() {
                               <strong className="prizeAmount">{thirdAmt}</strong>
                             </li>
                           </ul>
+                          {Array.isArray(prz.extraPrizes) && prz.extraPrizes.length > 0 && (
+                            <div className="prizeExtraBox">
+                              <span className="prizeExtraHeading">
+                                {t.awards.additionalHeading}
+                              </span>
+                              <div className="prizeExtraGrid">
+                                {prz.extraPrizes.map((ex) => (
+                                  <div className="prizeExtraRow" key={`women-${prz.id}-${ex.rank}`}>
+                                    <span>{lang === 'ta' ? ex.rankTa || ex.rank : ex.rank}</span>
+                                    <strong>{ex.amount}</strong>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
 

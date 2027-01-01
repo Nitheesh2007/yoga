@@ -348,7 +348,10 @@ export function sanitizeSiteFromDb(raw: Record<string, unknown>): SiteSettings {
         p.id === 'prz-1' ||
         p.tier?.includes('Special Awards') ||
         p.tier?.includes('Age Category Awards') ||
-        !p.firstPrize,
+        !p.firstPrize ||
+        (p.id === 'prz-10k' && (!Array.isArray(p.extraPrizes) || p.firstPrize === '₹3,000' || p.firstPrize === '₹5,000')) ||
+        (p.id === 'prz-5k' && (!Array.isArray(p.extraPrizes) || p.firstPrize === '₹3,000' || p.firstPrize === '₹4,000')) ||
+        (p.id === 'prz-3k' && p.firstPrize === '₹3,000'),
     );
   const prizes = (isLegacyPrizes ? DEFAULT_PRIZES : rawPrizes).map((p) => {
     const def = DEFAULT_PRIZES.find((d) => d.id === p.id);
@@ -398,15 +401,27 @@ export function sanitizeSiteFromDb(raw: Record<string, unknown>): SiteSettings {
       !c.prize1 ||
       c.prize1 === '1st Cash Prize' ||
       c.prize2 === '2nd Cash Prize' ||
-      c.prize3 === '3rd Cash Prize';
+      c.prize3 === '3rd Cash Prize' ||
+      ((c.id === 'cat-3k' || c.distance?.includes('3')) && c.prize1 === '₹3,000') ||
+      ((c.id === 'cat-5k' || c.distance?.includes('5')) &&
+        (c.prize1 === '₹3,000' || c.prize1 === '₹4,000')) ||
+      ((c.id === 'cat-10k' || c.distance?.includes('10')) &&
+        (c.prize1 === '₹3,000' || c.prize1 === '₹5,000'));
     if (usesGenericPrizeLabels) {
+      const defCat = DEFAULT_MARATHON_CATEGORIES.find(
+        (d) => d.id === c.id || d.distance === c.distance,
+      );
       return {
         ...c,
-        prizeNote: 'Top 3 Cash Prizes (Men & Women Separately)',
-        prizeNoteTa: 'முதல் 3 ரொக்கப் பரிசுகள் (ஆண்கள் & பெண்கள் தனித்தனியே)',
-        prize1: '₹3,000',
-        prize2: '₹2,000',
-        prize3: '₹1,000',
+        prizeNote: defCat?.prizeNote || 'Top 3 Cash Prizes (Men & Women Separately)',
+        prizeNoteTa:
+          defCat?.prizeNoteTa || 'முதல் 3 ரொக்கப் பரிசுகள் (ஆண்கள் & பெண்கள் தனித்தனியே)',
+        prize1: defCat?.prize1 || '₹3,000',
+        prize2: defCat?.prize2 || '₹2,000',
+        prize3: defCat?.prize3 || '₹1,000',
+        ...(defCat?.extraPrizes ? { extraPrizes: defCat.extraPrizes } : {}),
+        ...(defCat?.prizeSummaryTag ? { prizeSummaryTag: defCat.prizeSummaryTag } : {}),
+        ...(defCat?.prizeSummaryTagTa ? { prizeSummaryTagTa: defCat.prizeSummaryTagTa } : {}),
       };
     }
     return c;

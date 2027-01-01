@@ -2341,6 +2341,38 @@ export function AdminPanel({
                             onChange={(e) => updatePrz({ division: e.target.value })}
                           />
                         </div>
+                        {Array.isArray(prz.extraPrizes) && prz.extraPrizes.length > 0 && (
+                          <div className="field fieldFull">
+                            <label>
+                              Additional Cash Prize Ranks (4th – {3 + prz.extraPrizes.length}th Place)
+                            </label>
+                            <div
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
+                                gap: 8,
+                                marginTop: 4,
+                              }}
+                            >
+                              {prz.extraPrizes.map((ex, exIdx) => (
+                                <div key={`${prz.id}-ex-${exIdx}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                  <small style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--muted)' }}>
+                                    {ex.rank}
+                                  </small>
+                                  <input
+                                    value={ex.amount}
+                                    onChange={(e) => {
+                                      const nextExtra = prz.extraPrizes!.map((item, j) =>
+                                        j === exIdx ? { ...item, amount: e.target.value } : item,
+                                      );
+                                      updatePrz({ extraPrizes: nextExtra });
+                                    }}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
